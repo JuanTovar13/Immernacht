@@ -16,19 +16,22 @@ export function Dado({
   usado,
   tirada,
   color,
+  compacto = false,
 }: {
   valor: number | null;
   efectivo: number | null;
   usado: boolean;
   tirada: number;
   color: string;
+  /** Sobre el tablero: ocupa el ancho que le den y el valor ralentizado va encima del dado. */
+  compacto?: boolean;
 }) {
   return (
     <div className="relative flex flex-col items-center">
       <motion.svg
         key={tirada}
         viewBox="0 0 100 100"
-        className="h-12 w-12 sm:h-14 sm:w-14"
+        className={compacto ? "block h-auto w-full" : "h-12 w-12 sm:h-14 sm:w-14"}
         initial={{ rotate: -200, scale: 0.4, opacity: 0 }}
         animate={{ rotate: 0, scale: 1, opacity: usado ? 0.3 : 1 }}
         transition={{ type: "spring", stiffness: 180, damping: 14 }}
@@ -43,7 +46,15 @@ export function Dado({
         )}
       </motion.svg>
       {valor !== null && efectivo !== null && efectivo !== valor && (
-        <span className="mt-0.5 flex items-center gap-0.5 text-[10px]" style={{ color: COLOR_DEBILITADO }} title="ralentizado: dados a la mitad">
+        <span
+          className={
+            compacto
+              ? "absolute -right-1 -top-1 flex items-center gap-0.5 rounded-full bg-black/80 px-1 text-[9px] leading-tight"
+              : "mt-0.5 flex items-center gap-0.5 text-[10px]"
+          }
+          style={{ color: COLOR_DEBILITADO }}
+          title="ralentizado: dados a la mitad"
+        >
           <IconoDebilitado className="h-2.5 w-2.5" titulo="ralentizado" /> {efectivo}
         </span>
       )}

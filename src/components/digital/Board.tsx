@@ -53,6 +53,8 @@ interface BoardProps {
   ralentizados?: Partial<Record<RazaId, number>>;
   /** Luna Sangrienta: los Refugios (no las Salidas) se ven y funcionan como casillas normales. */
   sinRefugios?: boolean;
+  /** Sin conexión hay dados sobre cada base: el rótulo "Sacar ficha" va al borde exterior. */
+  dadosEnBases?: boolean;
 }
 
 /** Giro de la vista: los textos, emblemas y fichas lo deshacen para verse siempre derechos. */
@@ -72,7 +74,7 @@ const ID_BRILLO_SEL = "brillo-sel";
 const idBrillo = (raza: RazaId) => `brillo-${raza}`;
 
 export function Board(props: BoardProps) {
-  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false } = props;
+  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false } = props;
   const lugares = useLugares(fichas);
   const fichaSel = fichas.find((f) => f.id === seleccion);
 
@@ -80,7 +82,7 @@ export function Board(props: BoardProps) {
     <GiroVista.Provider value={giro}>
       <div className="relative h-full w-full select-none" role="img" aria-label="Tablero de Immernacht">
         {/* Capa fija: se pinta una vez (solo cambia si cambian las razas en juego o el giro) */}
-        <TableroFijo activas={razasEnJuego.join(",")} giro={giro} sinRefugios={sinRefugios} />
+        <TableroFijo activas={razasEnJuego.join(",")} giro={giro} sinRefugios={sinRefugios} alLado={dadosEnBases} />
 
         {/* Anillo del portal: gira por CSS en su propia capa, sin repintar el tablero */}
         <PortalGiratorio />
@@ -124,7 +126,7 @@ export function Board(props: BoardProps) {
             ))}
 
             {/* Base clicable para sacar ficha (encima de las fichas para que sea fácil de tocar) */}
-            {baseActiva && <BaseActiva raza={turno} onClick={onBase} />}
+            {baseActiva && <BaseActiva raza={turno} onClick={onBase} alBorde={dadosEnBases} />}
 
             {/* Casillas a las que puede ir la ficha seleccionada: se ilumina la casilla entera */}
             {fichaSel &&
@@ -181,7 +183,18 @@ function DegradadoBrillo({ id, color }: { id: string; color: string }) {
 }
 
 /** Casillas, bases, rótulos y emblemas: nada de esto se anima. */
-const TableroFijo = memo(function TableroFijo({ activas, giro, sinRefugios }: { activas: string; giro: number; sinRefugios: boolean }) {
+const TableroFijo = memo(function TableroFijo({
+  activas,
+  giro,
+  sinRefugios,
+  alLado,
+}: {
+  activas: string;
+  giro: number;
+  sinRefugios: boolean;
+  /** Rótulos orientados hacia el lado del tablero en que están (partida en un solo celular). */
+  alLado: boolean;
+}) {
   const especiales = sinRefugios ? [5] : [0, 5, 14];
   const razasEnJuego = activas.split(",");
   return (
@@ -210,7 +223,11 @@ const TableroFijo = memo(function TableroFijo({ activas, giro, sinRefugios }: { 
             // Ángulo en pantalla (con el giro de la vista), siempre legible; luego se descuenta el giro.
             let ang = CELDAS_CUARTO0[k].anguloTexto - 90 * q + giro;
             ang = ((ang % 360) + 360) % 360;
-            if (ang > 90 && ang <= 270) ang -= 180;
+            if (alLado) {
+              // Un solo celular entre todos: cada rótulo mira hacia el borde de su lado.
+              const horizontal = ang % 180 === 0;
+              ang = horizontal ? (c.y >= TAM / 2 ? 0 : 180) : c.x >= TAM / 2 ? 270 : 90;
+            } else if (ang > 90 && ang <= 270) ang -= 180;
             ang -= giro;
             return (
               <text
@@ -731,13 +748,18 @@ function PortalGiratorio() {
   );
 }
 
-function BaseActiva({ raza, onClick }: { raza: RazaId; onClick: () => void }) {
+function BaseActiva({ raza, onClick, alBorde }: { raza: RazaId; onClick: () => void; alBorde: boolean }) {
   const giro = useContext(GiroVista);
   const q = CUARTO[raza];
   const a = rotar({ x: 0, y: 0 }, q);
   const b = rotar({ x: BASE_RECT0.w, y: BASE_RECT0.h }, q);
   const x = Math.min(a.x, b.x);
   const y = Math.min(a.y, b.y);
+  // Al borde: en la franja exterior de la base, mirando hacia quien se sienta de ese lado.
+  const arriba = y < TAM / 2;
+  const tx = x + BASE_RECT0.w / 2;
+  const ty = !alBorde ? y + BASE_RECT0.h / 2 : arriba ? y + 16 : y + BASE_RECT0.h - 16;
+  const giroTexto = alBorde ? (arriba ? 180 : 0) : -giro;
   return (
     <g onClick={onClick} style={{ cursor: "pointer" }}>
       <motion.rect
@@ -754,18 +776,18 @@ function BaseActiva({ raza, onClick }: { raza: RazaId; onClick: () => void }) {
         transition={{ duration: 1.3, repeat: Infinity }}
       />
       <text
-        x={x + BASE_RECT0.w / 2}
-        y={y + BASE_RECT0.h / 2}
+        x={tx}
+        y={ty}
         textAnchor="middle"
         dominantBaseline="central"
         fontFamily="Cinzel, serif"
         fontWeight={700}
-        fontSize={22}
+        fontSize={alBorde ? 19 : 22}
         fill="#fff"
         stroke="#1a1426"
         strokeWidth={4}
         paintOrder="stroke"
-        transform={`rotate(${-giro} ${x + BASE_RECT0.w / 2} ${y + BASE_RECT0.h / 2})`}
+        transform={`rotate(${giroTexto} ${tx} ${ty})`}
         style={{ pointerEvents: "none" }}
       >
         Sacar ficha

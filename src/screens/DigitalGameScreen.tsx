@@ -4,6 +4,7 @@ import { StarField } from "../components/StarField";
 import { InfoModal } from "../components/InfoModal";
 import { Board } from "../components/digital/Board";
 import { Dado } from "../components/digital/Dice";
+import { DadosEnBase, type DadosRaza } from "../components/digital/DadosTablero";
 import { EventOverlay } from "../components/digital/EventOverlay";
 import { EVENTOS_GLOBALES, RAZAS, type RazaId } from "../game/types";
 import { useGameStore } from "../game/store";
@@ -105,6 +106,16 @@ export function DigitalGameScreen() {
     const t = setTimeout(() => setAvisos((c) => c.slice(1)), hayCola ? 1600 : avisoActual.raza ? 2400 : 2800);
     return () => clearTimeout(t);
   }, [avisoActual, hayCola]);
+
+  // Última tirada de cada raza: sus dados sobre el tablero la siguen mostrando (apagada).
+  const [tiradas, setTiradas] = useState<Partial<Record<RazaId, DadosRaza>>>({});
+  const ultima = partida?.ultimaTirada;
+  useEffect(() => {
+    if (!ultima) return;
+    setTiradas((c) =>
+      c[ultima.raza]?.n === ultima.n ? c : { ...c, [ultima.raza]: { orig: ultima.orig, ef: ultima.efectivos, usados: [true, true], actual: false, n: ultima.n } }
+    );
+  }, [ultima]);
 
   // Se limpia la selección cuando cambia el turno o la fase.
   useEffect(() => setSeleccion(null), [turnoIdx, fase, partida?.usados]);
@@ -236,6 +247,14 @@ export function DigitalGameScreen() {
     tirar();
   };
 
+  /** Dados de cada raza sobre su base (sin conexión): la tirada en curso o la última que hizo. */
+  const dadosDe = (r: RazaId): DadosRaza | null => {
+    if (r === raza && partida.dados && partida.ultimaTirada?.raza === r) {
+      return { orig: partida.dadosOriginales!, ef: partida.dados, usados: partida.usados, actual: true, n: partida.ultimaTirada.n };
+    }
+    return tiradas[r] ?? null;
+  };
+
   const confirmarSalida = () => {
     audioManager.playSfxBoton();
     if (enLinea) useOnline.getState().salir();
@@ -248,12 +267,14 @@ export function DigitalGameScreen() {
     pista = `Esperando a ${nombreTurno}…`;
   } else if (partida.fase === "tirar") {
     pista = esIA
-      ? "Máquina lanzando…"
+      ? "Bot lanzando…"
       : !fichasDe(partida, raza).some((f) => f.rel !== null && f.rel < REL_META_INI)
         ? `Saca un 5 para salir · ${partida.intentos} ${partida.intentos === 1 ? "intento" : "intentos"}`
-        : "Lanza los dados";
+        : enLinea
+          ? "Lanza los dados"
+          : "Toca tus dados para lanzar";
   } else if (partida.fase === "mover") {
-    if (esIA) pista = "Máquina pensando…";
+    if (esIA) pista = "Bot pensando…";
     else if (debeRomper(partida)) pista = "Abandona tu fortaleza: mueve una de sus fichas";
     else if (sacarDisponible && movs.length) pista = "Saca con el 5 o mueve una ficha";
     else if (sacarDisponible) pista = "¡Un 5! Toca tu base";
@@ -265,7 +286,7 @@ export function DigitalGameScreen() {
     const motivo = premio?.motivo === "meta" ? "Premio de llegada" : "Premio por comer";
     const valor = premio?.valor ?? BONO_CAPTURA;
     pista = esIA
-      ? "Máquina cobrando premio…"
+      ? "Bot cobrando premio…"
       : bonoUnico
         ? `${motivo}: +${valor} casillas`
         : `${motivo}: elige ficha (+${valor})`;
@@ -319,6 +340,7 @@ export function DigitalGameScreen() {
               giro={giro}
               ralentizados={Object.fromEntries(partida.jugadores.map((j) => [j.raza, j.maldicion]))}
               sinRefugios={partida.global?.id === "luna-sangrienta"}
+              dadosEnBases={!enLinea}
               onFicha={onFicha}
               onDestino={moverA}
               onBase={() => {
@@ -326,6 +348,17 @@ export function DigitalGameScreen() {
                 sacar();
               }}
             />
+            {/* Sin conexión: un par de dados en la base de cada raza, al alcance de todos */}
+            {!enLinea &&
+              partida.jugadores.map((j) => (
+                <DadosEnBase
+                  key={j.raza}
+                  raza={j.raza}
+                  dados={dadosDe(j.raza)}
+                  activos={j.raza === raza && j.tipo === "humano" && partida.fase === "tirar"}
+                  onTirar={lanzar}
+                />
+              ))}
             <AvisoCentral aviso={avisoActual} />
           </div>
         </div>
@@ -347,7 +380,7 @@ export function DigitalGameScreen() {
                   {RAZAS[raza].nombre}
                 </p>
                 <p className="text-[11px] text-[color:var(--color-muted)]">
-                  {esIA ? "🤖 Máquina" : enLinea ? `👤 ${nombreTurno}${esMio ? " (tú)" : ""}` : "👤 Jugador"}
+                  {esIA ? "🤖 Bot" : enLinea ? `👤 ${nombreTurno}${esMio ? " (tú)" : ""}` : "👤 Jugador"}
                   {jugador.maldicion > 0 && (
                     <span style={{ color: COLOR_DEBILITADO }} title="ralentizado: dados a la mitad">
                       {" · "}
@@ -364,20 +397,22 @@ export function DigitalGameScreen() {
             className="flex items-center gap-3 rounded-md border px-3 py-3"
             style={{ borderColor: `color-mix(in srgb, ${color.base} 45%, transparent)`, background: "rgba(10,12,24,0.6)" }}
           >
-            <div className="flex gap-2" style={{ opacity: dadosMostrados?.actual ? 1 : 0.55 }}>
-              {[0, 1].map((i) => (
-                <Dado
-                  key={i}
-                  valor={dadosMostrados?.orig[i] ?? null}
-                  efectivo={dadosMostrados?.ef[i] ?? null}
-                  usado={!!dadosMostrados?.actual && dadosMostrados.usados[i]}
-                  tirada={partida.ultimaTirada?.n ?? 0}
-                  color={COLOR_TABLERO[partida.ultimaTirada?.raza ?? raza].base}
-                />
-              ))}
-            </div>
+            {enLinea && (
+              <div className="flex gap-2" style={{ opacity: dadosMostrados?.actual ? 1 : 0.55 }}>
+                {[0, 1].map((i) => (
+                  <Dado
+                    key={i}
+                    valor={dadosMostrados?.orig[i] ?? null}
+                    efectivo={dadosMostrados?.ef[i] ?? null}
+                    usado={!!dadosMostrados?.actual && dadosMostrados.usados[i]}
+                    tirada={partida.ultimaTirada?.n ?? 0}
+                    color={COLOR_TABLERO[partida.ultimaTirada?.raza ?? raza].base}
+                  />
+                ))}
+              </div>
+            )}
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              {partida.fase === "tirar" && puedoJugar ? (
+              {enLinea && partida.fase === "tirar" && puedoJugar ? (
                 <motion.button
                   onClick={lanzar}
                   className="relative rounded-sm border px-4 py-2.5 font-display text-sm tracking-wide"
@@ -431,7 +466,7 @@ export function DigitalGameScreen() {
       <InfoModal open={salirAbierto} onClose={() => setSalirAbierto(false)}>
         <h3 className="mb-3 text-center font-display text-lg text-[color:var(--color-eclipse-gold)]">¿Abandonar la partida?</h3>
         <p className="text-center text-sm text-[color:var(--color-parchment-dim)]">
-          {enLinea ? "Saldrás de la sala y una máquina jugará por ti." : "Se perderá el progreso de esta partida."}
+          {enLinea ? "Saldrás de la sala y un bot jugará por ti." : "Se perderá el progreso de esta partida."}
         </p>
         <button
           onClick={confirmarSalida}

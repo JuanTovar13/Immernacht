@@ -10,7 +10,7 @@ import { audioManager } from "../audio/audioManager";
 
 type Asiento = TipoJugador | "nadie";
 
-const ETIQUETA: Record<Asiento, string> = { humano: "Jugador", ia: "Máquina", nadie: "No juega" };
+const ETIQUETA: Record<Asiento, string> = { humano: "Jugador", ia: "Bot", nadie: "No juega" };
 const SIGUIENTE: Record<Asiento, Asiento> = { humano: "ia", ia: "nadie", nadie: "humano" };
 
 export function DigitalSetupScreen() {
@@ -99,7 +99,7 @@ export function DigitalSetupScreen() {
           </div>
 
           <p className="max-w-sm text-center text-[11px] leading-relaxed text-[color:var(--color-muted)]">
-            Se juega en un solo dispositivo: pásenlo de mano en mano en cada turno. Quién empieza se elige al azar.
+            Se juega en un solo dispositivo: cada jugador lanza tocando los dados de su base. Quién empieza se elige al azar.
           </p>
 
           <div className="flex w-full max-w-xs flex-col gap-3">
