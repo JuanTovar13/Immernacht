@@ -217,10 +217,10 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
         <p className="mx-auto mt-2 max-w-xs text-[11px] leading-relaxed text-[color:var(--color-muted)]">
           {!puedeEmpezar
             ? soyAnfitrion
-              ? "Se necesitan al menos 2 facciones: espera a otro jugador o pon una máquina."
+              ? "Se necesitan al menos 2 facciones: espera a otro jugador o pon un bot."
               : "Se necesitan al menos 2 facciones para empezar."
             : soyAnfitrion
-              ? "Los asientos libres no jugarán. Usa «Poner máquina» para llenarlos."
+              ? "Los asientos libres no jugarán. Usa «Poner bot» para llenarlos."
               : null}
         </p>
         {reconectando && <p className="mt-2 text-xs text-amber-300">Reconectando…</p>}
@@ -410,7 +410,7 @@ function useCuentaRegresiva(cuenta: number | null, restante: number | null | und
   return seg?.de === cuenta ? seg.s : null;
 }
 
-const ETIQUETA_CAMBIO: Record<"libre" | "ia" | "nadie", string> = { libre: "Poner máquina", ia: "Cerrar asiento", nadie: "Abrir asiento" };
+const ETIQUETA_CAMBIO: Record<"libre" | "ia" | "nadie", string> = { libre: "Poner bot", ia: "Cerrar asiento", nadie: "Abrir asiento" };
 
 const ENLACE_ASIENTO = "text-[10px] text-[color:var(--color-eclipse-gold)] underline-offset-2 hover:underline";
 
@@ -455,7 +455,7 @@ function AsientoCard({
   const cerrado = asiento.tipo === "nadie";
   const elegible = !mio && (asiento.tipo === "libre" || asiento.tipo === "ia");
   const etiqueta =
-    asiento.tipo === "humano" ? `${anfitrion ? "👑" : "👤"} ${nombre}${mio ? " (tú)" : ""}${conectado ? "" : " · sin conexión"}` :asiento.tipo === "ia" ? "🤖 Máquina" : asiento.tipo === "libre" ? "Libre" : "No juega";
+    asiento.tipo === "humano" ? `${anfitrion ? "👑" : "👤"} ${nombre}${mio ? " (tú)" : ""}${conectado ? "" : " · sin conexión"}` :asiento.tipo === "ia" ? "🤖 Bot" : asiento.tipo === "libre" ? "Libre" : "No juega";
 
   return (
     <div
