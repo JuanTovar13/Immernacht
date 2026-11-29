@@ -30,6 +30,11 @@ export const EVENTO_GLOBAL: { prob: number; solo?: string } = { prob: 0.01 };
 /** Rondas completas que duran la Niebla Espesa y la Luna Sangrienta. */
 export const RONDAS_GLOBAL = 2;
 
+/** Eventos que ralentizan o atrapan: no caen dos veces seguidas sobre el mismo jugador. */
+export const EVENTOS_QUE_FRENAN = ["maldicion-de-polimorfia", "pantano-de-lianas", "cadenas-sagradas", "derrumbe-de-rocas"];
+/** Turnos de descanso, después de que termina el efecto, antes de poder recibir otro. */
+export const TURNOS_RESPIRO = 2;
+
 /** Valor que hay que sacar (en un dado o en la suma) para sacar una ficha de la base. */
 export const VALOR_SALIDA = 5;
 /** Casillas que avanza el premio por comer una ficha. */
@@ -64,6 +69,8 @@ export interface Jugador {
   maldicion: number;
   /** Última ficha que movió este jugador con los dados (los eventos caen sobre ella). */
   ultimaFicha: string | null;
+  /** Turnos propios en los que no puede recibir eventos que ralentizan o atrapan. */
+  respiro?: number;
 }
 
 export interface Ficha {
@@ -801,6 +808,9 @@ function finTirada(p: Partida): Partida {
 /** Fin del turno: efectos que caducan y, quizás, un evento del Portal. */
 function terminarTurno(p: Partida): Partida {
   const j = jugadorActual(p);
+  // Mientras está ralentizado, atrapado o descansando de un efecto así, no recibe otro.
+  const protegido = (j.respiro ?? 0) > 0 || j.maldicion > 0 || fichasDe(p, j.raza).some((f) => atrapada(p, f));
+  if ((j.respiro ?? 0) > 0) j.respiro = j.respiro! - 1;
   if (j.maldicion > 0) j.maldicion -= 1;
   // Una fortaleza vencida que no se pudo abandonar se deshace igual.
   for (const b of fortalezasVencidas(p, j.raza)) b.roto = true;
@@ -845,7 +855,7 @@ function terminarTurno(p: Partida): Partida {
   // están a salvo, pero no impiden que el Portal actúe sobre las demás.
   const puedeHaberEvento = tieneEnRecorrido(p, j.raza);
   if (puedeHaberEvento && Math.random() < PROB_EVENTO) {
-    const evento = elegirEvento(p);
+    const evento = elegirEvento(p, protegido);
     p.pesosEvento = actualizarPesos(p.pesosEvento, evento.id);
     registrar(p, `Evento del Portal: ${evento.nombre}.`, j.raza);
     // El efecto se calcula ahora, pero se aplica al pulsar "Continuar" para que se vea.
@@ -853,6 +863,7 @@ function terminarTurno(p: Partida): Partida {
     q.bonos = [];
     const { resumen, detalle: lineas, extremos } = resolverEvento(q, evento, jugadorActual(q));
     actualizarBloqueos(q);
+    darRespiro(p, q);
     p.eventoActual = {
       evento,
       raza: j.raza,
@@ -919,15 +930,33 @@ export function pesoEvento(p: Partida, id: string): number {
   return Math.pow(FACTOR_REPETICION, p.pesosEvento[id]?.nivel ?? 0);
 }
 
-function elegirEvento(p: Partida): EventoDef {
-  const pesos = EVENTOS.map((e) => pesoEvento(p, e.id));
+/** Turnos que un jugador seguirá frenado: ralentizado o con alguna ficha atrapada. */
+function turnosFrenado(p: Partida, j: Jugador): number {
+  return Math.max(j.maldicion, ...fichasDe(p, j.raza).map((f) => turnosAtrapada(p, f)));
+}
+
+/**
+ * Quien acaba de quedar ralentizado o atrapado (también las fichas vecinas de un
+ * derrumbe) descansa lo que dura el efecto y TURNOS_RESPIRO turnos más.
+ */
+function darRespiro(antes: Partida, despues: Partida) {
+  for (const j of despues.jugadores) {
+    const previo = antes.jugadores.find((x) => x.raza === j.raza)!;
+    const dur = turnosFrenado(despues, j);
+    if (dur > turnosFrenado(antes, previo)) j.respiro = Math.max(j.respiro ?? 0, dur + TURNOS_RESPIRO);
+  }
+}
+
+function elegirEvento(p: Partida, protegido = false): EventoDef {
+  const pesos = EVENTOS.map((e) => (protegido && EVENTOS_QUE_FRENAN.includes(e.id) ? 0 : pesoEvento(p, e.id)));
   const total = pesos.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
   for (let i = 0; i < EVENTOS.length; i++) {
     r -= pesos[i];
     if (r < 0) return EVENTOS[i];
   }
-  return EVENTOS[EVENTOS.length - 1];
+  // Redondeo: la última con peso.
+  return EVENTOS[pesos.map((w, i) => (w > 0 ? i : -1)).filter((i) => i >= 0).pop()!];
 }
 
 function actualizarPesos(pesos: Partida["pesosEvento"], salio: string): Partida["pesosEvento"] {
