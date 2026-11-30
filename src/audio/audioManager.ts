@@ -1,5 +1,5 @@
 import { Howl, Howler } from "howler";
-import type { TipoEvento } from "../game/types";
+import { EVENTOS_GLOBALES, type TipoEvento } from "../game/types";
 
 /**
  * Gestor de audio central.
@@ -20,8 +20,9 @@ import type { TipoEvento } from "../game/types";
  *   sfx/tipos/arcano-reveal.mp3
  *   sfx/tipos/terrenal-reveal.mp3
  *
- *   sfx/eventos/<evento-id>.mp3      → sonido de la ACCIÓN de CADA evento (8 archivos,
- *                                       uno por evento — ver game/types.ts para los ids)
+ *   sfx/eventos/<evento-id>.mp3      → sonido de la ACCIÓN de cada evento normal (uno por
+ *                                       evento — ver game/types.ts para los ids; algunos .wav)
+ *   sfx/eventos-globales/<id>.mp3    → sonido de la acción de cada evento global
  *
  *   narracion/<evento-id>.mp3        → voz del narrador leyendo ese evento (8 archivos)
  *   narracion/historia.mp3           → voz del narrador leyendo la historia del juego
@@ -56,36 +57,16 @@ let narrando = false;
 const volMusica = (conNarracion = narrando) =>
   volumenMusicaBase * canal.musica * (conNarracion ? PROPORCION_CON_NARRACION : 1);
 
-/** Eventos nuevos sin sonido propio todavía: usan el del evento con efecto parecido. */
-const SFX_PROVISIONAL: Record<string, string> = {
-  "pantano-de-lianas": "simbiosis-de-enredaderas",
-  "tormenta-de-arena": "rafaga-huracanada",
-  "estallido-runico": "intercambio-dimensional",
-  "runa-guardiana": "escudo-de-luz",
-  "tromba-de-agua": "rafaga-huracanada",
-  "himno-de-los-angeles": "juicio-divino",
-  "cadenas-sagradas": "escudo-de-luz",
-  estampida: "ataque-de-bestia",
-  "trance-celestial": "escudo-de-luz",
-  "faro-de-la-aurora": "juicio-divino",
-  "bendicion-estelar": "escudo-de-luz",
-  "esporas-del-letargo": "maldicion-de-polimorfia",
-  "rastro-de-sangre": "ataque-de-bestia",
-  "brote-del-bosque": "simbiosis-de-enredaderas",
-  "sello-del-cazador": "intercambio-dimensional",
-  "destierro-arcano": "maldicion-de-polimorfia",
-  "runa-de-la-fortuna": "escudo-de-luz",
-  "tierra-hostil": "derrumbe-de-rocas",
-  "coraza-de-hierro": "derrumbe-de-rocas",
-  "muralla-de-piedra": "derrumbe-de-rocas",
-  // Eventos globales (sonidos provisionales)
-  tornado: "rafaga-huracanada",
-  "retroceso-del-tiempo": "intercambio-dimensional",
-  "niebla-espesa": "escudo-de-luz",
-  "luna-sangrienta": "ataque-de-bestia",
-  "sombra-del-eclipse": "maldicion-de-polimorfia",
-  "llamado-del-portal": "juicio-divino",
-};
+/** Los eventos globales tienen sus sonidos en su propia carpeta. */
+const GLOBALES = new Set(EVENTOS_GLOBALES.map((e) => e.id));
+/** Sonidos de evento que vienen en .wav (el resto son .mp3). */
+const SFX_WAV = new Set(["cadenas-sagradas", "trance-celestial"]);
+
+/** Ruta del sonido de la acción de un evento (normal o global). */
+function rutaSfxEvento(eventoId: string): string {
+  const carpeta = GLOBALES.has(eventoId) ? "eventos-globales" : "eventos";
+  return `/audio/sfx/${carpeta}/${eventoId}.${SFX_WAV.has(eventoId) ? "wav" : "mp3"}`;
+}
 
 const SFX_TIPO: Record<TipoEvento | "global", string> = {
   global: "/audio/sfx/tipos/arcano-reveal.mp3",
@@ -217,8 +198,7 @@ export const audioManager = {
   /** Sonido de la ACCIÓN concreta de ESE evento (no del tipo) — ej. el rugido
    *  del lobo en "Ataque de Bestia", el crujido de rocas en "Derrumbe de Rocas". */
   playSfxEvento(eventoId: string) {
-    const archivo = SFX_PROVISIONAL[eventoId] ?? eventoId;
-    playSfxRastreado(`/audio/sfx/eventos/${archivo}.mp3`, 0.7);
+    playSfxRastreado(rutaSfxEvento(eventoId), 0.7);
   },
 
   /** Corta los sonidos de la pantalla de evento que sigan sonando (llamar al presionar "Continuar"). */

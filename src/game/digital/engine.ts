@@ -1186,7 +1186,7 @@ function resolverGlobal(p: Partida, evento: EventoGlobalDef): Resolucion {
         detalle,
       };
     }
-    case "sombra-del-eclipse": {
+    case "arenas-movedizas": {
       for (const j of p.jugadores) j.maldicion = Math.max(j.maldicion, 1);
       return { resumen: "Todas las razas quedan ralentizadas durante su próximo turno.", detalle };
     }
