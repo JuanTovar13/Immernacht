@@ -13,8 +13,10 @@ import "./victoria.css";
  * transform y opacity, sin sombras difuminadas (el brillo va en el degradado)
  * y con pocas partículas. framer-motion solo anima lo que ocurre una vez.
  */
-export function FondoVictoria({ raza }: { raza: RazaId }) {
+export function FondoVictoria({ raza, sencillo = false }: { raza: RazaId; sencillo?: boolean }) {
   const tema = TEMAS[raza];
+  // Bajo rendimiento: solo el ambiente de color, sin partículas, destello ni ondas.
+  if (sencillo) return <div className="absolute inset-0" style={{ background: tema.fondo }} />;
   return (
     <>
       <div className="absolute inset-0" style={{ background: tema.fondo }} />

@@ -8,6 +8,7 @@ import { useGameStore } from "../game/store";
 import { RAZAS, type Raza, type RazaId } from "../game/types";
 import { audioManager } from "../audio/audioManager";
 import { useOnline } from "../game/online/conexion";
+import { useAjustes } from "../game/ajustes";
 
 /** Texto de la pantalla final según la raza que ganó (el impacto en los demás). */
 const TEXTO_VICTORIA: Record<RazaId, string> = {
@@ -30,6 +31,7 @@ export function FinalScreen() {
   const raza = ganador ? RAZAS[ganador] : null;
   /** En línea, los que no ganaron ven "Derrota" en lugar de "Victoria". */
   const derrota = useGameStore((s) => s.derrota);
+  const bajoRendimiento = useAjustes((s) => s.bajoRendimiento);
 
   // El letrero de ¡VICTORIA! dura un momento y da paso a la tarjeta del ganador.
   const [mostrarLetrero, setMostrarLetrero] = useState(true);
@@ -88,14 +90,14 @@ export function FinalScreen() {
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {/* Fondo de la raza ganadora (su ambiente y sus partículas, según su texto final) */}
         {ganador ? (
-          <FondoVictoria raza={ganador} />
+          <FondoVictoria raza={ganador} sencillo={bajoRendimiento} />
         ) : (
           <>
             <div
               className="absolute inset-0"
               style={{ background: "radial-gradient(140% 100% at 50% 30%, #3a2f16 0%, #1c1710 45%, var(--color-void-deep) 85%)" }}
             />
-            <VictoryBurst />
+            {!bajoRendimiento && <VictoryBurst />}
           </>
         )}
         <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 160px 50px rgba(0,0,0,0.75)" }} />
@@ -109,7 +111,7 @@ export function FinalScreen() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.3 }}
         >
-          <OpenPortal />
+          <OpenPortal quieto={bajoRendimiento} />
 
           {/* Primero el letrero de ¡VICTORIA!, que da paso a la tarjeta del ganador */}
           <AnimatePresence>

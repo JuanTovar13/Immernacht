@@ -7,23 +7,23 @@ import "./victoria.css";
  * cubría el sol (ver EclipseEmblem) se disuelve, revelando la luz total.
  * Es el clímax visual — el reverso luminoso del eclipse cerrado del inicio.
  */
-export function OpenPortal() {
+export function OpenPortal({ quieto = false }: { quieto?: boolean }) {
   return (
     <div className="relative h-64 w-64 sm:h-80 sm:w-80">
       {/* Anillos de energía girando, dorados */}
-      <svg viewBox="0 0 200 200" className="vic-p vic-girar-solo inset-0" style={{ "--dur": "50s" } as CSSProperties}>
+      <svg viewBox="0 0 200 200" className={`vic-p inset-0 ${quieto ? "" : "vic-girar-solo"}`} style={{ "--dur": "50s" } as CSSProperties}>
         <circle cx="100" cy="100" r="96" fill="none" stroke="var(--color-eclipse-gold)" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="2 6" />
         {Array.from({ length: 20 }, (_, i) => (
           <line key={i} x1="100" y1="4" x2="100" y2="18" stroke="var(--color-eclipse-gold)" strokeWidth="1" opacity="0.6" transform={`rotate(${i * 18} 100 100)`} />
         ))}
       </svg>
-      <svg viewBox="0 0 200 200" className="vic-p vic-girar-inverso inset-4" style={{ "--dur": "34s" } as CSSProperties}>
+      <svg viewBox="0 0 200 200" className={`vic-p inset-4 ${quieto ? "" : "vic-girar-inverso"}`} style={{ "--dur": "34s" } as CSSProperties}>
         <circle cx="100" cy="100" r="88" fill="none" stroke="var(--color-eclipse-gold)" strokeOpacity="0.3" strokeWidth="0.6" strokeDasharray="1 4" />
       </svg>
 
       {/* Halo masivo (el degradado ya es suave: sin filtro de desenfoque) */}
       <div
-        className="vic-p vic-halo inset-6 rounded-full"
+        className={`vic-p inset-6 rounded-full ${quieto ? "" : "vic-halo"}`}
         style={{ background: "radial-gradient(circle, rgba(255,244,214,0.9) 0%, rgba(232,196,104,0.5) 45%, rgba(232,196,104,0.12) 62%, transparent 74%)", "--dur": "3s" } as CSSProperties}
       />
 

@@ -8,6 +8,7 @@ import type { ResultadoEvento } from "../../game/digital/engine";
 import { audioManager } from "../../audio/audioManager";
 import { useModoEvento } from "../../game/useModoEvento";
 import { useTeclaContinuar } from "../../game/useTeclaContinuar";
+import { useAjustes } from "../../game/ajustes";
 
 /** Revelación de un evento del Portal dentro de la partida digital. */
 export function EventOverlay({ resultado, onContinuar }: { resultado: ResultadoEvento; onContinuar: () => void }) {
@@ -16,6 +17,7 @@ export function EventOverlay({ resultado, onContinuar }: { resultado: ResultadoE
   const [detalleAbierto, setDetalleAbierto] = useState(false);
   const esGlobal = evento.tipo === "global";
   const info = evento.tipo === "global" ? INFO_GLOBAL : TIPOS_EVENTO[evento.tipo];
+  const bajoRendimiento = useAjustes((s) => s.bajoRendimiento);
 
   const cerrar = () => {
     audioManager.detenerNarracion();
@@ -60,15 +62,15 @@ export function EventOverlay({ resultado, onContinuar }: { resultado: ResultadoE
         className="absolute inset-0"
         style={{ background: `radial-gradient(120% 100% at 50% 35%, color-mix(in srgb, var(${info.deepVar}) 92%, transparent) 0%, rgba(5,7,16,0.94) 78%)` }}
       />
-      <EventThemeMotif tipo={evento.tipo} />
+      {!bajoRendimiento && <EventThemeMotif tipo={evento.tipo} />}
       <div className="absolute inset-0 overflow-y-auto">
         <div className="relative flex min-h-full flex-col items-center justify-center gap-5 px-6 py-10">
           <motion.div
             className="flex w-full max-w-sm flex-col items-center gap-3 rounded-md border px-6 py-7"
             style={{
               background: "rgba(5,7,15,0.6)",
-              backdropFilter: "blur(10px)",
-              WebkitBackdropFilter: "blur(10px)",
+              backdropFilter: bajoRendimiento ? undefined : "blur(10px)",
+              WebkitBackdropFilter: bajoRendimiento ? undefined : "blur(10px)",
               borderColor: `color-mix(in srgb, var(${info.brightVar}) 35%, transparent)`,
             }}
             initial={{ opacity: 0, scale: 0.94 }}

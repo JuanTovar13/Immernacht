@@ -306,6 +306,37 @@ export function PanelAjustes() {
               </p>
             </Seccion>
 
+            <Seccion titulo="Rendimiento">
+              <button
+                role="switch"
+                aria-checked={a.bajoRendimiento}
+                onClick={() => {
+                  audioManager.playSfxBoton();
+                  a.setBajoRendimiento(!a.bajoRendimiento);
+                }}
+                className="flex items-center justify-between gap-3 text-left"
+              >
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-display text-sm tracking-wide text-[color:var(--color-parchment)]">Modo de bajo rendimiento</span>
+                  <span className="text-xs leading-snug text-[color:var(--color-parchment-dim)]">
+                    Quita los fondos animados de los eventos, la animación del Portal y los efectos de las pantallas de victoria.
+                  </span>
+                </span>
+                <span
+                  className="relative h-6 w-11 shrink-0 rounded-full border transition-colors"
+                  style={{
+                    borderColor: a.bajoRendimiento ? "var(--color-eclipse-gold)" : "rgba(255,255,255,0.2)",
+                    background: a.bajoRendimiento ? "rgba(232,196,104,0.25)" : "rgba(255,255,255,0.05)",
+                  }}
+                >
+                  <span
+                    className="absolute top-0.5 h-[18px] w-[18px] rounded-full transition-all"
+                    style={{ left: a.bajoRendimiento ? 22 : 2, background: a.bajoRendimiento ? "var(--color-eclipse-gold)" : "var(--color-parchment-dim)" }}
+                  />
+                </span>
+              </button>
+            </Seccion>
+
             <button
               onClick={cerrar}
               className="w-full rounded-sm border px-4 py-2 font-display text-xs tracking-wide"

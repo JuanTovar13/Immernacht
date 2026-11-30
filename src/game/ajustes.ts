@@ -23,6 +23,8 @@ interface AjustesState {
   voces: number;
   silenciado: boolean;
   modoEventos: ModoEventos;
+  /** Bajo rendimiento: sin los fondos animados de los eventos, el giro del Portal ni los efectos de victoria. */
+  bajoRendimiento: boolean;
   /** El panel de ajustes no se guarda: siempre arranca cerrado. */
   panelAbierto: boolean;
   /** La ventana de reglas tampoco se guarda. */
@@ -30,6 +32,7 @@ interface AjustesState {
   setVolumen: (canal: "musica" | "efectos" | "voces", valor: number) => void;
   toggleSilencio: () => void;
   setModoEventos: (modo: ModoEventos) => void;
+  setBajoRendimiento: (activo: boolean) => void;
   siguienteModo: () => void;
   abrirPanel: (abierto: boolean) => void;
   abrirReglas: (abiertas: boolean) => void;
@@ -43,11 +46,13 @@ export const useAjustes = create<AjustesState>()(
       voces: 1,
       silenciado: false,
       modoEventos: "normal",
+      bajoRendimiento: false,
       panelAbierto: false,
       reglasAbiertas: false,
       setVolumen: (canal, valor) => set({ [canal]: Math.max(0, Math.min(1, valor)) } as Pick<AjustesState, typeof canal>),
       toggleSilencio: () => set((s) => ({ silenciado: !s.silenciado })),
       setModoEventos: (modoEventos) => set({ modoEventos }),
+      setBajoRendimiento: (bajoRendimiento) => set({ bajoRendimiento }),
       siguienteModo: () =>
         set((s) => {
           const i = MODOS_EVENTOS.findIndex((m) => m.id === s.modoEventos);
@@ -59,7 +64,7 @@ export const useAjustes = create<AjustesState>()(
     {
       name: "immernacht-ajustes",
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ musica, efectos, voces, silenciado, modoEventos }) => ({ musica, efectos, voces, silenciado, modoEventos }),
+      partialize: ({ musica, efectos, voces, silenciado, modoEventos, bajoRendimiento }) => ({ musica, efectos, voces, silenciado, modoEventos, bajoRendimiento }),
     }
   )
 );

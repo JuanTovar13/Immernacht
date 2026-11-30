@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { createContext, memo, useContext, useState, type CSSProperties } from "react";
 import { RAZAS, type RazaId } from "../../game/types";
+import { useAjustes } from "../../game/ajustes";
 import { COLOR_DEBILITADO } from "./IconoDebilitado";
 import {
   BASE_CUARTO0,
@@ -726,11 +727,13 @@ const R_ANILLO = 40;
 function PortalGiratorio({ agitado }: { agitado: boolean }) {
   const lado = (2 * R_ANILLO) / (TAM + 20);
   const centro = (CENTRO.x + 10) / (TAM + 20);
+  const quieto = useAjustes((s) => s.bajoRendimiento);
+  const giro = quieto ? "" : agitado ? "animate-[spin_2.5s_linear_infinite]" : "animate-[spin_40s_linear_infinite]";
   return (
     <>
-    <AnimatePresence>{agitado && <PortalAgitado key="agitado" />}</AnimatePresence>
+    <AnimatePresence>{agitado && <PortalAgitado key="agitado" quieto={quieto} />}</AnimatePresence>
     <div
-      className={`pointer-events-none absolute ${agitado ? "animate-[spin_2.5s_linear_infinite]" : "animate-[spin_40s_linear_infinite]"}`}
+      className={`pointer-events-none absolute ${giro}`}
       style={{
         width: `${lado * 100}%`,
         height: `${lado * 100}%`,
@@ -760,7 +763,7 @@ const R_AGITADO = 120;
  * El Portal se agita antes de un evento: un resplandor morado que late y ondas
  * que salen del centro. Solo anima opacidad y escala (barato en el móvil).
  */
-function PortalAgitado() {
+function PortalAgitado({ quieto }: { quieto: boolean }) {
   const lado = (2 * R_AGITADO) / (TAM + 20);
   const centro = (CENTRO.x + 10) / (TAM + 20);
   return (
@@ -781,10 +784,10 @@ function PortalAgitado() {
       <motion.div
         className="absolute inset-[8%] rounded-full"
         style={{ background: "radial-gradient(circle, rgba(245,230,255,1) 0%, rgba(200,150,255,0.85) 22%, rgba(150,90,240,0.5) 45%, rgba(110,60,190,0) 70%)" }}
-        animate={{ scale: [0.8, 1.12, 0.8], opacity: [0.75, 1, 0.75] }}
+        animate={quieto ? undefined : { scale: [0.8, 1.12, 0.8], opacity: [0.75, 1, 0.75] }}
         transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
       />
-      {[0, 1, 2].map((i) => (
+      {!quieto && [0, 1, 2].map((i) => (
         <motion.div
           key={i}
           className="absolute inset-0 rounded-full border-[3px]"
