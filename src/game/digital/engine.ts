@@ -1202,7 +1202,8 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
       const idx = loopIndex(raza, objetivo.rel!);
       if (derrumbeEn(p, idx)) return { resumen: "La ficha está atrapada y no se puede mover: no pasa nada.", detalle };
       const cercanas = enTablero
-        .filter((f) => f.id !== objetivo.id && !derrumbeEn(p, loopIndex(f.raza, f.rel!)))
+        // También vale una ficha atrapada: queda libre y la que llega a su casilla queda atrapada.
+        .filter((f) => f.id !== objetivo.id)
         .map((f) => ({ f, d: distanciaCircular(loopIndex(f.raza, f.rel!), idx) }))
         .filter(({ d }) => d >= 1 && d <= 5);
       // Solo cuentan los intercambios posibles: ninguna de las dos fichas puede
@@ -1216,11 +1217,23 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
       if (!validas.length) return { resumen: "Ninguna ficha cercana puede cambiar de lugar sin pasarse de su carril: no pasa nada.", detalle };
       const { f: otra, d } = validas[0];
       const idxOtra = loopIndex(otra.raza, otra.rel!);
+      const liberada = turnosAtrapada(p, otra);
       otra.rel = relDesdeLoop(otra.raza, idx);
       objetivo.rel = relDesdeLoop(raza, idxOtra);
-      desplazar(p, objetivo, mod);
+      // Si la otra estaba atrapada, la que ocupa su casilla hereda lo que queda del bloqueo.
+      const heredada = turnosAtrapada(p, objetivo);
       detalle.push(`Estaban a ${casillas(d)} de distancia.`);
-      ajuste();
+      if (heredada > 0) {
+        const bloqueo = derrumbeEn(p, idxOtra)!.tipo === "cadenas" ? "las cadenas" : "las rocas";
+        detalle.push(
+          liberada > 0
+            ? `La otra ficha estaba atrapada: queda libre, y la de ${los(raza)} queda atrapada bajo ${bloqueo} ${heredada === 1 ? "1 turno" : `${heredada} turnos`}.`
+            : `La ficha de ${los(raza)} queda atrapada bajo ${bloqueo} ${heredada === 1 ? "1 turno" : `${heredada} turnos`}.`
+        );
+      } else {
+        desplazar(p, objetivo, mod);
+        ajuste();
+      }
       const conQuien = otra.raza === raza ? "otra de sus fichas" : `la de ${los(otra.raza)}`;
       return { resumen: `La ficha de ${los(raza)} cambia de lugar con ${conQuien}.`, detalle };
     }
