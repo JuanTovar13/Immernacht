@@ -55,6 +55,8 @@ interface BoardProps {
   sinRefugios?: boolean;
   /** Sin conexión hay dados sobre cada base: el rótulo "Sacar ficha" va al borde exterior. */
   dadosEnBases?: boolean;
+  /** Está por ocurrir un evento: el Portal del centro se agita. */
+  portalAgitado?: boolean;
 }
 
 /** Giro de la vista: los textos, emblemas y fichas lo deshacen para verse siempre derechos. */
@@ -74,7 +76,7 @@ const ID_BRILLO_SEL = "brillo-sel";
 const idBrillo = (raza: RazaId) => `brillo-${raza}`;
 
 export function Board(props: BoardProps) {
-  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false } = props;
+  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false } = props;
   const lugares = useLugares(fichas);
   const fichaSel = fichas.find((f) => f.id === seleccion);
 
@@ -85,7 +87,7 @@ export function Board(props: BoardProps) {
         <TableroFijo activas={razasEnJuego.join(",")} giro={giro} sinRefugios={sinRefugios} alLado={dadosEnBases} />
 
         {/* Anillo del portal: gira por CSS en su propia capa, sin repintar el tablero */}
-        <PortalGiratorio />
+        <PortalGiratorio agitado={portalAgitado} />
 
         {/* Capa viva: fichas, derrumbes, fortalezas y casillas marcadas */}
         <svg viewBox={VISTA} className="absolute inset-0 h-full w-full" style={CAPA}>
@@ -721,12 +723,14 @@ const R_ANILLO = 40;
  * animación CSS de giro: el móvil la resuelve en la GPU sin repintar nada.
  * Es simétrico, así que no le afecta el giro de la vista.
  */
-function PortalGiratorio() {
+function PortalGiratorio({ agitado }: { agitado: boolean }) {
   const lado = (2 * R_ANILLO) / (TAM + 20);
   const centro = (CENTRO.x + 10) / (TAM + 20);
   return (
+    <>
+    <AnimatePresence>{agitado && <PortalAgitado key="agitado" />}</AnimatePresence>
     <div
-      className="pointer-events-none absolute animate-[spin_40s_linear_infinite]"
+      className={`pointer-events-none absolute ${agitado ? "animate-[spin_2.5s_linear_infinite]" : "animate-[spin_40s_linear_infinite]"}`}
       style={{
         width: `${lado * 100}%`,
         height: `${lado * 100}%`,
@@ -745,6 +749,52 @@ function PortalGiratorio() {
         })}
       </svg>
     </div>
+    </>
+  );
+}
+
+/** Radio (en unidades del tablero) hasta donde llega el resplandor del Portal agitado. */
+const R_AGITADO = 120;
+
+/**
+ * El Portal se agita antes de un evento: un resplandor morado que late y ondas
+ * que salen del centro. Solo anima opacidad y escala (barato en el móvil).
+ */
+function PortalAgitado() {
+  const lado = (2 * R_AGITADO) / (TAM + 20);
+  const centro = (CENTRO.x + 10) / (TAM + 20);
+  return (
+    <motion.div
+      className="pointer-events-none absolute"
+      style={{
+        width: `${lado * 100}%`,
+        height: `${lado * 100}%`,
+        left: `${(centro - lado / 2) * 100}%`,
+        top: `${(centro - lado / 2) * 100}%`,
+      }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3 }}
+      aria-hidden
+    >
+      <motion.div
+        className="absolute inset-[8%] rounded-full"
+        style={{ background: "radial-gradient(circle, rgba(245,230,255,1) 0%, rgba(200,150,255,0.85) 22%, rgba(150,90,240,0.5) 45%, rgba(110,60,190,0) 70%)" }}
+        animate={{ scale: [0.8, 1.12, 0.8], opacity: [0.75, 1, 0.75] }}
+        transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
+      />
+      {[0, 1, 2].map((i) => (
+        <motion.div
+          key={i}
+          className="absolute inset-0 rounded-full border-[3px]"
+          style={{ borderColor: "#eedcff", boxShadow: "0 0 12px #b27fe8, inset 0 0 12px #b27fe8" }}
+          initial={{ scale: 0.2, opacity: 0 }}
+          animate={{ scale: [0.2, 1], opacity: [1, 0] }}
+          transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.5, ease: "easeOut" }}
+        />
+      ))}
+    </motion.div>
   );
 }
 

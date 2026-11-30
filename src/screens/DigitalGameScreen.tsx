@@ -222,6 +222,7 @@ export function DigitalGameScreen() {
   useEffect(() => {
     if (!jugadaUnica || reglasAbiertas || salirAbierto || ajustesAbiertos) return;
     const t = setTimeout(() => {
+      empujarAviso({ texto: "Única jugada posible" });
       if (jugadaUnica === "sacar") sacar();
       else mover(jugadaUnica.fichaId, jugadaUnica.opcion);
     }, 900);
@@ -392,6 +393,7 @@ export function DigitalGameScreen() {
               giro={giro}
               ralentizados={Object.fromEntries(partida.jugadores.map((j) => [j.raza, j.maldicion]))}
               sinRefugios={partida.global?.id === "luna-sangrienta"}
+              portalAgitado={partida.fase === "evento"}
               dadosEnBases={!enLinea}
               onFicha={onFicha}
               onDestino={moverA}
