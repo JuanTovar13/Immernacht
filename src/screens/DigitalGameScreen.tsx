@@ -200,13 +200,22 @@ export function DigitalGameScreen() {
   const movibles = useMemo(() => (puedoJugar ? new Set(movs.map((m) => m.fichaId)) : new Set<string>()), [movs, puedoJugar]);
   const sacarDisponible = !!partida && puedoJugar && puedeSacar(partida);
 
-  // Premio por comer: si solo una ficha puede usarlo, se mueve sola.
-  const bonoUnico = partida?.fase === "bono" && puedoJugar && movs.length === 1 ? movs[0] : null;
+  // Si solo hay una jugada posible (una ficha con un único destino, o solo sacar de la base), se hace sola.
+  // Con dados iguales, mover con uno u otro es la misma jugada: se cuentan por ficha y destino.
+  const jugadaUnica = useMemo((): Movimiento | "sacar" | null => {
+    if (!partida || !puedoJugar || (partida.fase !== "mover" && partida.fase !== "bono")) return null;
+    const distintas = new Map(movs.map((m) => [`${m.fichaId}@${m.destino}`, m]));
+    if (partida.fase === "mover" && puedeSacar(partida)) return distintas.size === 0 ? "sacar" : null;
+    return distintas.size === 1 ? [...distintas.values()][0] : null;
+  }, [partida, puedoJugar, movs]);
   useEffect(() => {
-    if (!bonoUnico || reglasAbiertas || salirAbierto || ajustesAbiertos) return;
-    const t = setTimeout(() => mover(bonoUnico.fichaId, bonoUnico.opcion), 900);
+    if (!jugadaUnica || reglasAbiertas || salirAbierto || ajustesAbiertos) return;
+    const t = setTimeout(() => {
+      if (jugadaUnica === "sacar") sacar();
+      else mover(jugadaUnica.fichaId, jugadaUnica.opcion);
+    }, 900);
     return () => clearTimeout(t);
-  }, [bonoUnico, reglasAbiertas, salirAbierto, ajustesAbiertos, mover]);
+  }, [jugadaUnica, reglasAbiertas, salirAbierto, ajustesAbiertos, mover, sacar]);
 
   // La crónica siempre muestra lo último que pasó.
   const cronicaRef = useRef<HTMLDivElement>(null);
@@ -297,7 +306,7 @@ export function DigitalGameScreen() {
     const valor = premio?.valor ?? BONO_CAPTURA;
     pista = esIA
       ? "Bot cobrando premio…"
-      : bonoUnico
+      : jugadaUnica
         ? `${motivo}: +${valor} casillas`
         : `${motivo}: elige ficha (+${valor})`;
   } else if (partida.fase === "evento") pista = "El Portal se agita…";
