@@ -729,8 +729,8 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   if (esBono) p.bonos.shift();
   else if (opcion === "suma") p.usados = [true, true];
   else p.usados[opcion] = true;
-  // El premio por comer no cuenta como "última ficha movida" (no dispara eventos).
-  if (!esBono) j.ultimaFicha = f.id;
+  // Cualquier movimiento, también el de un premio, marca la última ficha movida (blanco de los eventos).
+  j.ultimaFicha = f.id;
 
   let comidas = 0;
   if (mov.destino <= REL_ENTRADA) {
