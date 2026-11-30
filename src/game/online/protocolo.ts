@@ -33,6 +33,8 @@ export interface VistaSala {
   cuenta: number | null;
   /** Milisegundos que le quedan a esa cuenta cuando el servidor envió este estado. */
   cuentaRestante?: number | null;
+  /** Raza cuyo turno juega un bot porque a su jugador se le acabó el tiempo (hasta que pase el turno). */
+  botPor?: RazaId | null;
 }
 
 /** `de` propone a `a` intercambiar sus razas (si `de` no tiene, le pide la suya). */

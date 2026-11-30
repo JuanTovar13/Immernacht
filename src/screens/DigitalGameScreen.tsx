@@ -23,6 +23,7 @@ import {
   type Movimiento,
 } from "../game/digital/engine";
 import { elegirAccion } from "../game/digital/bot";
+import { tiempoDeJugada } from "../game/digital/tiempo";
 import { audioManager } from "../audio/audioManager";
 import { useAjustes } from "../game/ajustes";
 import { useOnline } from "../game/online/conexion";
@@ -124,7 +125,17 @@ export function DigitalGameScreen() {
 
   // Turnos de la máquina
   const jugador = partida ? jugadorActual(partida) : null;
-  const esIA = jugador?.tipo === "ia";
+  /** Raza cuyo turno juega entero un bot porque a su jugador se le acabó el tiempo. */
+  const [botLocal, setBotLocal] = useState<RazaId | null>(null);
+  const botOnline = useOnline((s) => s.sala?.botPor ?? null);
+  const botPor = enLinea ? botOnline : botLocal;
+  // Al pasar el turno a otra raza, el jugador recupera el control.
+  useEffect(() => {
+    if (botLocal && jugador?.raza !== botLocal) setBotLocal(null);
+  }, [botLocal, jugador?.raza]);
+  /** Un bot juega este turno en lugar del jugador. */
+  const turnoTomado = !!jugador && jugador.tipo === "humano" && botPor === jugador.raza;
+  const esIA = jugador?.tipo === "ia" || turnoTomado;
   /** ¿Este dispositivo controla el turno actual? (en local, cualquier jugador humano) */
   const esMio = !enLinea || (!!jugador && misRazas.includes(jugador.raza));
   const puedoJugar = !esIA && esMio;
@@ -217,6 +228,17 @@ export function DigitalGameScreen() {
     return () => clearTimeout(t);
   }, [jugadaUnica, reglasAbiertas, salirAbierto, ajustesAbiertos, mover, sacar]);
 
+  // Tiempo de cada jugada: si se acaba, un bot toma el resto de ese turno (en el siguiente,
+  // el jugador vuelve a tener su tiempo). En línea lo lleva el servidor; sin conexión corre
+  // en este dispositivo y se reinicia si se abre un menú.
+  const pausado = reglasAbiertas || salirAbierto || ajustesAbiertos;
+  const limiteLocal = !enLinea && partida && jugador?.tipo === "humano" && !turnoTomado && !pausado ? tiempoDeJugada(partida) : null;
+  useEffect(() => {
+    if (limiteLocal === null || !jugador) return;
+    const t = setTimeout(() => setBotLocal(jugador.raza), limiteLocal);
+    return () => clearTimeout(t);
+  }, [partida, limiteLocal, jugador]);
+
   // La crónica siempre muestra lo último que pasó.
   const cronicaRef = useRef<HTMLDivElement>(null);
   const ultimoLog = partida?.log[partida.log.length - 1]?.id;
@@ -270,7 +292,7 @@ export function DigitalGameScreen() {
   const jugadoresDados = partida.jugadores.map((j) => ({
     raza: j.raza,
     dados: dadosDe(j.raza),
-    activos: j.raza === raza && j.tipo === "humano" && partida.fase === "tirar",
+    activos: j.raza === raza && j.tipo === "humano" && !turnoTomado && partida.fase === "tirar",
     turno: j.raza === raza,
   }));
 
@@ -401,7 +423,7 @@ export function DigitalGameScreen() {
                   {RAZAS[raza].nombre}
                 </p>
                 <p className="text-[11px] text-[color:var(--color-muted)]">
-                  {esIA ? "🤖 Bot" : enLinea ? `👤 ${nombreTurno}${esMio ? " (tú)" : ""}` : "👤 Jugador"}
+                  {turnoTomado ? "🤖 Bot (se acabó el tiempo)" : esIA ? "🤖 Bot" : enLinea ? `👤 ${nombreTurno}${esMio ? " (tú)" : ""}` : "👤 Jugador"}
                   {jugador.maldicion > 0 && (
                     <span style={{ color: COLOR_DEBILITADO }} title="ralentizado: dados a la mitad">
                       {" · "}

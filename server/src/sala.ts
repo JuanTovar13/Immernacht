@@ -7,6 +7,7 @@
 import { DurableObject } from "cloudflare:workers";
 import * as motor from "../../src/game/digital/engine";
 import { elegirAccion } from "../../src/game/digital/bot";
+import { tiempoDeJugada } from "../../src/game/digital/tiempo";
 import { ORDEN_RAZAS, type RazaId } from "../../src/game/types";
 import {
   SEGUNDOS_CUENTA,
@@ -35,6 +36,8 @@ interface EstadoSala {
   ultimoCambio: number;
   /** Cuándo empezó el evento que se está mostrando. */
   eventoDesde: number | null;
+  /** Raza cuyo turno juega un bot porque a su jugador se le acabó el tiempo (hasta que pase el turno). */
+  botPor?: RazaId | null;
   /** Desde cuándo está desconectado cada jugador. */
   desconectadoDesde: Record<string, number>;
   actividad: number;
@@ -290,6 +293,7 @@ export class Sala extends DurableObject<Env> {
     if (!e.partida || e.partida.fase !== "fin" || !e.jugadores.some((j) => j.id === yo)) return;
     e.partida = null;
     e.eventoDesde = null;
+    e.botPor = null;
     // Los asientos que no jugaron vuelven a estar libres para quien quiera sentarse.
     for (const r of ORDEN_RAZAS) if (e.asientos[r].tipo === "nadie") e.asientos[r] = { tipo: "libre" };
     e.listos = [];
@@ -369,6 +373,7 @@ export class Sala extends DurableObject<Env> {
     // Los asientos que nadie tomó no juegan.
     for (const r of ORDEN_RAZAS) if (e.asientos[r].tipo === "libre") e.asientos[r] = { tipo: "nadie" };
     e.partida = motor.crearPartida(activos.map((r) => ({ raza: r, tipo: e.asientos[r].tipo === "humano" ? "humano" : "ia" })));
+    e.botPor = null;
     e.ultimoCambio = Date.now();
     e.listos = [];
     e.propuestas = [];
@@ -409,6 +414,9 @@ export class Sala extends DurableObject<Env> {
     const p = e.partida;
     if (!p || p.fase === "fin") return;
     if (this.controlador(p) !== yo) return this.error(ws, "no-permitido", "No es tu turno.");
+    if (e.botPor === motor.jugadorActual(p).raza && accion.tipo !== "cerrarEvento") {
+      return this.error(ws, "no-permitido", "Se acabó tu tiempo: un bot juega este turno.");
+    }
     const nueva = aplicar(p, accion);
     if (nueva === p) return; // jugada no válida: el motor la ignora
     this.actualizarPartida(nueva);
@@ -421,26 +429,37 @@ export class Sala extends DurableObject<Env> {
     if (nueva.fase !== "evento") e.eventoDesde = null;
     e.partida = nueva;
     e.ultimoCambio = Date.now();
+    // Al pasar el turno a otra raza, su jugador recupera el control.
+    if (e.botPor && motor.jugadorActual(nueva).raza !== e.botPor) e.botPor = null;
   }
 
   /** Próxima jugada automática: cuándo y cuál (o null si se espera a un jugador). */
-  private automatica(): { cuando: number; accion: AccionJuego } | null {
+  private automatica(): { cuando: number; accion: AccionJuego; tomar?: RazaId } | null {
     const e = this.estado!;
     const p = e.partida;
     if (!p || p.fase === "fin") return null;
     const quien = this.controlador(p);
     const ausente = quien !== null && !this.conectados().has(quien);
     const desdeAusencia = quien ? (e.desconectadoDesde[quien] ?? e.ultimoCambio) : e.ultimoCambio;
+    const raza = motor.jugadorActual(p).raza;
+    /** A este jugador se le acabó el tiempo: un bot juega su turno al ritmo de las máquinas. */
+    const tomado = quien !== null && e.botPor === raza;
+    const jugando = quien !== null && !ausente && !tomado;
 
     if (p.fase === "evento") {
-      const espera = quien && !ausente ? EVENTO_HUMANO : EVENTO_MAQUINA;
+      const espera = jugando ? EVENTO_HUMANO : EVENTO_MAQUINA;
       return { cuando: (e.eventoDesde ?? e.ultimoCambio) + espera, accion: { tipo: "cerrarEvento" } };
     }
-    if (quien && !ausente) return null;
     const accion = elegirAccion(p);
     if (!accion) return null;
-    const base = quien ? Math.max(e.ultimoCambio, desdeAusencia) + ESPERA_DESCONECTADO : e.ultimoCambio + RITMO_MAQUINA;
-    const extra = quien ? 0 : p.fase === "tirar" ? 0 : 250;
+    if (jugando) {
+      // Conectado pero sin jugar: al acabarse su tiempo, un bot toma el resto de su turno.
+      const limite = tiempoDeJugada(p);
+      return limite === null ? null : { cuando: e.ultimoCambio + limite, accion, tomar: raza };
+    }
+    const comoMaquina = !quien || tomado;
+    const base = comoMaquina ? e.ultimoCambio + RITMO_MAQUINA : Math.max(e.ultimoCambio, desdeAusencia) + ESPERA_DESCONECTADO;
+    const extra = !comoMaquina ? 0 : p.fase === "tirar" ? 0 : 250;
     return { cuando: base + extra, accion };
   }
 
@@ -466,6 +485,7 @@ export class Sala extends DurableObject<Env> {
     if (auto && auto.cuando <= ahora + 20) {
       const nueva = aplicar(e.partida!, auto.accion);
       if (nueva !== e.partida) {
+        if (auto.tomar) e.botPor = auto.tomar;
         this.actualizarPartida(nueva);
         await this.cambio();
         return;
@@ -509,6 +529,7 @@ export class Sala extends DurableObject<Env> {
       propuestas: e.propuestas,
       cuenta: e.cuentaDesde,
       cuentaRestante: e.cuentaDesde == null ? null : Math.max(0, (this.finCuenta() ?? 0) - MARGEN_CUENTA - Date.now()),
+      botPor: e.botPor ?? null,
     };
   }
 
