@@ -1,6 +1,9 @@
 import { motion } from "framer-motion";
 import { COLOR_DEBILITADO, IconoDebilitado } from "./IconoDebilitado";
 
+/** Color de la fortuna (Runa de la Fortuna o Bendición Estelar: dados que cuentan más de lo que salió). */
+export const COLOR_FORTUNA = "#ffd86b";
+
 const PIPS: Record<number, [number, number][]> = {
   1: [[50, 50]],
   2: [[28, 28], [72, 72]],
@@ -52,10 +55,11 @@ export function Dado({
               ? "absolute -right-1 -top-1 flex items-center gap-0.5 rounded-full bg-black/80 px-1 text-[9px] leading-tight"
               : "mt-0.5 flex items-center gap-0.5 text-[10px]"
           }
-          style={{ color: COLOR_DEBILITADO }}
-          title="ralentizado: dados a la mitad"
+          // Más que lo que salió: fortuna. Menos: ralentizado.
+          style={{ color: efectivo > valor ? COLOR_FORTUNA : COLOR_DEBILITADO }}
+          title={efectivo > valor ? "Fortuna: cuenta como 3" : "ralentizado: dados a la mitad"}
         >
-          <IconoDebilitado className="h-2.5 w-2.5" titulo="ralentizado" /> {efectivo}
+          {efectivo > valor ? <span aria-hidden>✦</span> : <IconoDebilitado className="h-2.5 w-2.5" titulo="ralentizado" />} {efectivo}
         </span>
       )}
     </div>

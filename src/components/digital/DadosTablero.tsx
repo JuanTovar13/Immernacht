@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { RAZAS, type RazaId } from "../../game/types";
 import { BASE_RECT0, COLOR_TABLERO, CUARTO, rotar, TAM } from "../../game/digital/board";
-import { Dado } from "./Dice";
+import { COLOR_FORTUNA, Dado } from "./Dice";
 
 /** Lo que muestran los dados de una raza. */
 export interface DadosRaza {
@@ -30,6 +30,8 @@ export interface JugadorDados {
   activos: boolean;
   /** Es su turno (aunque sea un bot): sus dados se resaltan. */
   turno: boolean;
+  /** Runa de la Fortuna / Bendición Estelar: turnos que le quedan. */
+  fortuna?: number;
 }
 
 /**
@@ -66,12 +68,23 @@ function ParDados({ j, izquierda, girado, onTirar }: { j: JugadorDados; izquierd
   const color = COLOR_TABLERO[j.raza];
   const { dados, activos, turno } = j;
   const escudo = (
+    <span className="relative flex h-[70%] shrink-0 items-center">
     <img
       src={RAZAS[j.raza].logo}
       alt={RAZAS[j.raza].nombre}
-      className="h-[70%] w-auto shrink-0 object-contain"
+      className="h-full w-auto shrink-0 object-contain"
       style={{ filter: turno ? `drop-shadow(0 0 6px ${color.base})` : "grayscale(0.4) brightness(0.75)" }}
     />
+    {(j.fortuna ?? 0) > 0 && (
+      <span
+        className="absolute -right-1 -top-1 rounded-full bg-black/80 px-1 text-[10px] leading-tight"
+        style={{ color: COLOR_FORTUNA, transform: girado ? "rotate(180deg)" : undefined }}
+        title="Fortuna: los dados que saquen 1 o 2 cuentan como 3"
+      >
+        ✦
+      </span>
+    )}
+    </span>
   );
   const par = (
     <motion.button

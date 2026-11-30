@@ -31,7 +31,14 @@ export const EVENTO_GLOBAL: { prob: number; solo?: string } = { prob: 0.01 };
 export const RONDAS_GLOBAL = 2;
 
 /** Eventos que ralentizan o atrapan: no caen dos veces seguidas sobre el mismo jugador. */
-export const EVENTOS_QUE_FRENAN = ["maldicion-de-polimorfia", "pantano-de-lianas", "cadenas-sagradas", "derrumbe-de-rocas"];
+export const EVENTOS_QUE_FRENAN = [
+  "maldicion-de-polimorfia",
+  "pantano-de-lianas",
+  "cadenas-sagradas",
+  "derrumbe-de-rocas",
+  "trance-celestial",
+  "esporas-del-letargo",
+];
 /** Turnos de descanso, después de que termina el efecto, antes de poder recibir otro. */
 export const TURNOS_RESPIRO = 2;
 
@@ -71,6 +78,8 @@ export interface Jugador {
   ultimaFicha: string | null;
   /** Turnos propios en los que no puede recibir eventos que ralentizan o atrapan. */
   respiro?: number;
+  /** Runa de la Fortuna: turnos propios en los que los dados que sacan 1 o 2 cuentan como 3. */
+  fortuna?: number;
 }
 
 export interface Ficha {
@@ -85,6 +94,32 @@ export interface Ficha {
   proteccion: false | "enredaderas" | "runa";
   /** Derrumbe de Rocas: turnos de su dueño que le quedan inmovilizada. */
   bloqueo: number;
+  /** Trance Celestial / Esporas del Letargo: turnos de su dueño que no se mueve (y nadie puede comerla). */
+  congelada?: number;
+  /** Rastro de Sangre / Sello del Cazador: quien se la coma gana `extra` casillas más de premio. */
+  marca?: { turnos: number; extra: number } | null;
+  /** Coraza de Hierro: quien se la coma retrocede `n` casillas. */
+  espinas?: { turnos: number; n: number } | null;
+  /** Destierro Arcano / Tierra Hostil: turnos de su dueño en que no puede entrar a un Refugio. */
+  exilio?: number;
+}
+
+/** Muralla de Piedra: nadie puede cruzar ni caer en esa casilla mientras dure. */
+export interface Muro {
+  id: number;
+  idx: number;
+  raza: RazaId;
+  /** Turnos de su dueño que le quedan en pie. */
+  turnos: number;
+}
+
+/** Animación breve en el tablero al aplicarse un evento (cambia el id cada vez). */
+export interface EfectoTablero {
+  id: number;
+  clase: "congelar" | "marcar" | "espinas" | "exilio" | "muro" | "brote" | "fortuna";
+  raza: RazaId;
+  /** Casilla del recorrido donde ocurre. */
+  idx: number;
 }
 
 /**
@@ -132,6 +167,23 @@ interface EfectoPendiente {
   log: EntradaLog[];
   contador: number;
   global?: EfectoGlobal | null;
+  muros?: Muro[];
+  efecto?: EfectoTablero | null;
+}
+
+/** Lo que el evento deja preparado para aplicarse al pulsar "Continuar". */
+function pendienteDe(q: Partida): EfectoPendiente {
+  return {
+    fichas: q.fichas,
+    jugadores: q.jugadores,
+    derrumbes: q.derrumbes,
+    bonos: q.bonos,
+    log: q.log,
+    contador: q.contador,
+    global: q.global ?? null,
+    muros: q.muros ?? [],
+    efecto: q.efectoTablero ?? null,
+  };
 }
 
 /** Evento global con duración (Niebla Espesa, Luna Sangrienta): turnos que le quedan. */
@@ -198,6 +250,10 @@ export interface Partida {
   log: EntradaLog[];
   /** Última tirada (se sigue mostrando aunque el turno haya pasado). */
   ultimaTirada: { raza: RazaId; orig: [number, number]; efectivos: [number, number]; n: number } | null;
+  /** Murallas de Piedra en pie. */
+  muros?: Muro[];
+  /** Último efecto de evento para animar en el tablero. */
+  efectoTablero?: EfectoTablero | null;
   /** Aviso breve para mostrar en pantalla (cambia el id cada vez). */
   aviso: { id: number; texto: string } | null;
   /** Todos los avisos de la última acción, en orden (una jugada puede dar varios). */
@@ -229,6 +285,7 @@ function clonar(p: Partida): Partida {
     derrumbes: p.derrumbes.map((d) => ({ ...d })),
     fortalezas: (p.fortalezas ?? []).map((b) => ({ ...b })),
     forzadas: [...(p.forzadas ?? [])],
+    muros: (p.muros ?? []).map((m) => ({ ...m })),
     bonos: p.bonos.map((b) => ({ ...b })),
     log: [...p.log],
     avisos: [],
@@ -275,7 +332,15 @@ function ocupantes(p: Partida, idx: number): Ficha[] {
   return p.fichas.filter((f) => enRecorrido(f) && loopIndex(f.raza, f.rel!) === idx);
 }
 
-const resisteSinGastar = (p: Partida, f: Ficha) => !lunaSangrienta(p) && (f.escudo || f.proteccion);
+const resisteSinGastar = (p: Partida, f: Ficha) => !lunaSangrienta(p) && (f.escudo || f.proteccion || congelada(f));
+
+/** Trance Celestial / Esporas del Letargo: la ficha no se mueve este turno. */
+const congelada = (f: Ficha) => (f.congelada ?? 0) > 0;
+
+/** ¿La ficha no puede moverse (atrapada en un derrumbe o congelada)? */
+function inmovil(p: Partida, f: Ficha): boolean {
+  return !!atrapada(p, f) || congelada(f);
+}
 
 /** Derrumbe activo que cubre la casilla idx, si lo hay. */
 function derrumbeEn(p: Partida, idx: number): Derrumbe | undefined {
@@ -359,15 +424,30 @@ export function fortalezaEn(p: Partida, idx: number): Fortaleza | undefined {
   return (p.fortalezas ?? []).find((b) => b.idx === idx && fortalezaActiva(p, b));
 }
 
-/** ¿Alguna fortaleza impide a la ficha `f` cruzar o caer en las casillas hasta `destino`? */
+/** Muralla de Piedra en pie en la casilla idx (como las fortalezas: no sirve sobre un derrumbe ni con Luna Sangrienta). */
+export function muroEn(p: Partida, idx: number): Muro | undefined {
+  if (lunaSangrienta(p) || derrumbeEn(p, idx)) return undefined;
+  return (p.muros ?? []).find((m) => m.idx === idx);
+}
+
+/** ¿Alguna fortaleza o muralla impide a la ficha `f` cruzar o caer en las casillas hasta `destino`? */
 function cortaElPaso(p: Partida, f: Ficha, destino: number): boolean {
-  if (!FORTALEZAS.activo || f.rel === null) return false;
+  if (f.rel === null) return false;
   const hasta = Math.min(destino, REL_ENTRADA);
   for (let r = f.rel + 1; r <= hasta; r++) {
-    const b = fortalezaEn(p, loopIndex(f.raza, r));
+    const idx = loopIndex(f.raza, r);
+    // La muralla corta el paso a todos, también a las fichas de su raza.
+    if (muroEn(p, idx)) return true;
+    if (!FORTALEZAS.activo) continue;
+    const b = fortalezaEn(p, idx);
     if (b && !b.fichas.includes(f.id) && (b.raza !== f.raza || FORTALEZAS.bloqueaPropia)) return true;
   }
   return false;
+}
+
+/** ¿Es un Refugio (no una Salida) que protege ahora? Es donde no puede entrar una ficha exiliada. */
+function refugioProtector(p: Partida, idx: number): boolean {
+  return casillaSegura(p, idx) && tipoCasilla(idx).tipo !== "salida";
 }
 
 /** Fortalezas del jugador que tiene que abandonar en este turno. */
@@ -438,7 +518,7 @@ const sinCapturas = (p: Partida, idx: number) => casillaSegura(p, idx) || niebla
 
 function resisteAtaque(p: Partida, f: Ficha): boolean {
   if (lunaSangrienta(p)) return false;
-  if (f.escudo) return true;
+  if (f.escudo || congelada(f)) return true;
   if (f.proteccion) {
     f.proteccion = false;
     return true;
@@ -451,25 +531,56 @@ function devolverABase(f: Ficha) {
   f.bloqueo = 0;
   f.escudo = false;
   f.proteccion = false;
+  f.congelada = 0;
+  f.marca = null;
+  f.espinas = null;
+  f.exilio = 0;
 }
 
-/** Ataca a las fichas rivales que haya en la casilla `idx` (nunca en Salidas ni Refugios). */
-function atacar(p: Partida, atacante: RazaId, idx: number): number {
-  if (sinCapturas(p, idx)) return 0;
-  let n = 0;
+/**
+ * Come a la ficha `v` (vuelve a su base). Devuelve el premio para quien la comió
+ * (más si estaba marcada) y lo que retrocede por sus espinas (0 si no tenía).
+ */
+function comer(v: Ficha): { premio: number; espinas: number } {
+  const premio = BONO_CAPTURA + (v.marca?.extra ?? 0);
+  const espinas = v.espinas?.n ?? 0;
+  devolverABase(v);
+  return { premio, espinas };
+}
+
+/** La Coraza de Hierro de las fichas comidas hace retroceder a la ficha que las comió. */
+function herirConEspinas(p: Partida, autor: Ficha | undefined, n: number) {
+  if (!autor || n <= 0) return;
+  const antes = autor.rel;
+  desplazar(p, autor, -n);
+  if (autor.rel !== antes) registrar(p, `¡La coraza de hierro hiere a la ficha de los ${nombre(autor.raza)}, que retrocede ${casillas(n)}!`, autor.raza);
+}
+
+/**
+ * Ataca a las fichas rivales que haya en la casilla `idx` (nunca en Salidas ni Refugios).
+ * `autor` es la ficha que ataca (recibe las espinas). Devuelve cuántas comió y el premio de cada una.
+ */
+function atacar(p: Partida, atacante: RazaId, idx: number, autor?: Ficha): { n: number; premios: number[] } {
+  if (sinCapturas(p, idx)) return { n: 0, premios: [] };
+  const premios: number[] = [];
+  let espinas = 0;
   for (const f of ocupantes(p, idx)) {
     if (f.raza === atacante) continue;
     if (resisteAtaque(p, f)) {
       registrar(p, `Una ficha de los ${nombre(f.raza)} resiste el ataque protegida por la magia.`, f.raza);
       continue;
     }
-    devolverABase(f);
-    n++;
+    const c = comer(f);
+    premios.push(c.premio);
+    espinas = Math.max(espinas, c.espinas);
   }
+  const n = premios.length;
   if (n > 0) {
     registrar(p, `¡Los ${nombre(atacante)} atacan! ${n === 1 ? "Una ficha vuelve" : `${n} fichas vuelven`} a su base.`, atacante);
+    if (premios.some((v) => v > BONO_CAPTURA)) registrar(p, `La ficha estaba marcada: el premio es mayor.`, atacante);
   }
-  return n;
+  herirConEspinas(p, autor, espinas);
+  return { n, premios };
 }
 
 function capturasPosibles(p: Partida, atacante: RazaId, idx: number): number {
@@ -503,6 +614,8 @@ function destinoValido(p: Partida, f: Ficha, destino: number): boolean {
   const idx = loopIndex(f.raza, destino);
   // Nadie puede entrar en una casilla tapada por un derrumbe.
   if (derrumbeEn(p, idx)) return false;
+  // Una ficha exiliada no puede entrar en un Refugio.
+  if ((f.exilio ?? 0) > 0 && refugioProtector(p, idx)) return false;
   return cabeEnCasilla(p, f.raza, idx, f.id);
 }
 
@@ -550,7 +663,7 @@ function movimientosBono(p: Partida): Movimiento[] {
   const res: Movimiento[] = [];
   if (!premio) return res;
   for (const f of fichasDe(p, raza)) {
-    if (f.rel === null || atrapada(p, f)) continue;
+    if (f.rel === null || inmovil(p, f)) continue;
     const destino = f.rel + premio.valor;
     if (!destinoValido(p, f, destino)) continue;
     const capturas = destino <= REL_ENTRADA ? capturasPosibles(p, raza, loopIndex(raza, destino)) : 0;
@@ -591,7 +704,7 @@ function movimientosSinObligacion(p: Partida): Movimiento[] {
   // Cualquier ficha en juego puede moverse, también la que se acaba de sacar.
   const res: Movimiento[] = [];
   for (const f of fichasDe(p, raza)) {
-    if (f.rel === null || atrapada(p, f)) continue;
+    if (f.rel === null || inmovil(p, f)) continue;
     for (const { opcion, valor } of libres) {
       const destino = f.rel + valor;
       if (!destinoValido(p, f, destino)) continue;
@@ -622,9 +735,11 @@ export function tirar(prev: Partida): Partida {
   const p = clonar(prev);
   const j = jugadorActual(p);
   const orig: [number, number] = [tirarDado(), tirarDado()];
+  // Runa de la Fortuna: un 1 o un 2 cuenta como 3 para mover (los pares y el 5 de salida usan lo que salió).
+  const valor = (v: number) => ((j.fortuna ?? 0) > 0 && v <= 2 ? 3 : v);
   const efectivos: [number, number] =
     // Dados a la mitad redondeando hacia arriba (un 1 sigue valiendo 1).
-    j.maldicion > 0 ? [Math.ceil(orig[0] / 2), Math.ceil(orig[1] / 2)] : [orig[0], orig[1]];
+    j.maldicion > 0 ? [Math.ceil(valor(orig[0]) / 2), Math.ceil(valor(orig[1]) / 2)] : [valor(orig[0]), valor(orig[1])];
   p.dadosOriginales = orig;
   p.dados = efectivos;
   p.usados = [false, false];
@@ -707,9 +822,11 @@ export function sacarFicha(prev: Partida): Partida {
   j.ultimaFicha = ficha.id;
   registrar(p, `${nombre(j.raza)} sacan una ficha de su base.`, j.raza);
   if (victima) {
-    devolverABase(victima);
+    const c = comer(victima);
     registrar(p, `¡Al salir, los ${nombre(j.raza)} se comen una ficha de los ${nombre(victima.raza)}!`, j.raza);
-    p.bonos.push({ valor: BONO_CAPTURA, motivo: "captura" });
+    herirConEspinas(p, ficha, c.espinas);
+    sincronizarFortalezas(p);
+    p.bonos.push({ valor: c.premio, motivo: "captura" });
     return entrarBono(p, "continuar");
   }
   return continuar(p);
@@ -732,9 +849,9 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   // Cualquier movimiento, también el de un premio, marca la última ficha movida (blanco de los eventos).
   j.ultimaFicha = f.id;
 
-  let comidas = 0;
+  let premios: number[] = [];
   if (mov.destino <= REL_ENTRADA) {
-    comidas = atacar(p, j.raza, loopIndex(j.raza, mov.destino));
+    premios = atacar(p, j.raza, loopIndex(j.raza, mov.destino), f).premios;
   } else if (origen < REL_META_INI) {
     registrar(p, `Una ficha de los ${nombre(j.raza)} entra al carril del Portal.`, j.raza);
   }
@@ -749,7 +866,7 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
     return p;
   }
 
-  for (let i = 0; i < comidas; i++) p.bonos.push({ valor: BONO_CAPTURA, motivo: "captura" });
+  for (const valor of premios) p.bonos.push({ valor, motivo: "captura" });
   // Premio de llegada: solo la primera vez que entra a una de las 4 casillas finales.
   if (origen < REL_META_INI && mov.destino >= REL_META_INI) {
     p.bonos.push({ valor: BONO_META, motivo: "meta" });
@@ -809,9 +926,18 @@ function finTirada(p: Partida): Partida {
 function terminarTurno(p: Partida): Partida {
   const j = jugadorActual(p);
   // Mientras está ralentizado, atrapado o descansando de un efecto así, no recibe otro.
-  const protegido = (j.respiro ?? 0) > 0 || j.maldicion > 0 || fichasDe(p, j.raza).some((f) => atrapada(p, f));
+  const protegido = (j.respiro ?? 0) > 0 || j.maldicion > 0 || fichasDe(p, j.raza).some((f) => inmovil(p, f));
   if ((j.respiro ?? 0) > 0) j.respiro = j.respiro! - 1;
   if (j.maldicion > 0) j.maldicion -= 1;
+  if ((j.fortuna ?? 0) > 0) j.fortuna = j.fortuna! - 1;
+  // Los efectos de los eventos sobre sus fichas gastan un turno de su dueño.
+  for (const f of fichasDe(p, j.raza)) {
+    if ((f.congelada ?? 0) > 0) f.congelada = f.congelada! - 1;
+    if ((f.exilio ?? 0) > 0) f.exilio = f.exilio! - 1;
+    if (f.marca) f.marca = f.marca.turnos > 1 ? { ...f.marca, turnos: f.marca.turnos - 1 } : null;
+    if (f.espinas) f.espinas = f.espinas.turnos > 1 ? { ...f.espinas, turnos: f.espinas.turnos - 1 } : null;
+  }
+  p.muros = (p.muros ?? []).map((m) => (m.raza === j.raza ? { ...m, turnos: m.turnos - 1 } : m)).filter((m) => m.turnos > 0);
   // Una fortaleza vencida que no se pudo abandonar se deshace igual.
   for (const b of fortalezasVencidas(p, j.raza)) b.roto = true;
   p.derrumbes = p.derrumbes
@@ -844,7 +970,7 @@ function terminarTurno(p: Partida): Partida {
       texto: [{ t: evento.efecto }],
       resumen,
       lineas,
-      pendiente: { fichas: q.fichas, jugadores: q.jugadores, derrumbes: q.derrumbes, bonos: q.bonos, log: q.log, contador: q.contador, global: q.global ?? null },
+      pendiente: pendienteDe(q),
     };
     p.contador = q.contador;
     p.fase = "evento";
@@ -870,7 +996,7 @@ function terminarTurno(p: Partida): Partida {
       texto: textoEvento(evento, MATRIZ_EFECTOS[j.raza][evento.tipo], extremos),
       resumen,
       lineas,
-      pendiente: { fichas: q.fichas, jugadores: q.jugadores, derrumbes: q.derrumbes, bonos: q.bonos, log: q.log, contador: q.contador, global: q.global ?? null },
+      pendiente: pendienteDe(q),
     };
     p.contador = q.contador;
     p.fase = "evento";
@@ -888,6 +1014,8 @@ export function cerrarEvento(prev: Partida): Partida {
   p.derrumbes = res.derrumbes.map((d) => ({ ...d }));
   p.log = [...res.log];
   if (res.global !== undefined) p.global = res.global;
+  if (res.muros) p.muros = res.muros.map((m) => ({ ...m }));
+  p.efectoTablero = res.efecto ?? null;
   sincronizarFortalezas(p);
   p.contador = Math.max(p.contador, res.contador);
   p.eventoActual = null;
@@ -896,6 +1024,10 @@ export function cerrarEvento(prev: Partida): Partida {
     return entrarBono(p, "avanzar");
   }
   return avanzarTurno(p);
+}
+
+function casillasTurnos(n: number) {
+  return n === 1 ? "1 turno" : `${n} turnos`;
 }
 
 function avanzarTurno(p: Partida): Partida {
@@ -932,7 +1064,7 @@ export function pesoEvento(p: Partida, id: string): number {
 
 /** Turnos que un jugador seguirá frenado: ralentizado o con alguna ficha atrapada. */
 function turnosFrenado(p: Partida, j: Jugador): number {
-  return Math.max(j.maldicion, ...fichasDe(p, j.raza).map((f) => turnosAtrapada(p, f)));
+  return Math.max(j.maldicion, ...fichasDe(p, j.raza).map((f) => Math.max(turnosAtrapada(p, f), f.congelada ?? 0)));
 }
 
 /**
@@ -980,8 +1112,8 @@ const MOD: Record<EfectoMatriz, number> = { positivo: 1, negativo: -1, neutral: 
  * queda en la más cercana con sitio, volviendo hacia donde estaba.
  */
 function desplazar(p: Partida, f: Ficha, n: number) {
-  // Una ficha atrapada bajo las rocas no se mueve, ni siquiera por otros eventos.
-  if (!enRecorrido(f) || n === 0 || atrapada(p, f)) return;
+  // Una ficha atrapada bajo las rocas (o congelada) no se mueve, ni siquiera por otros eventos.
+  if (!enRecorrido(f) || n === 0 || inmovil(p, f)) return;
   const origen = f.rel!;
   const objetivo = Math.max(REL_MIN, Math.min(REL_ENTRADA, origen + n));
   const paso = objetivo > origen ? -1 : 1;
@@ -1184,6 +1316,18 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
 
   // Eventos de una sola ficha: la última movida por el jugador.
   const mod = MOD[efectoPropio];
+  const idxObjetivo = loopIndex(raza, objetivo.rel!);
+  /** Deja preparada la animación del evento sobre la casilla de la ficha. */
+  const efectoEn = (clase: EfectoTablero["clase"]) => {
+    p.contador += 1;
+    p.efectoTablero = { id: p.contador, clase, raza, idx: loopIndex(raza, objetivo.rel!) };
+  };
+  /** ¿La ficha puede quedarse donde está ahora (recorrido, sin derrumbe y con sitio)? */
+  const destinoLibre = (f: Ficha) => {
+    if (f.rel! < REL_MIN || f.rel! > REL_ENTRADA) return false;
+    const idx = loopIndex(f.raza, f.rel!);
+    return !derrumbeEn(p, idx) && ocupantes(p, idx).filter((o) => o.id !== f.id).length < MAX_POR_CASILLA;
+  };
   const ajuste = () => {
     const m = movimiento(mod, efectoPropio);
     if (m) detalle.push(`Además ${m}.`);
@@ -1200,10 +1344,11 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
     case "intercambio-dimensional":
     case "tromba-de-agua": {
       const idx = loopIndex(raza, objetivo.rel!);
-      if (derrumbeEn(p, idx)) return { resumen: "La ficha está atrapada y no se puede mover: no pasa nada.", detalle };
+      if (derrumbeEn(p, idx) || congelada(objetivo)) return { resumen: "La ficha está atrapada y no se puede mover: no pasa nada.", detalle };
       const cercanas = enTablero
         // También vale una ficha atrapada: queda libre y la que llega a su casilla queda atrapada.
-        .filter((f) => f.id !== objetivo.id)
+        // Una congelada no se mueve.
+        .filter((f) => f.id !== objetivo.id && !congelada(f))
         .map((f) => ({ f, d: distanciaCircular(loopIndex(f.raza, f.rel!), idx) }))
         .filter(({ d }) => d >= 1 && d <= 5);
       // Solo cuentan los intercambios posibles: ninguna de las dos fichas puede
@@ -1256,11 +1401,12 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
       }
       const n = -5 + mod;
       desplazar(p, objetivo, n);
-      const comidas = atacar(p, raza, loopIndex(raza, objetivo.rel!));
+      const { n: comidas, premios } = atacar(p, raza, loopIndex(raza, objetivo.rel!), objetivo);
       if (efectoPropio !== "neutral") detalle.push(`${capital(movimiento(n, efectoPropio))}.`);
       if (comidas) {
-        for (let i = 0; i < comidas; i++) p.bonos.push({ valor: BONO_CAPTURA, motivo: "captura" });
-        detalle.push(`Al caer se come ${comidas === 1 ? "1 ficha" : `${comidas} fichas`}: premio de ${BONO_CAPTURA} casillas.`);
+        for (const valor of premios) p.bonos.push({ valor, motivo: "captura" });
+        const total = premios.reduce((a, b) => a + b, 0);
+        detalle.push(`Al caer se come ${comidas === 1 ? "1 ficha" : `${comidas} fichas`}: premio de ${total} casillas.`);
       }
       return {
         resumen: `La ficha de ${los(raza)} retrocede ${casillas(Math.abs(n))}${comidas ? " y se come lo que hay donde cae" : ""}.`,
@@ -1275,6 +1421,104 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
       if (efectoPropio !== "neutral") detalle.push(`${capital(movimiento(n, efectoPropio))}.`);
       detalle.push("La protección anula el primer ataque o trampa hasta su próximo turno.");
       return { resumen: `La ficha de ${los(raza)} avanza ${casillas(n)} y queda protegida.`, detalle };
+    }
+    case "trance-celestial":
+    case "esporas-del-letargo": {
+      // Se mueve lo que diga la matriz y luego queda congelada (y nadie puede comerla).
+      desplazar(p, objetivo, mod);
+      ajuste();
+      objetivo.congelada = 1;
+      efectoEn("congelar");
+      return { resumen: `La ficha de ${los(raza)} queda congelada durante su próximo turno, pero nadie puede comerla.`, detalle };
+    }
+    case "faro-de-la-aurora":
+    case "brote-del-bosque": {
+      const enBase = fichasDe(p, raza).find((f) => f.rel === null);
+      const victima = victimaEnSalida(p, raza);
+      const cabe = ocupantes(p, idxSalida(raza)).length - (victima ? 1 : 0) < MAX_POR_CASILLA;
+      if (!enBase || !cabe) {
+        const n = 2 + mod;
+        desplazar(p, objetivo, n);
+        if (enBase) detalle.push("Tu Salida está llena.");
+        if (efectoPropio !== "neutral") detalle.push(`${capital(movimiento(n, efectoPropio))}.`);
+        efectoEn("brote");
+        return { resumen: `${enBase ? "No hay sitio en la Salida" : "No hay fichas en la base"}: la ficha de ${los(raza)} avanza ${casillas(n)}.`, detalle };
+      }
+      enBase.rel = 0;
+      if (victima) {
+        const c = comer(victima);
+        herirConEspinas(p, enBase, c.espinas);
+        p.bonos.push({ valor: c.premio, motivo: "captura" });
+        detalle.push(`Al salir se come una ficha de ${los(victima.raza)}: premio de ${c.premio} casillas.`);
+      }
+      if (mod > 0) {
+        desplazar(p, objetivo, 1);
+        detalle.push("Además tu ficha avanza 1 casilla (+1 a favor).");
+      } else if (mod < 0) {
+        desplazar(p, objetivo, -2);
+        detalle.push("Pero tu ficha retrocede 2 casillas (−1 en contra).");
+      }
+      sincronizarFortalezas(p);
+      p.efectoTablero = { id: ++p.contador, clase: "brote", raza, idx: idxSalida(raza) };
+      return { resumen: `Los ${nombre(raza)} sacan una ficha de su base.`, detalle };
+    }
+    case "rastro-de-sangre":
+    case "sello-del-cazador": {
+      const turnos = efectoPropio === "positivo" ? 1 : 2;
+      const extra = efectoPropio === "negativo" ? 15 : 10;
+      objetivo.marca = { turnos, extra };
+      if (efectoPropio === "positivo") detalle.push("Dura 1 turno en lugar de 2 (+1 a favor).");
+      if (efectoPropio === "negativo") detalle.push("Quien se la coma gana 5 casillas más (−1 en contra).");
+      efectoEn("marcar");
+      return { resumen: `La ficha de ${los(raza)} queda marcada ${casillasTurnos(turnos)}: quien se la coma gana ${BONO_CAPTURA + extra} casillas de premio.`, detalle };
+    }
+    case "coraza-de-hierro": {
+      const n = 5 + mod;
+      objetivo.espinas = { turnos: 2, n };
+      if (efectoPropio !== "neutral") detalle.push(`Las espinas hacen retroceder ${casillas(n)}${MAS[efectoPropio]}.`);
+      efectoEn("espinas");
+      return { resumen: `Durante 2 turnos, quien se coma la ficha de ${los(raza)} retrocede ${casillas(n)}.`, detalle };
+    }
+    case "destierro-arcano":
+    case "tierra-hostil": {
+      const turnos = efectoPropio === "negativo" ? 2 : 1;
+      objetivo.exilio = turnos;
+      if (efectoPropio === "negativo") detalle.push("Dura 2 turnos (−1 en contra).");
+      // Si está en un Refugio, sale de él (salvo con el efecto a favor).
+      if (refugioProtector(p, idxObjetivo)) {
+        if (efectoPropio === "positivo") detalle.push("Puede quedarse en el Refugio donde está (+1 a favor).");
+        else {
+          const antes = objetivo.rel;
+          desplazar(p, objetivo, 1);
+          if (objetivo.rel === antes || refugioProtector(p, loopIndex(raza, objetivo.rel!))) {
+            objetivo.rel = antes;
+            desplazar(p, objetivo, -1);
+          }
+          if (objetivo.rel !== antes) detalle.push(`Sale del Refugio: ${objetivo.rel! > antes! ? "avanza" : "retrocede"} 1 casilla.`);
+        }
+      }
+      efectoEn("exilio");
+      return { resumen: `La ficha de ${los(raza)} no puede entrar en un Refugio durante ${turnos === 1 ? "su próximo turno" : "sus próximos 2 turnos"}.`, detalle };
+    }
+    case "runa-de-la-fortuna":
+    case "bendicion-estelar": {
+      const turnos = efectoPropio === "positivo" ? 2 : 1;
+      j.fortuna = Math.max(j.fortuna ?? 0, turnos);
+      if (efectoPropio === "positivo") detalle.push("Dura 2 turnos (+1 a favor).");
+      efectoEn("fortuna");
+      return { resumen: `En ${turnos === 1 ? "su próximo turno" : "sus próximos 2 turnos"}, los dados de ${los(raza)} que saquen 1 o 2 cuentan como 3.`, detalle };
+    }
+    case "muralla-de-piedra": {
+      p.contador += 1;
+      p.muros = [...(p.muros ?? []), { id: p.contador, idx: idxObjetivo, raza, turnos: 1 }];
+      // Con +1 la ficha queda delante del muro; con −1, detrás.
+      if (mod !== 0) {
+        objetivo.rel = objetivo.rel! + mod;
+        if (!destinoLibre(objetivo)) objetivo.rel = objetivo.rel! - mod;
+        else detalle.push(mod > 0 ? "Tu ficha queda 1 casilla delante del muro (+1 a favor)." : "Tu ficha queda 1 casilla detrás del muro (−1 en contra).");
+      }
+      efectoEn("muro");
+      return { resumen: `Se alza una muralla en la casilla de ${los(raza)}: nadie puede cruzarla hasta el final de su próximo turno.`, detalle };
     }
   }
   return { resumen: "No pasa nada.", detalle };
@@ -1325,6 +1569,37 @@ export function textoEvento(evento: EventoDef, e: EfectoMatriz, extremos?: { ade
     case "simbiosis-de-enredaderas":
     case "runa-guardiana":
       return [S("Avanzas "), N(casillas(3 + m), e), S(" y anulas el primer ataque o trampa hasta tu próximo turno.")];
+    case "trance-celestial":
+    case "esporas-del-letargo":
+      return m === 0
+        ? [S("Tu ficha queda congelada durante tu próximo turno, pero nadie puede comerla.")]
+        : [S("Tu ficha "), N(m > 0 ? "avanza 1 casilla" : "retrocede 1 casilla", e), S(" y queda congelada durante tu próximo turno, pero nadie puede comerla.")];
+    case "faro-de-la-aurora":
+    case "brote-del-bosque":
+      if (m > 0) return [S("Sacas una ficha a tu Salida "), N("y avanzas 1 casilla", e), S(". Si no tienes ninguna en la base, avanzas "), N("3", e), S(".")];
+      if (m < 0) return [S("Sacas una ficha a tu Salida, "), N("pero tu ficha retrocede 2 casillas", e), S(". Si no tienes ninguna en la base, avanzas "), N("1", e), S(".")];
+      return [S("Sacas una ficha a tu Salida. Si no tienes ninguna en la base, avanzas 2.")];
+    case "rastro-de-sangre":
+    case "sello-del-cazador":
+      if (m > 0) return [S("Tu ficha queda marcada "), N("1 turno", e), S(": quien se la coma gana 10 casillas más de premio.")];
+      if (m < 0) return [S("Tu ficha queda marcada 2 turnos: quien se la coma gana "), N("15 casillas más", e), S(" de premio.")];
+      return [S("Tu ficha queda marcada 2 turnos: quien se la coma gana 10 casillas más de premio.")];
+    case "coraza-de-hierro":
+      return [S("Durante 2 turnos, quien se coma tu ficha retrocede "), N(casillas(5 + m), e), S(".")];
+    case "destierro-arcano":
+    case "tierra-hostil":
+      if (m > 0) return [S("Tu ficha no puede entrar en un Refugio durante tu próximo turno, "), N("pero puede quedarse en el que está", e), S(".")];
+      if (m < 0) return [S("Tu ficha no puede entrar en un Refugio durante "), N("tus próximos 2 turnos", e), S("; si está en uno, sale de él.")];
+      return [S("Tu ficha no puede entrar en un Refugio durante tu próximo turno; si está en uno, sale de él.")];
+    case "runa-de-la-fortuna":
+    case "bendicion-estelar":
+      return m > 0
+        ? [S("Durante "), N("tus próximos 2 turnos", e), S(", los dados que saquen 1 o 2 cuentan como 3.")]
+        : [S("En tu próximo turno, los dados que saquen 1 o 2 cuentan como 3.")];
+    case "muralla-de-piedra":
+      if (m > 0) return [S("En tu casilla se alza una muralla que nadie puede cruzar hasta el final de tu próximo turno; "), N("tu ficha queda delante", e), S(".")];
+      if (m < 0) return [S("En tu casilla se alza una muralla que nadie puede cruzar hasta el final de tu próximo turno; "), N("tu ficha queda detrás", e), S(".")];
+      return [S("En tu casilla se alza una muralla que nadie puede cruzar hasta el final de tu próximo turno.")];
     case "rafaga-huracanada":
     case "himno-de-los-angeles":
       return m === 0

@@ -295,6 +295,7 @@ export function DigitalGameScreen() {
     dados: dadosDe(j.raza),
     activos: j.raza === raza && j.tipo === "humano" && !turnoTomado && partida.fase === "tirar",
     turno: j.raza === raza,
+    fortuna: j.fortuna ?? 0,
   }));
 
   const confirmarSalida = () => {
@@ -394,6 +395,8 @@ export function DigitalGameScreen() {
               ralentizados={Object.fromEntries(partida.jugadores.map((j) => [j.raza, j.maldicion]))}
               sinRefugios={partida.global?.id === "luna-sangrienta"}
               portalAgitado={partida.fase === "evento"}
+              muros={partida.muros ?? []}
+              efecto={partida.efectoTablero ?? null}
               dadosEnBases={!enLinea}
               onFicha={onFicha}
               onDestino={moverA}
@@ -426,6 +429,11 @@ export function DigitalGameScreen() {
                 </p>
                 <p className="text-[11px] text-[color:var(--color-muted)]">
                   {turnoTomado ? "🤖 Bot (se acabó el tiempo)" : esIA ? "🤖 Bot" : enLinea ? `👤 ${nombreTurno}${esMio ? " (tú)" : ""}` : "👤 Jugador"}
+                  {(jugador.fortuna ?? 0) > 0 && (
+                    <span style={{ color: "#ffd86b" }} title="Fortuna: los dados que saquen 1 o 2 cuentan como 3">
+                      {" · "}✦ fortuna ({jugador.fortuna})
+                    </span>
+                  )}
                   {jugador.maldicion > 0 && (
                     <span style={{ color: COLOR_DEBILITADO }} title="ralentizado: dados a la mitad">
                       {" · "}

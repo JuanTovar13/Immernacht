@@ -72,6 +72,23 @@ export const EVENTOS: EventoDef[] = [
   { id: "cadenas-sagradas", nombre: "Cadenas Sagradas", tipo: "celestial", descripcion: "La diosa encadena el camino con luz.", efecto: "Esa casilla y la siguiente se bloquean 2 turnos." },
   { id: "estampida", nombre: "Estampida", tipo: "natural", descripcion: "Una manada desbocada cruza el campo de batalla.", efecto: "La ficha más adelantada retrocede 3 casillas y la más rezagada avanza 3." },
   { id: "derrumbe-de-rocas", nombre: "Derrumbe de Rocas", tipo: "terrenal", descripcion: "Una avalancha bloquea el camino de repente.", efecto: "Esa casilla y la siguiente se bloquean 2 turnos." },
+
+  // Celestial
+  { id: "trance-celestial", nombre: "Trance Celestial", tipo: "celestial", descripcion: "Una visión divina deja a tu ficha absorta en oración.", efecto: "Tu ficha queda congelada durante tu próximo turno, pero nadie puede comerla." },
+  { id: "faro-de-la-aurora", nombre: "Faro de la Aurora", tipo: "celestial", descripcion: "Un rayo de luz guía a los tuyos fuera de la base.", efecto: "Sacas una ficha a tu Salida. Si no tienes ninguna en la base, avanzas 2." },
+  { id: "bendicion-estelar", nombre: "Bendición Estelar", tipo: "celestial", descripcion: "Las estrellas favorecen tus próximas tiradas.", efecto: "En tu próximo turno, los dados que saquen 1 o 2 cuentan como 3." },
+  // Natural
+  { id: "esporas-del-letargo", nombre: "Esporas del Letargo", tipo: "natural", descripcion: "Hongos soporíferos sumen a tu ficha en un sueño profundo.", efecto: "Tu ficha queda congelada durante tu próximo turno, pero nadie puede comerla." },
+  { id: "rastro-de-sangre", nombre: "Rastro de Sangre", tipo: "natural", descripcion: "Los enemigos siguen tu rastro.", efecto: "Tu ficha queda marcada 2 turnos: quien se la coma gana 10 casillas más de premio." },
+  { id: "brote-del-bosque", nombre: "Brote del Bosque", tipo: "natural", descripcion: "La tierra hace brotar un nuevo guerrero junto a tu Salida.", efecto: "Sacas una ficha a tu Salida. Si no tienes ninguna en la base, avanzas 2." },
+  // Arcano
+  { id: "sello-del-cazador", nombre: "Sello del Cazador", tipo: "arcano", descripcion: "Una runa marca a tu ficha como presa.", efecto: "Tu ficha queda marcada 2 turnos: quien se la coma gana 10 casillas más de premio." },
+  { id: "destierro-arcano", nombre: "Destierro Arcano", tipo: "arcano", descripcion: "Un hechizo prohíbe a tu ficha pisar suelo sagrado.", efecto: "Tu ficha no puede entrar en un Refugio durante tu próximo turno; si está en uno, sale de él." },
+  { id: "runa-de-la-fortuna", nombre: "Runa de la Fortuna", tipo: "arcano", descripcion: "Las runas favorecen tus próximas tiradas.", efecto: "En tu próximo turno, los dados que saquen 1 o 2 cuentan como 3." },
+  // Terrenal
+  { id: "tierra-hostil", nombre: "Tierra Hostil", tipo: "terrenal", descripcion: "La tierra tiembla bajo los refugios y te niega su amparo.", efecto: "Tu ficha no puede entrar en un Refugio durante tu próximo turno; si está en uno, sale de él." },
+  { id: "coraza-de-hierro", nombre: "Coraza de Hierro", tipo: "terrenal", descripcion: "Placas de hierro afilado cubren tu ficha.", efecto: "Durante 2 turnos, quien se coma tu ficha retrocede 5 casillas." },
+  { id: "muralla-de-piedra", nombre: "Muralla de Piedra", tipo: "terrenal", descripcion: "Un muro de roca brota del suelo.", efecto: "En tu casilla se alza una muralla que nadie puede cruzar hasta el final de tu próximo turno." },
 ];
 
 /**

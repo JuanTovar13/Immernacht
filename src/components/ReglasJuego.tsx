@@ -154,6 +154,15 @@ function Reglas() {
           hacia arriba.
         </li>
         <li>
+          Otros estados que dejan los eventos sobre una ficha: <T>congelada</T> (❄ no se mueve en tu próximo turno, pero nadie puede comerla),{" "}
+          <T>marcada</T> (diana roja: quien la coma gana más premio), <T>coraza</T> (quien la coma retrocede) y <T>exiliada</T> (no puede
+          entrar en un Refugio).
+        </li>
+        <li>
+          Una <T>Muralla de Piedra</T> tapa una casilla: nadie puede cruzarla ni caer en ella, ni siquiera las fichas de su raza. Con la{" "}
+          <T>Runa de la Fortuna</T> o la <T>Bendición Estelar</T>, los dados que sacan 1 o 2 cuentan como 3 (✦).
+        </li>
+        <li>
           Cada raza recibe cada tipo de evento <T>a favor</T>, <T>en contra</T> o <T>sin cambio</T>: lo verás en la pestaña{" "}
           <T>Matriz de eventos</T>.
         </li>

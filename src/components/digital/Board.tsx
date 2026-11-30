@@ -26,7 +26,8 @@ import {
   TAM,
   type Punto,
 } from "../../game/digital/board";
-import { BONO_CAPTURA, type Derrumbe, type Fortaleza, type Ficha, type Movimiento } from "../../game/digital/engine";
+import { BONO_CAPTURA, type Derrumbe, type EfectoTablero, type Fortaleza, type Ficha, type Movimiento, type Muro } from "../../game/digital/engine";
+import { AnimacionEfecto, EstadosFicha, MuroPiedra } from "./EfectosEvento";
 
 const pts = (ps: Punto[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
 
@@ -58,6 +59,10 @@ interface BoardProps {
   dadosEnBases?: boolean;
   /** Está por ocurrir un evento: el Portal del centro se agita. */
   portalAgitado?: boolean;
+  /** Murallas de Piedra en pie. */
+  muros?: Muro[];
+  /** Último efecto de evento: se anima un momento en su casilla. */
+  efecto?: EfectoTablero | null;
 }
 
 /** Giro de la vista: los textos, emblemas y fichas lo deshacen para verse siempre derechos. */
@@ -77,7 +82,8 @@ const ID_BRILLO_SEL = "brillo-sel";
 const idBrillo = (raza: RazaId) => `brillo-${raza}`;
 
 export function Board(props: BoardProps) {
-  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false } = props;
+  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null } = props;
+  const bajoRendimiento = useAjustes((s) => s.bajoRendimiento);
   const lugares = useLugares(fichas);
   const fichaSel = fichas.find((f) => f.id === seleccion);
 
@@ -115,6 +121,13 @@ export function Board(props: BoardProps) {
               ))}
             </AnimatePresence>
 
+            {/* Murallas de Piedra */}
+            <AnimatePresence>
+              {muros.map((m) => (
+                <MuroPiedra key={m.id} idx={m.idx} turnos={m.turnos} />
+              ))}
+            </AnimatePresence>
+
             {/* Fichas */}
             {fichas.map((f) => (
               <FichaToken
@@ -127,6 +140,9 @@ export function Board(props: BoardProps) {
                 onClick={() => onFicha(f.id)}
               />
             ))}
+
+            {/* Animación breve del último efecto de evento (no en bajo rendimiento) */}
+            {efecto && !bajoRendimiento && <AnimacionEfecto key={efecto.id} efecto={efecto} />}
 
             {/* Base clicable para sacar ficha (encima de las fichas para que sea fácil de tocar) */}
             {baseActiva && <BaseActiva raza={turno} onClick={onBase} alBorde={dadosEnBases} />}
@@ -985,6 +1001,7 @@ function FichaToken({
           </g>
         )}
         {ralentizado > 0 && <MarcaRalentizado turnos={ralentizado} />}
+        <EstadosFicha ficha={ficha} />
         {enMeta && <circle r={19} fill="none" stroke="#ffe9a8" strokeWidth={1.5} opacity={0.8} />}
       </motion.g>
       </g>

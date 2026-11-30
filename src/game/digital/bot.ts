@@ -15,7 +15,10 @@ import {
   type Partida,
 } from "./engine";
 
-export type AccionIA = { tipo: "tirar" } | { tipo: "sacar" } | { tipo: "mover"; fichaId: string; opcion: OpcionDado };
+export type AccionIA =
+  | { tipo: "tirar" }
+  | { tipo: "sacar" }
+  | { tipo: "mover"; fichaId: string; opcion: OpcionDado };
 
 /** Cuántas fichas rivales podrían alcanzar la casilla idx (1..12 casillas detrás). */
 function amenazas(p: Partida, raza: string, idx: number): number {
