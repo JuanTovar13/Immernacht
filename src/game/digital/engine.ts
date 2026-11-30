@@ -377,13 +377,13 @@ function fortalezasVencidas(p: Partida, raza: RazaId): Fortaleza[] {
 
 const tirarDado = () => 1 + Math.floor(Math.random() * 6);
 
-/** Orden de turnos: sentido horario sobre el tablero (arriba-izq → arriba-der → abajo-der → abajo-izq). */
-const ordenHorario = (r: RazaId) => (4 - CUARTO[r]) % 4;
+/** Orden de turnos: sentido antihorario sobre el tablero (arriba-izq → abajo-izq → abajo-der → arriba-der), el mismo en que avanzan las fichas. */
+const ordenTurno = (r: RazaId) => CUARTO[r];
 
 /* ---------------- Creación ---------------- */
 
 export function crearPartida(jugadores: { raza: RazaId; tipo: TipoJugador }[]): Partida {
-  const ordenados = [...jugadores].sort((a, b) => ordenHorario(a.raza) - ordenHorario(b.raza));
+  const ordenados = [...jugadores].sort((a, b) => ordenTurno(a.raza) - ordenTurno(b.raza));
   const inicio = Math.floor(Math.random() * ordenados.length);
   const p: Partida = {
     jugadores: ordenados.map((j) => ({ ...j, maldicion: 0, ultimaFicha: null })),

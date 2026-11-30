@@ -86,7 +86,7 @@ function Reglas() {
       </Seccion>
 
       <Seccion icono="🎲" titulo="Turnos y dados">
-        <li>Los turnos van en sentido horario alrededor del tablero.</li>
+        <li>Los turnos van en sentido antihorario alrededor del tablero.</li>
         <li>Mueve una ficha con la suma de los dados, o dos fichas con un dado cada una.</li>
         <li>
           Con <T>pares</T> vuelves a lanzar.

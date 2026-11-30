@@ -568,7 +568,7 @@ function AvisoCentral({ aviso }: { aviso?: AvisoTablero }) {
 /**
  * Orden de los turnos en una cuadrícula de 2×2: cada raza está en la misma
  * esquina que su base en el tablero (con el giro de la vista), así que el
- * turno pasa en sentido horario igual que en el tablero.
+ * turno pasa en sentido antihorario igual que en el tablero.
  */
 function OrdenTurnos({ razas, activa, giro }: { razas: RazaId[]; activa: RazaId; giro: number }) {
   // Esquina en sentido horario desde arriba a la izquierda: 0 ↖, 1 ↗, 2 ↘, 3 ↙.
