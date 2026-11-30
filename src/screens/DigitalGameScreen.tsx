@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { StarField } from "../components/StarField";
 import { InfoModal } from "../components/InfoModal";
 import { Board } from "../components/digital/Board";
 import { Dado } from "../components/digital/Dice";
-import { DadosEnBase, type DadosRaza } from "../components/digital/DadosTablero";
+import { ALTO_FRANJA, FranjaDados, type DadosRaza } from "../components/digital/DadosTablero";
 import { EventOverlay } from "../components/digital/EventOverlay";
 import { EVENTOS_GLOBALES, RAZAS, type RazaId } from "../game/types";
 import { useGameStore } from "../game/store";
@@ -257,6 +257,14 @@ export function DigitalGameScreen() {
     return tiradas[r] ?? null;
   };
 
+  /** Sin conexión: los dados de cada raza en las franjas de arriba y abajo del tablero. */
+  const jugadoresDados = partida.jugadores.map((j) => ({
+    raza: j.raza,
+    dados: dadosDe(j.raza),
+    activos: j.raza === raza && j.tipo === "humano" && partida.fase === "tirar",
+    turno: j.raza === raza,
+  }));
+
   const confirmarSalida = () => {
     audioManager.playSfxBoton();
     if (enLinea) useOnline.getState().salir();
@@ -328,7 +336,18 @@ export function DigitalGameScreen() {
           className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-2 portrait:pt-14 landscape:p-3 landscape:pl-14 sm:portrait:pt-[4.5rem] sm:landscape:pl-[4.5rem]"
           style={{ containerType: "size" }}
         >
-          <div className="relative" style={{ width: "min(100cqw, 100cqh)", height: "min(100cqw, 100cqh)" }}>
+          <div
+            className="flex flex-col"
+            style={
+              {
+                // Sin conexión, arriba y abajo del tablero van las franjas con los dados de cada raza.
+                "--lado": enLinea ? "min(100cqw, 100cqh)" : `min(100cqw, calc(100cqh / ${1 + 2 * ALTO_FRANJA}))`,
+                width: "var(--lado)",
+              } as CSSProperties
+            }
+          >
+            {!enLinea && <FranjaDados lado="arriba" jugadores={jugadoresDados} onTirar={lanzar} />}
+          <div className="relative" style={{ width: "var(--lado)", height: "var(--lado)" }}>
             <Board
               fichas={partida.fichas}
               razasEnJuego={partida.jugadores.map((j) => j.raza)}
@@ -350,18 +369,9 @@ export function DigitalGameScreen() {
                 sacar();
               }}
             />
-            {/* Sin conexión: un par de dados en la base de cada raza, al alcance de todos */}
-            {!enLinea &&
-              partida.jugadores.map((j) => (
-                <DadosEnBase
-                  key={j.raza}
-                  raza={j.raza}
-                  dados={dadosDe(j.raza)}
-                  activos={j.raza === raza && j.tipo === "humano" && partida.fase === "tirar"}
-                  onTirar={lanzar}
-                />
-              ))}
             <AvisoCentral aviso={avisoActual} />
+          </div>
+            {!enLinea && <FranjaDados lado="abajo" jugadores={jugadoresDados} onTirar={lanzar} />}
           </div>
         </div>
 

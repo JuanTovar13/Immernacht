@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import type { RazaId } from "../../game/types";
+import { RAZAS, type RazaId } from "../../game/types";
 import { BASE_RECT0, COLOR_TABLERO, CUARTO, rotar, TAM } from "../../game/digital/board";
 import { Dado } from "./Dice";
 
@@ -14,71 +14,112 @@ export interface DadosRaza {
   n: number;
 }
 
-/** Mismo marco que el viewBox del tablero (−10 … TAM+10). */
-const pct = (v: number) => `${((v + 10) / (TAM + 20)) * 100}%`;
+/** Alto de cada franja de dados, como fracción del lado del tablero. */
+export const ALTO_FRANJA = 0.17;
 
-/**
- * Par de dados sobre la base de una raza (partida en un solo dispositivo).
- * Se tocan para lanzar, así cada jugador los tiene a mano desde su lado del
- * celular; los de las bases de arriba están girados hacia quien se sienta allí.
- */
-export function DadosEnBase({
-  raza,
-  dados,
-  activos,
-  onTirar,
-}: {
+/** Esquina del tablero (sin girar) donde queda la base de una raza. */
+function esquina(raza: RazaId) {
+  const c = rotar({ x: BASE_RECT0.w / 2, y: BASE_RECT0.h / 2 }, CUARTO[raza]);
+  return { arriba: c.y < TAM / 2, izquierda: c.x < TAM / 2 };
+}
+
+export interface JugadorDados {
   raza: RazaId;
   dados: DadosRaza | null;
+  /** Le toca y puede lanzar (humano en fase de tirar). */
   activos: boolean;
+  /** Es su turno (aunque sea un bot): sus dados se resaltan. */
+  turno: boolean;
+}
+
+/**
+ * Franja encima o debajo del tablero (partida en un solo dispositivo) con los
+ * dados de las dos razas de ese lado, cada par junto a la esquina de su base.
+ * Se tocan para lanzar; los de arriba están girados hacia quien se sienta allí.
+ */
+export function FranjaDados({
+  lado,
+  jugadores,
+  onTirar,
+}: {
+  lado: "arriba" | "abajo";
+  jugadores: JugadorDados[];
   onTirar: () => void;
 }) {
-  const c = rotar({ x: BASE_RECT0.w / 2, y: BASE_RECT0.h / 2 }, CUARTO[raza]);
-  const arriba = c.y < TAM / 2;
-  const color = COLOR_TABLERO[raza];
+  const deEsteLado = jugadores.filter((j) => esquina(j.raza).arriba === (lado === "arriba"));
+  const en = (izquierda: boolean) => deEsteLado.find((j) => esquina(j.raza).izquierda === izquierda);
+  return (
+    <div className="flex w-full items-center justify-between px-[1%]" style={{ height: `calc(var(--lado) * ${ALTO_FRANJA})` }}>
+      {[true, false].map((izq) => {
+        const j = en(izq);
+        return (
+          <div key={String(izq)} className={`flex h-full w-[48%] items-center ${izq ? "justify-start" : "justify-end"}`}>
+            {j && <ParDados j={j} izquierda={izq} girado={lado === "arriba"} onTirar={onTirar} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ParDados({ j, izquierda, girado, onTirar }: { j: JugadorDados; izquierda: boolean; girado: boolean; onTirar: () => void }) {
+  const color = COLOR_TABLERO[j.raza];
+  const { dados, activos, turno } = j;
+  const escudo = (
+    <img
+      src={RAZAS[j.raza].logo}
+      alt={RAZAS[j.raza].nombre}
+      className="h-[70%] w-auto shrink-0 object-contain"
+      style={{ filter: turno ? `drop-shadow(0 0 6px ${color.base})` : "grayscale(0.4) brightness(0.75)" }}
+    />
+  );
+  const par = (
+    <motion.button
+      type="button"
+      onClick={onTirar}
+      disabled={!activos}
+      aria-label={activos ? "Lanzar dados" : `Dados de ${RAZAS[j.raza].nombre}`}
+      className="relative flex h-[86%] items-center justify-center rounded-lg border-2 px-[3%]"
+      style={{
+        borderColor: turno ? color.claro : `color-mix(in srgb, ${color.base} 45%, transparent)`,
+        background: turno ? `color-mix(in srgb, ${color.oscuro} 70%, #0a0c18)` : "rgba(10,12,24,0.55)",
+        cursor: activos ? "pointer" : "default",
+        opacity: dados || turno ? 1 : 0.45,
+      }}
+      whileTap={activos ? { scale: 0.9 } : undefined}
+    >
+      {activos && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute -inset-[3px] rounded-lg"
+          style={{ boxShadow: `0 0 16px ${color.claro}, inset 0 0 0 2px ${color.claro}` }}
+          animate={{ opacity: [0.3, 1, 0.3] }}
+          transition={{ duration: 1.4, repeat: Infinity }}
+        />
+      )}
+      {[0, 1].map((i) => (
+        <div key={i} className="flex aspect-square h-full items-center justify-center p-[1%]" style={{ opacity: dados && !dados.actual ? 0.5 : 1 }}>
+          <div className="w-full">
+          <Dado
+            valor={dados?.orig[i] ?? null}
+            efectivo={dados?.ef[i] ?? null}
+            usado={!!dados?.actual && dados.usados[i]}
+            tirada={dados?.n ?? 0}
+            color={color.base}
+            compacto
+          />
+          </div>
+        </div>
+      ))}
+    </motion.button>
+  );
   return (
     <div
-      className="absolute"
-      style={{
-        left: pct(c.x),
-        top: pct(c.y),
-        width: "21%",
-        transform: `translate(-50%, -50%) rotate(${arriba ? 180 : 0}deg)`,
-        // Si no se pueden lanzar, los toques pasan al tablero (p. ej. a la base para sacar).
-        pointerEvents: activos ? "auto" : "none",
-      }}
+      className="flex h-full items-center gap-[4%]"
+      style={{ transform: girado ? "rotate(180deg)" : undefined, flexDirection: izquierda !== girado ? "row" : "row-reverse" }}
     >
-      <motion.button
-        type="button"
-        onClick={onTirar}
-        disabled={!activos}
-        aria-label={activos ? "Lanzar dados" : undefined}
-        className="relative flex w-full items-center justify-center gap-[6%] rounded-lg p-[5%]"
-        style={{ background: activos ? "rgba(10,12,24,0.55)" : "transparent", cursor: activos ? "pointer" : "default" }}
-        whileTap={activos ? { scale: 0.9 } : undefined}
-      >
-        {activos && (
-          <motion.span
-            aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-lg"
-            style={{ boxShadow: `0 0 14px ${color.claro}, inset 0 0 0 2px ${color.claro}` }}
-            animate={{ opacity: [0.25, 1, 0.25] }}
-            transition={{ duration: 1.6, repeat: Infinity }}
-          />
-        )}
-        {[0, 1].map((i) => (
-          <div key={i} className="w-[47%]" style={{ opacity: dados && !dados.actual ? 0.55 : 1 }}>
-            <Dado
-              valor={dados?.orig[i] ?? null}
-              efectivo={dados?.ef[i] ?? null}
-              usado={!!dados?.actual && dados.usados[i]}
-              tirada={dados?.n ?? 0}
-              color={color.base}
-              compacto
-            />
-          </div>
-        ))}
-      </motion.button>
+      {escudo}
+      {par}
     </div>
   );
 }
