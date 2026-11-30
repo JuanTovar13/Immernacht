@@ -12,13 +12,13 @@ import { useOnline } from "../game/online/conexion";
 /** Texto de la pantalla final según la raza que ganó (el impacto en los demás). */
 const TEXTO_VICTORIA: Record<RazaId, string> = {
   humanos:
-    "Los Humanos han obtenido la inmortalidad, y con ella, una sed que nunca se apagará. Consumirán todos los recursos del mundo sin descanso, ahogarán la vida natural de los Elfos, saquearán hasta el último rincón de las minas de los Enanos y someterán a los No-Muertos a un dominio eterno, sin fin.",
+    "Los Humanos han obtenido la inmortalidad. Ya no temen al tiempo ni a la muerte, y su ambición, libre de todo límite, se extenderá sobre cada tierra, cada mina y cada sepulcro del reino. Se alza un imperio eterno, y el mundo entero será su recurso.",
   elfos:
-    "La naturaleza ha despertado y ya nadie puede detenerla. Un crecimiento vegetal descontrolado sepultará las ciudades e ingenios de los Humanos, asfixiará los túneles y las minas de los Enanos, y llenará el mundo de una energía vital abrasadora, insoportable para los No-Muertos.",
+    "La naturaleza ha despertado con toda su fuerza. Los Elfos han devuelto al mundo una vida que crece sin pausa ni medida: bosques sin fronteras y una energía vital que lo inunda todo. Lo que no pertenezca al bosque, el bosque lo reclamará.",
   enanos:
-    "Su ambición ya no conoce límites. La codicia minera y el acaparamiento de tesoros destruirán los ecosistemas sagrados de los Elfos, llevarán a la ruina a los Humanos y profanarán las tumbas y reliquias ancestrales que guardan el descanso de los No-Muertos.",
+    "Los Enanos han conquistado la riqueza de las profundidades. Cada veta, cada gema y cada tesoro del reino les pertenece ahora, y su codicia ya no conoce límites. La montaña lo tiene todo; al resto del mundo solo le queda lo que ella deje.",
   nomuertos:
-    "Su victoria significa el exterminio de los vivos: extinguiría la humanidad, masacraría las razas silvestres de los Elfos y sepultaría a los Enanos en sus propias fortalezas, transformando todo en un cementerio silencioso.",
+    "Los No-Muertos han cobrado al fin su venganza. La onda del Portal recorre el reino y apaga una a una las chispas que aún ardían, y con ellas termina la larga espera de las almas errantes. Ahora el mundo entero comparte su silencio, y por primera vez, los muertos descansan.",
 };
 
 const TEXTO_VICTORIA_GENERICO =
@@ -28,6 +28,8 @@ export function FinalScreen() {
   const irA = useGameStore((s) => s.irA);
   const ganador = useGameStore((s) => s.ganador);
   const raza = ganador ? RAZAS[ganador] : null;
+  /** En línea, los que no ganaron ven "Derrota" en lugar de "Victoria". */
+  const derrota = useGameStore((s) => s.derrota);
 
   // El letrero de ¡VICTORIA! dura un momento y da paso a la tarjeta del ganador.
   const [mostrarLetrero, setMostrarLetrero] = useState(true);
@@ -41,8 +43,8 @@ export function FinalScreen() {
     // en la pantalla final.
     audioManager.detenerMusica();
 
-    // Reproduce el sonido de victoria.
-    audioManager.playSfxVictoria();
+    // Reproduce el sonido de victoria (no para quien perdió).
+    if (!derrota) audioManager.playSfxVictoria();
 
     // Reproduce la narración después de un pequeño retraso.
     const t = setTimeout(() => {
@@ -52,7 +54,7 @@ export function FinalScreen() {
     }, 900);
 
     return () => clearTimeout(t);
-  }, [ganador]);
+  }, [ganador, derrota]);
 
   const origen = useGameStore((s) => s.origenFinal);
 
@@ -122,19 +124,27 @@ export function FinalScreen() {
               >
                 <span
                   className="whitespace-nowrap font-display text-5xl font-bold tracking-[0.08em] sm:text-6xl"
-                  style={{
-                    color: "#fffaf0",
-                    WebkitTextStroke: "1.5px #6b4a10",
-                    textShadow: "0 0 18px rgba(255,236,170,0.95), 0 0 42px rgba(232,196,104,0.85), 0 4px 0 #8a5d12",
-                  }}
+                  style={
+                    derrota
+                      ? {
+                          color: "#efe3e3",
+                          WebkitTextStroke: "1.5px #3d0c14",
+                          textShadow: "0 0 18px rgba(190,40,60,0.9), 0 0 42px rgba(110,10,25,0.9), 0 4px 0 #4a0f18",
+                        }
+                      : {
+                          color: "#fffaf0",
+                          WebkitTextStroke: "1.5px #6b4a10",
+                          textShadow: "0 0 18px rgba(255,236,170,0.95), 0 0 42px rgba(232,196,104,0.85), 0 4px 0 #8a5d12",
+                        }
+                  }
                 >
-                  ¡VICTORIA!
+                  {derrota ? "¡DERROTA!" : "¡VICTORIA!"}
                 </span>
               </motion.div>
             )}
           </AnimatePresence>
 
-          {raza && !mostrarLetrero && <TarjetaGanador raza={raza} texto={TEXTO_VICTORIA[raza.id]} />}
+          {raza && !mostrarLetrero && <TarjetaGanador raza={raza} texto={TEXTO_VICTORIA[raza.id]} derrota={derrota} />}
         </motion.div>
 
         <div className="flex flex-col items-center gap-3">
@@ -209,7 +219,7 @@ export function FinalScreen() {
 }
 
 /** Tarjeta del ganador: al tocarla se da la vuelta y muestra el texto de su victoria. */
-function TarjetaGanador({ raza, texto }: { raza: Raza; texto: string }) {
+function TarjetaGanador({ raza, texto, derrota }: { raza: Raza; texto: string; derrota: boolean }) {
   const [volteada, setVolteada] = useState(false);
   const cara = {
     borderColor: `var(${raza.colorVar})`,
@@ -242,7 +252,9 @@ function TarjetaGanador({ raza, texto }: { raza: Raza; texto: string }) {
       >
         {/* Anverso: emblema y nombre (define el tamaño de la tarjeta) */}
         <div className="flex min-h-[17rem] flex-col items-center justify-center gap-1.5 rounded-lg border-2 px-5 py-5" style={cara}>
-          <span className="text-[10px] uppercase tracking-[0.3em] text-[color:var(--color-eclipse-gold)]">Victoria</span>
+          <span className="text-[10px] uppercase tracking-[0.3em]" style={{ color: derrota ? "#e0707f" : "var(--color-eclipse-gold)" }}>
+            {derrota ? "Derrota" : "Victoria"}
+          </span>
           {/* El brillo va en un degradado detrás (un drop-shadow que late se vuelve a pintar en cada fotograma) */}
           <div className="vic-p vic-pulso relative h-24 w-24 sm:h-28 sm:w-28" style={{ position: "relative", "--dur": "2.4s" } as CSSProperties}>
             <div

@@ -78,9 +78,11 @@ export function DigitalGameScreen() {
     if (fase !== "fin" || !partida?.ganador) return;
     const g = partida.ganador;
     // En línea se sigue en la sala: desde la pantalla final se puede volver a ella.
-    const t = setTimeout(() => partidaTerminada(g, enLinea ? "online" : "digital"), 1800);
+    // En línea, quien no tiene la raza ganadora ve "Derrota".
+    const derrota = enLinea && misRazas.length > 0 && !misRazas.includes(g);
+    const t = setTimeout(() => partidaTerminada(g, enLinea ? "online" : "digital", derrota), 1800);
     return () => clearTimeout(t);
-  }, [fase, partida?.ganador, partidaTerminada, enLinea]);
+  }, [fase, partida?.ganador, partidaTerminada, enLinea, misRazas]);
 
   // Avisos breves del motor (en línea cada mensaje del servidor trae la partida
   // entera, así que se comparan por id para no repetir el mismo aviso).

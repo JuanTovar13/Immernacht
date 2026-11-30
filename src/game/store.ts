@@ -19,6 +19,8 @@ interface GameState {
   ganador: RazaId | null;
   /** De qué modo viene la victoria (decide los botones de la pantalla final). */
   origenFinal: OrigenFinal;
+  /** En línea: este dispositivo no ganó (la pantalla final dice Derrota). */
+  derrota: boolean;
 
   /** Turno: la secuencia es siempre humanos → elfos → enanos → no-muertos → (repite).
    *  Lo único aleatorio es quién empieza (turnoIndice inicial). */
@@ -35,7 +37,7 @@ interface GameState {
   /** Cierra el evento, vuelve a la partida y avanza el turno según la secuencia fija. */
   cerrarEvento: () => void;
   /** Se llamará cuando el Arduino confirme que las 4 fichas llegaron a la meta. */
-  partidaTerminada: (ganador?: RazaId, origen?: OrigenFinal) => void;
+  partidaTerminada: (ganador?: RazaId, origen?: OrigenFinal, derrota?: boolean) => void;
   toggleAudio: () => void;
 }
  
@@ -46,6 +48,7 @@ export const useGameStore = create<GameState>((set) => ({
   eventoNulo: false,
   ganador: null,
   origenFinal: "fisico",
+  derrota: false,
   turnoIndice: 0,
   turnoActual: "humanos",
   audioActivo: true,
@@ -79,7 +82,7 @@ export const useGameStore = create<GameState>((set) => ({
       };
     }),
  
-  partidaTerminada: (ganador, origen = "fisico") => set({ estado: "final", ganador: ganador ?? null, origenFinal: origen }),
+  partidaTerminada: (ganador, origen = "fisico", derrota = false) => set({ estado: "final", ganador: ganador ?? null, origenFinal: origen, derrota }),
   toggleAudio: () => set((s) => ({ audioActivo: !s.audioActivo })),
 }));
  
