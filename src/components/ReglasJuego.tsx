@@ -591,8 +591,8 @@ function Interacciones() {
           ficha (también con Faro de la Aurora o Brote del Bosque) sí te comes una ficha rival que esté en tu Salida.
         </li>
         <li>
-          Una ficha <T>exiliada</T> no puede entrar con los dados en un Refugio (sí en una Salida). Si estaba en uno, sale 1 casilla hacia delante
-          o, si no puede, hacia atrás; a favor puede quedarse.
+          Una ficha <T>exiliada</T> no puede entrar con los dados en un Refugio (sí en una Salida). Si estaba en uno, sale 1 casilla hacia atrás (a
+          favor, hacia delante); si por ese lado no hay sitio, sale por el otro.
         </li>
         <li>Un evento que la empuje sí puede dejarla en un Refugio.</li>
       </Seccion>

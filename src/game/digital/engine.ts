@@ -1026,10 +1026,6 @@ export function cerrarEvento(prev: Partida): Partida {
   return avanzarTurno(p);
 }
 
-function casillasTurnos(n: number) {
-  return n === 1 ? "1 turno" : `${n} turnos`;
-}
-
 function avanzarTurno(p: Partida): Partida {
   p.turno = (p.turno + 1) % p.jugadores.length;
   const j = jugadorActual(p);
@@ -1455,8 +1451,8 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
         desplazar(p, objetivo, 1);
         detalle.push("Además tu ficha avanza 1 casilla (+1 a favor).");
       } else if (mod < 0) {
-        desplazar(p, objetivo, -2);
-        detalle.push("Pero tu ficha retrocede 2 casillas (−1 en contra).");
+        desplazar(p, objetivo, -1);
+        detalle.push("Pero tu ficha retrocede 1 casilla (−1 en contra).");
       }
       sincronizarFortalezas(p);
       p.efectoTablero = { id: ++p.contador, clase: "brote", raza, idx: idxSalida(raza) };
@@ -1464,13 +1460,11 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
     }
     case "rastro-de-sangre":
     case "sello-del-cazador": {
-      const turnos = efectoPropio === "positivo" ? 1 : 2;
-      const extra = efectoPropio === "negativo" ? 15 : 10;
-      objetivo.marca = { turnos, extra };
-      if (efectoPropio === "positivo") detalle.push("Dura 1 turno en lugar de 2 (+1 a favor).");
-      if (efectoPropio === "negativo") detalle.push("Quien se la coma gana 5 casillas más (−1 en contra).");
+      desplazar(p, objetivo, mod);
+      ajuste();
+      objetivo.marca = { turnos: 2, extra: 10 };
       efectoEn("marcar");
-      return { resumen: `La ficha de ${los(raza)} queda marcada ${casillasTurnos(turnos)}: quien se la coma gana ${BONO_CAPTURA + extra} casillas de premio.`, detalle };
+      return { resumen: `La ficha de ${los(raza)} queda marcada 2 turnos: quien se la coma gana ${BONO_CAPTURA + 10} casillas de premio.`, detalle };
     }
     case "coraza-de-hierro": {
       const n = 5 + mod;
@@ -1484,29 +1478,31 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
       const turnos = efectoPropio === "negativo" ? 2 : 1;
       objetivo.exilio = turnos;
       if (efectoPropio === "negativo") detalle.push("Dura 2 turnos (−1 en contra).");
-      // Si está en un Refugio, sale de él (salvo con el efecto a favor).
+      // Si está en un Refugio, sale de él: con +1 hacia delante; si no, hacia atrás
+      // (si por ese lado no hay sitio, sale por el otro).
       if (refugioProtector(p, idxObjetivo)) {
-        if (efectoPropio === "positivo") detalle.push("Puede quedarse en el Refugio donde está (+1 a favor).");
-        else {
-          const antes = objetivo.rel;
-          desplazar(p, objetivo, 1);
-          if (objetivo.rel === antes || refugioProtector(p, loopIndex(raza, objetivo.rel!))) {
-            objetivo.rel = antes;
-            desplazar(p, objetivo, -1);
-          }
-          if (objetivo.rel !== antes) detalle.push(`Sale del Refugio: ${objetivo.rel! > antes! ? "avanza" : "retrocede"} 1 casilla.`);
+        const antes = objetivo.rel!;
+        for (const paso of mod > 0 ? [1, -1] : [-1, 1]) {
+          objetivo.rel = antes;
+          desplazar(p, objetivo, paso);
+          if (objetivo.rel !== antes && !refugioProtector(p, loopIndex(raza, objetivo.rel!))) break;
+          objetivo.rel = antes;
         }
+        if (objetivo.rel !== antes) {
+          const avanza = objetivo.rel! > antes;
+          detalle.push(`Sale del Refugio: ${avanza ? "avanza" : "retrocede"} 1 casilla${avanza && mod > 0 ? " (+1 a favor)" : ""}.`);
+        } else detalle.push("No hay sitio para salir del Refugio: se queda en él.");
       }
       efectoEn("exilio");
       return { resumen: `La ficha de ${los(raza)} no puede entrar en un Refugio durante ${turnos === 1 ? "su próximo turno" : "sus próximos 2 turnos"}.`, detalle };
     }
     case "runa-de-la-fortuna":
     case "bendicion-estelar": {
-      const turnos = efectoPropio === "positivo" ? 2 : 1;
-      j.fortuna = Math.max(j.fortuna ?? 0, turnos);
-      if (efectoPropio === "positivo") detalle.push("Dura 2 turnos (+1 a favor).");
+      j.fortuna = Math.max(j.fortuna ?? 0, 2);
+      desplazar(p, objetivo, mod);
+      ajuste();
       efectoEn("fortuna");
-      return { resumen: `En ${turnos === 1 ? "su próximo turno" : "sus próximos 2 turnos"}, los dados de ${los(raza)} que saquen 1 o 2 cuentan como 3.`, detalle };
+      return { resumen: `En sus próximos 2 turnos, los dados de ${los(raza)} que saquen 1 o 2 cuentan como 3.`, detalle };
     }
     case "muralla-de-piedra": {
       p.contador += 1;
@@ -1577,25 +1573,25 @@ export function textoEvento(evento: EventoDef, e: EfectoMatriz, extremos?: { ade
     case "faro-de-la-aurora":
     case "brote-del-bosque":
       if (m > 0) return [S("Sacas una ficha a tu Salida "), N("y avanzas 1 casilla", e), S(". Si no tienes ninguna en la base, avanzas "), N("3", e), S(".")];
-      if (m < 0) return [S("Sacas una ficha a tu Salida, "), N("pero tu ficha retrocede 2 casillas", e), S(". Si no tienes ninguna en la base, avanzas "), N("1", e), S(".")];
+      if (m < 0) return [S("Sacas una ficha a tu Salida, "), N("pero tu ficha retrocede 1 casilla", e), S(". Si no tienes ninguna en la base, avanzas "), N("1", e), S(".")];
       return [S("Sacas una ficha a tu Salida. Si no tienes ninguna en la base, avanzas 2.")];
     case "rastro-de-sangre":
     case "sello-del-cazador":
-      if (m > 0) return [S("Tu ficha queda marcada "), N("1 turno", e), S(": quien se la coma gana 10 casillas más de premio.")];
-      if (m < 0) return [S("Tu ficha queda marcada 2 turnos: quien se la coma gana "), N("15 casillas más", e), S(" de premio.")];
-      return [S("Tu ficha queda marcada 2 turnos: quien se la coma gana 10 casillas más de premio.")];
+      return m === 0
+        ? [S("Tu ficha queda marcada 2 turnos: quien se la coma gana 10 casillas más de premio.")]
+        : [S("Tu ficha "), N(m > 0 ? "avanza 1 casilla" : "retrocede 1 casilla", e), S(" y queda marcada 2 turnos: quien se la coma gana 10 casillas más de premio.")];
     case "coraza-de-hierro":
       return [S("Durante 2 turnos, quien se coma tu ficha retrocede "), N(casillas(5 + m), e), S(".")];
     case "destierro-arcano":
     case "tierra-hostil":
-      if (m > 0) return [S("Tu ficha no puede entrar en un Refugio durante tu próximo turno, "), N("pero puede quedarse en el que está", e), S(".")];
-      if (m < 0) return [S("Tu ficha no puede entrar en un Refugio durante "), N("tus próximos 2 turnos", e), S("; si está en uno, sale de él.")];
-      return [S("Tu ficha no puede entrar en un Refugio durante tu próximo turno; si está en uno, sale de él.")];
+      if (m > 0) return [S("Tu ficha no puede entrar en un Refugio durante tu próximo turno; si está en uno, "), N("sale 1 casilla hacia delante", e), S(".")];
+      if (m < 0) return [S("Tu ficha no puede entrar en un Refugio durante "), N("tus próximos 2 turnos", e), S("; si está en uno, sale 1 casilla hacia atrás.")];
+      return [S("Tu ficha no puede entrar en un Refugio durante tu próximo turno; si está en uno, sale 1 casilla hacia atrás.")];
     case "runa-de-la-fortuna":
     case "bendicion-estelar":
-      return m > 0
-        ? [S("Durante "), N("tus próximos 2 turnos", e), S(", los dados que saquen 1 o 2 cuentan como 3.")]
-        : [S("En tu próximo turno, los dados que saquen 1 o 2 cuentan como 3.")];
+      return m === 0
+        ? [S("Durante tus próximos 2 turnos, los dados que saquen 1 o 2 cuentan como 3.")]
+        : [S("Tu ficha "), N(m > 0 ? "avanza 1 casilla" : "retrocede 1 casilla", e), S(" y, durante tus próximos 2 turnos, los dados que saquen 1 o 2 cuentan como 3.")];
     case "muralla-de-piedra":
       if (m > 0) return [S("En tu casilla se alza una muralla que nadie puede cruzar hasta el final de tu próximo turno; "), N("tu ficha queda delante", e), S(".")];
       if (m < 0) return [S("En tu casilla se alza una muralla que nadie puede cruzar hasta el final de tu próximo turno; "), N("tu ficha queda detrás", e), S(".")];
