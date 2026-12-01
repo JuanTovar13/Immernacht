@@ -521,10 +521,12 @@ export function DigitalGameScreen() {
             key={eventoMostrado.id}
             resultado={eventoMostrado.resultado}
             onContinuar={() => {
-              // Cada jugador cierra la tarjeta solo en su pantalla; si es quien tiene el turno
-              // (y el evento sigue abierto), además aplica el efecto en el tablero para todos.
+              // Sin conexión: Continuar siempre cierra el evento y aplica su efecto (como siempre).
+              // En línea: cada jugador cierra la tarjeta solo en su pantalla; si es quien tiene el
+              // turno (y el evento sigue abierto), además aplica el efecto en el tablero para todos.
               const p = useDigitalStore.getState().partida;
-              if (puedoJugar && p?.fase === "evento" && p.contador === eventoMostrado.id) cerrarEvento();
+              const aplica = !enLinea || (puedoJugar && p?.fase === "evento" && p.contador === eventoMostrado.id);
+              if (aplica) cerrarEvento();
               setEventoMostrado(null);
             }}
           />
