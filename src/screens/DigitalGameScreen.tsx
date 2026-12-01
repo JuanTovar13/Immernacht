@@ -21,6 +21,7 @@ import {
   fortalezasActivas,
   salidaBloqueada,
   type Movimiento,
+  type ResultadoEvento,
 } from "../game/digital/engine";
 import { elegirAccion } from "../game/digital/bot";
 import { tiempoDeJugada } from "../game/digital/tiempo";
@@ -44,8 +45,9 @@ export function DigitalGameScreen() {
   /** Avisos en cola: se muestran de uno en uno en la franja central del tablero. */
   const [avisos, setAvisos] = useState<AvisoTablero[]>([]);
   const empujarAviso = (a: Omit<AvisoTablero, "id">) => setAvisos((c) => [...c, { ...a, id: ++idAviso }]);
-  /** En línea: evento que este jugador ya cerró en su pantalla (lo cierra de verdad quien tiene el turno). */
-  const [eventoOculto, setEventoOculto] = useState<number | null>(null);
+  /** El evento que muestra ESTA pantalla. Cada jugador lo cierra en la suya cuando quiere:
+   *  en línea se queda abierto aunque quien tiene el turno ya lo haya cerrado (y aplicado). */
+  const [eventoMostrado, setEventoMostrado] = useState<{ id: number; resultado: ResultadoEvento } | null>(null);
 
   useEffect(() => {
     audioManager.playMusicaAmbiental("/audio/musica/partida-loop.mp3", 0.3);
@@ -73,6 +75,18 @@ export function DigitalGameScreen() {
     const t = setTimeout(() => setEventoVisible(true), espera);
     return () => clearTimeout(t);
   }, [fase]);
+
+  // Al revelarse un evento, esta pantalla guarda su copia (un evento nuevo reemplaza al anterior).
+  const eventoActual = partida?.eventoActual;
+  const idEvento = partida?.contador;
+  useEffect(() => {
+    if (!eventoVisible || !eventoActual || idEvento === undefined) return;
+    setEventoMostrado((m) => (m?.id === idEvento ? m : { id: idEvento, resultado: eventoActual }));
+  }, [eventoVisible, eventoActual, idEvento]);
+  // Sin conexión el evento solo se cierra desde aquí; si la partida sale del evento por otra vía, se quita.
+  useEffect(() => {
+    if (!enLinea && fase !== "evento") setEventoMostrado(null);
+  }, [enLinea, fase]);
 
   // Victoria → pantalla final de la app.
   useEffect(() => {
@@ -502,14 +516,16 @@ export function DigitalGameScreen() {
       </div>
 
       <AnimatePresence>
-        {eventoVisible && partida.eventoActual && eventoOculto !== partida.contador && (
+        {eventoMostrado && (
           <EventOverlay
-            key={partida.contador}
-            resultado={partida.eventoActual}
+            key={eventoMostrado.id}
+            resultado={eventoMostrado.resultado}
             onContinuar={() => {
-              // En línea solo quien tiene el turno cierra el evento para todos; los demás lo ocultan en su pantalla.
-              if (enLinea && !puedoJugar) setEventoOculto(partida.contador);
-              else cerrarEvento();
+              // Cada jugador cierra la tarjeta solo en su pantalla; si es quien tiene el turno
+              // (y el evento sigue abierto), además aplica el efecto en el tablero para todos.
+              const p = useDigitalStore.getState().partida;
+              if (puedoJugar && p?.fase === "evento" && p.contador === eventoMostrado.id) cerrarEvento();
+              setEventoMostrado(null);
             }}
           />
         )}
