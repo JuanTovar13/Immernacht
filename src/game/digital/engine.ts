@@ -21,7 +21,7 @@ import {
 } from "./board";
 
 /** Probabilidad de que ocurra un evento al terminar un turno (igual que en la app del tablero físico). */
-export const PROB_EVENTO = 0.35;
+export const PROB_EVENTO = 0.3;
 /**
  * Eventos globales: probabilidad al final de cada turno (muy raro: puede no salir
  * en toda la partida). Es un objeto para poder probar variantes en las simulaciones.
