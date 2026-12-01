@@ -1,16 +1,28 @@
 import { useState, type ReactNode } from "react";
-import { EVENTOS_GLOBALES, INFO_GLOBAL, MATRIZ_EFECTOS, RAZAS, TIPOS_EVENTO, type EfectoMatriz, type TipoEvento } from "../game/types";
+import { EVENTOS, EVENTOS_GLOBALES, INFO_GLOBAL, MATRIZ_EFECTOS, RAZAS, TIPOS_EVENTO, type EfectoMatriz, type EventoDef, type RazaId, type TipoEvento } from "../game/types";
 import { EFECTO_INFO } from "../game/lore";
-import { BONO_CAPTURA, BONO_META, FORTALEZAS, PARES_MAGIA_NEGRA } from "../game/digital/engine";
+import {
+  BONO_CAPTURA,
+  BONO_META,
+  EVENTOS_QUE_FRENAN,
+  FORTALEZAS,
+  MAX_POR_CASILLA,
+  PARES_MAGIA_NEGRA,
+  PROB_EVENTO,
+  TURNOS_RESPIRO,
+  textoEvento,
+  type Segmento,
+} from "../game/digital/engine";
 import { useAjustes } from "../game/ajustes";
 import { audioManager } from "../audio/audioManager";
 import { InfoModal } from "./InfoModal";
 
-type Pestana = "reglas" | "matriz";
+type Pestana = "reglas" | "matriz" | "eventos";
 
 const PESTANAS: { id: Pestana; icono: string; nombre: string }[] = [
   { id: "reglas", icono: "📜", nombre: "Reglas" },
   { id: "matriz", icono: "🔮", nombre: "Matriz de eventos" },
+  { id: "eventos", icono: "🌀", nombre: "Eventos" },
 ];
 
 const SIMBOLO: Record<EfectoMatriz, string> = { positivo: "+1", negativo: "−1", neutral: "—" };
@@ -48,7 +60,7 @@ export function ReglasJuego() {
       </nav>
 
       {/* Contenido */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5">{pestana === "reglas" ? <Reglas /> : <Matriz />}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-5">{pestana === "reglas" ? <Reglas /> : pestana === "matriz" ? <Matriz /> : <Eventos />}</div>
     </div>
   );
 }
@@ -166,6 +178,9 @@ function Reglas() {
           Cada raza recibe cada tipo de evento <T>a favor</T>, <T>en contra</T> o <T>sin cambio</T>: lo verás en la pestaña{" "}
           <T>Matriz de eventos</T>.
         </li>
+        <li>
+          La lista completa de eventos y cómo se combinan con fortalezas, murallas, barreras y refugios está en la pestaña <T>Eventos</T>.
+        </li>
       </Seccion>
     </>
   );
@@ -263,6 +278,358 @@ function Matriz() {
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+/* ---------------- Pestaña de eventos ---------------- */
+
+type VistaEventos = "lista" | "interacciones";
+
+/** Lista completa de eventos y guía de cómo se combinan con el resto de reglas. */
+function Eventos() {
+  const [vista, setVista] = useState<VistaEventos>("lista");
+  return (
+    <>
+      <Titulo>Eventos del Portal</Titulo>
+      <div className="mb-4 flex gap-1 rounded-sm border border-white/10 p-0.5" role="tablist">
+        {(
+          [
+            ["lista", "Lista de eventos"],
+            ["interacciones", "Interacciones"],
+          ] as const
+        ).map(([id, texto]) => {
+          const activa = vista === id;
+          return (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={activa}
+              onClick={() => {
+                if (activa) return;
+                audioManager.playSfxBoton();
+                setVista(id);
+              }}
+              className="flex-1 rounded-sm px-2 py-1.5 font-display text-[11px] tracking-wide transition-colors"
+              style={{
+                background: activa ? "color-mix(in srgb, var(--color-eclipse-gold) 14%, transparent)" : "transparent",
+                color: activa ? "var(--color-eclipse-gold)" : "var(--color-muted)",
+              }}
+            >
+              {texto}
+            </button>
+          );
+        })}
+      </div>
+      {vista === "lista" ? <ListaEventos /> : <Interacciones />}
+    </>
+  );
+}
+
+/** Razas que reciben un tipo de evento con cierto efecto de la matriz. */
+const razasCon = (tipo: TipoEvento, e: EfectoMatriz) =>
+  (Object.keys(MATRIZ_EFECTOS) as RazaId[]).filter((r) => MATRIZ_EFECTOS[r][tipo] === e).map((r) => RAZAS[r].nombre);
+
+/** Texto de un evento con las partes que cambia la matriz en color. */
+function Segmentos({ partes }: { partes: Segmento[] }) {
+  return (
+    <>
+      {partes.map((s, i) =>
+        s.e ? (
+          <span key={i} className="font-semibold" style={{ color: EFECTO_INFO[s.e].color }}>
+            {s.t}
+          </span>
+        ) : (
+          <span key={i}>{s.t}</span>
+        )
+      )}
+    </>
+  );
+}
+
+/** Eventos en los que cada ficha afectada usa la matriz de su propia raza. */
+const POR_FICHA = ["juicio-divino", "estampida", "rafaga-huracanada", "himno-de-los-angeles"];
+
+function TarjetaEvento({ evento }: { evento: EventoDef }) {
+  const info = TIPOS_EVENTO[evento.tipo];
+  const frena = EVENTOS_QUE_FRENAN.includes(evento.id);
+  const variantes = POR_FICHA.includes(evento.id)
+    ? []
+    : (["positivo", "negativo"] as const).map((e) => ({ e, razas: razasCon(evento.tipo, e), partes: textoEvento(evento, e) }));
+  return (
+    <li className="rounded-sm border border-white/10 bg-black/15 px-3 py-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-display text-[13px] tracking-wide" style={{ color: `var(${info.brightVar})` }}>
+          {evento.nombre}
+        </span>
+        {frena && <span className="shrink-0 text-[10px] text-[color:var(--color-muted)]">frena</span>}
+      </div>
+      <p className="mt-0.5 text-[11px] italic leading-snug text-[color:var(--color-muted)]">{evento.descripcion}</p>
+      <p className="mt-1 text-[12px] leading-snug text-[color:var(--color-parchment-dim)]">{evento.efecto}</p>
+      {variantes.length > 0 && (
+        <dl className="mt-1.5 space-y-1 border-t border-white/5 pt-1.5 text-[11px] leading-snug text-[color:var(--color-parchment-dim)]">
+          {variantes.map((v) => (
+            <div key={v.e} className="flex gap-2">
+              <dt className="w-6 shrink-0 font-semibold" style={{ color: EFECTO_INFO[v.e].color }}>
+                {SIMBOLO[v.e]}
+              </dt>
+              <dd>
+                <span className="text-[color:var(--color-muted)]">{v.razas.join(", ")}: </span>
+                <Segmentos partes={v.partes} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {POR_FICHA.includes(evento.id) && (
+        <p className="mt-1.5 border-t border-white/5 pt-1.5 text-[11px] leading-snug text-[color:var(--color-muted)]">
+          Cada ficha afectada usa la matriz de su propia raza: a favor se mueve 1 casilla mejor y en contra 1 peor.
+        </p>
+      )}
+    </li>
+  );
+}
+
+function ListaEventos() {
+  const tipos = Object.keys(TIPOS_EVENTO) as TipoEvento[];
+  return (
+    <>
+      <p className="mb-3 text-[12px] leading-snug text-[color:var(--color-parchment-dim)]">
+        Hay {EVENTOS.length} eventos, {EVENTOS.length / tipos.length} de cada tipo. Debajo de cada uno verás cómo cambia para las razas que lo
+        reciben <T>a favor</T> (<span style={{ color: EFECTO_INFO.positivo.color }}>+1</span>) o <T>en contra</T> (
+        <span style={{ color: EFECTO_INFO.negativo.color }}>−1</span>). Los marcados con <T>frena</T> ralentizan, atrapan o congelan.
+      </p>
+      {tipos.map((t) => {
+        const info = TIPOS_EVENTO[t];
+        return (
+          <section key={t} className="mb-5">
+            <h4 className="mb-1 flex items-center gap-2 border-b border-white/10 pb-1 font-display text-[13px] tracking-wide">
+              <span aria-hidden>{info.icono}</span>
+              <span style={{ color: `var(${info.brightVar})` }}>{info.nombre}</span>
+            </h4>
+            <p className="mb-2 text-[11px] text-[color:var(--color-muted)]">
+              <span style={{ color: EFECTO_INFO.positivo.color }}>A favor:</span> {razasCon(t, "positivo").join(", ")} ·{" "}
+              <span style={{ color: EFECTO_INFO.negativo.color }}>En contra:</span> {razasCon(t, "negativo").join(", ")}
+            </p>
+            <ul className="space-y-2">
+              {EVENTOS.filter((e) => e.tipo === t).map((e) => (
+                <TarjetaEvento key={e.id} evento={e} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+
+      <section>
+        <h4 className="mb-1 flex items-center gap-2 border-b border-white/10 pb-1 font-display text-[13px] tracking-wide">
+          <span aria-hidden>{INFO_GLOBAL.icono}</span>
+          <span style={{ color: "var(--global-bright)" }}>Eventos globales</span>
+        </h4>
+        <p className="mb-2 text-[11px] leading-snug text-[color:var(--color-muted)]">
+          Muy raros. Afectan a todos por igual y la matriz no se aplica.
+        </p>
+        <ul className="space-y-2">
+          {EVENTOS_GLOBALES.map((e) => (
+            <li key={e.id} className="rounded-sm border border-white/10 bg-black/15 px-3 py-2">
+              <span className="font-display text-[13px] tracking-wide" style={{ color: "var(--global-bright)" }}>
+                {e.nombre}
+              </span>
+              <p className="mt-0.5 text-[11px] italic leading-snug text-[color:var(--color-muted)]">{e.descripcion}</p>
+              <p className="mt-1 text-[12px] leading-snug text-[color:var(--color-parchment-dim)]">{e.efecto}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+function Interacciones() {
+  const frenan = EVENTOS.filter((e) => EVENTOS_QUE_FRENAN.includes(e.id)).map((e) => e.nombre);
+  return (
+    <>
+      <Seccion icono="🎯" titulo="Cuándo y sobre qué ficha">
+        <li>
+          Al terminar tu turno hay un {Math.round(PROB_EVENTO * 100)} % de probabilidad de evento, si tienes alguna ficha en el{" "}
+          <T>recorrido</T>.
+        </li>
+        <li>
+          Cae sobre tu <T>última ficha movida</T>, también si la moviste con un <T>premio</T>. Si ya llegó al <T>carril final</T> o se la comieron,
+          cae sobre tu ficha más adelantada del recorrido.
+        </li>
+        <li>
+          <T>Juicio Divino</T> y <T>Estampida</T> no miran tu ficha: actúan sobre la ficha más adelantada y la más rezagada de todo el tablero
+          (hacen falta al menos 2 fichas en el recorrido).
+        </li>
+        <li>
+          Los turnos de un efecto son siempre <T>turnos de su dueño</T>: se descuentan al terminar cada uno de sus turnos.
+        </li>
+        <li>Un evento que acaba de salir es menos probable durante los 3 eventos siguientes.</li>
+        <li>
+          Mientras estás ralentizado, atrapado o congelado, y {TURNOS_RESPIRO} turnos después, no te cae ningún evento que frena (
+          {frenan.join(", ")}).
+        </li>
+      </Seccion>
+
+      <Seccion icono="↔️" titulo="Cómo mueven los eventos">
+        <li>
+          Los eventos mueven la ficha sin dados, así que <T>saltan fortalezas y murallas</T>: pueden cruzarlas y dejar la ficha en la casilla de
+          una muralla.
+        </li>
+        <li>
+          Nunca la dejan en una casilla tapada por un <T>Derrumbe</T> o unas <T>Cadenas</T>, ni donde ya hay {MAX_POR_CASILLA} fichas: se queda en
+          la casilla libre más cercana antes de llegar. Por eso tampoco caen en una fortaleza.
+        </li>
+        <li>
+          Nunca entran al <T>carril final</T>: como mucho llegan a la entrada. Al retroceder pueden quedar hasta 4 casillas detrás de la{" "}
+          <T>Salida</T>.
+        </li>
+        <li>
+          Solo <T>Ataque de Bestia</T> y <T>Estallido Rúnico</T> comen al caer. Los demás eventos que mueven nunca capturan.
+        </li>
+        <li>
+          Una ficha <T>atrapada</T> o <T>congelada</T> no se mueve por ningún evento.
+        </li>
+      </Seccion>
+
+      <Seccion icono="🛡️" titulo="Escudos, protección y capturas">
+        <li>
+          <T>Escudo de Luz</T> y <T>Tormenta de Arena</T>: nadie puede comer la ficha hasta el inicio de tu próximo turno. No frenan los eventos
+          que la empujan.
+        </li>
+        <li>
+          <T>Simbiosis de Enredaderas</T> y <T>Runa Guardiana</T> dan una <T>protección</T> que se gasta con lo primero que llegue: una captura,
+          el empujón de Ataque de Bestia o Estallido Rúnico, o quedar atrapada en un Derrumbe o unas Cadenas (puede salir de ellas).
+        </li>
+        <li>
+          Una ficha <T>congelada</T> no se mueve, pero nadie puede comerla. Tampoco puede elegirse para un intercambio.
+        </li>
+        <li>
+          Una ficha con escudo, protección o congelada sigue ocupando sitio: cuenta para el máximo de {MAX_POR_CASILLA} por casilla.
+        </li>
+        <li>
+          Quien come una ficha <T>marcada</T> gana {BONO_CAPTURA} casillas de premio más el extra de la marca. Quien come una ficha con{" "}
+          <T>coraza</T> retrocede (como un empujón de evento). Las dos cosas cuentan en cualquier captura: con los dados, al sacar ficha o
+          con un evento.
+        </li>
+        <li>
+          Los <T>premios</T> que gana un evento se juegan al cerrarlo, antes de pasar el turno.
+        </li>
+      </Seccion>
+
+      {FORTALEZAS.activo && (
+        <Seccion icono="🏰" titulo="Fortalezas">
+          <li>
+            Con los dados nadie puede caer en una <T>fortaleza</T> ni cruzarla{FORTALEZAS.bloqueaPropia ? ", tampoco tus propias fichas" : ""}.
+            Los eventos sí la cruzan, aunque no pueden caer en ella porque ya tiene {MAX_POR_CASILLA} fichas.
+          </li>
+          <li>
+            Si un evento junta dos fichas tuyas en una casilla, forman una fortaleza; si separa las de una fortaleza, se deshace.
+          </li>
+          <li>
+            No tiene efecto sobre un <T>Derrumbe</T> o unas <T>Cadenas</T>, ni durante la <T>Luna Sangrienta</T>. No se forma en la Salida de otra
+            raza.
+          </li>
+        </Seccion>
+      )}
+
+      <Seccion icono="🧱" titulo="Murallas">
+        <li>
+          Con los dados nadie puede cruzar una <T>Muralla de Piedra</T> ni caer en ella, ni siquiera las fichas de su raza.
+        </li>
+        <li>
+          Una ficha que ya está en la casilla de la muralla puede salir de ella. Al <T>sacar ficha</T> se puede salir a una Salida con muralla.
+        </li>
+        <li>Los eventos la ignoran: pueden empujar fichas a través de ella o dejarlas encima.</li>
+        <li>
+          Dura hasta el final del próximo turno de quien la levantó. No tiene efecto sobre un <T>Derrumbe</T> o unas <T>Cadenas</T>, ni durante
+          la <T>Luna Sangrienta</T>.
+        </li>
+      </Seccion>
+
+      <Seccion icono="⛓️" titulo="Barreras: Derrumbe de Rocas y Cadenas Sagradas">
+        <li>
+          Tapan la casilla de la ficha y la siguiente durante 2 turnos de quien las provocó. Atrapan a todas las fichas que estén ahí, de
+          cualquier raza; cada una usa la matriz de su raza (a favor sale en 1 turno).
+        </li>
+        <li>
+          Nadie puede entrar en esas casillas, ni con los dados ni por un evento. Las fichas atrapadas no se mueven, y como nadie puede caer
+          encima, no se las pueden comer con los dados.
+        </li>
+        <li>
+          Una ficha con <T>protección</T> la gasta y puede salir cuando quiera.
+        </li>
+        <li>
+          Si la barrera tapa tu <T>Salida</T>, puedes seguir sacando fichas, pero se quedan atrapadas ahí hasta que pase.
+        </li>
+        <li>
+          Anulan las fortalezas y murallas de las casillas que tapan. Rocas y cadenas pueden coincidir en la misma casilla: basta una para
+          retener la ficha.
+        </li>
+      </Seccion>
+
+      <Seccion icono="🔄" titulo="Intercambios">
+        <li>
+          <T>Intercambio Dimensional</T> y <T>Tromba de Agua</T> cambian tu ficha con la más cercana a 5 casillas o menos, hacia delante o hacia
+          atrás. A igual distancia, antes una rival que una tuya.
+        </li>
+        <li>
+          Si tu ficha está atrapada o congelada, no pasa nada. Una ficha congelada no se puede elegir.
+        </li>
+        <li>
+          Sí se puede elegir una ficha <T>atrapada</T>: queda libre y la tuya ocupa su sitio, atrapada los turnos que le quedaban a la barrera.
+        </li>
+        <li>
+          No vale un cambio que haga pasar a una de las dos fichas de la entrada a su carril final. El cambio no come a nadie y no le
+          afectan murallas ni fortalezas.
+        </li>
+      </Seccion>
+
+      <Seccion icono="🏠" titulo="Refugios, Salidas y exilio">
+        <li>
+          En las <T>Salidas</T> y los <T>Refugios</T> nadie puede comer: tampoco Ataque de Bestia o Estallido Rúnico al caer en ellos. Al sacar
+          ficha (también con Faro de la Aurora o Brote del Bosque) sí te comes una ficha rival que esté en tu Salida.
+        </li>
+        <li>
+          Una ficha <T>exiliada</T> no puede entrar con los dados en un Refugio (sí en una Salida). Si estaba en uno, sale 1 casilla hacia delante
+          o, si no puede, hacia atrás; a favor puede quedarse.
+        </li>
+        <li>Un evento que la empuje sí puede dejarla en un Refugio.</li>
+      </Seccion>
+
+      <Seccion icono="🎲" titulo="Ralentizado y fortuna">
+        <li>
+          <T>Ralentizado</T>: cada dado vale la mitad, redondeando hacia arriba. Un 5 sigue sirviendo para sacar ficha y los pares siguen
+          contando.
+        </li>
+        <li>
+          <T>Fortuna</T> (Runa de la Fortuna, Bendición Estelar): un dado que saca 1 o 2 cuenta como 3 para mover. Si además estás ralentizado,
+          primero cuenta como 3 y luego se divide.
+        </li>
+      </Seccion>
+
+      <Seccion icono="🌑" titulo="Eventos globales">
+        <li>
+          <T>Luna Sangrienta</T>: durante 2 rondas no sirven escudos, protecciones, fortalezas, murallas ni Refugios, y una ficha congelada
+          sigue sin moverse pero sí puede ser comida. Solo las Salidas siguen protegiendo, y el exilio deja de importar.
+        </li>
+        <li>
+          <T>Niebla Espesa</T>: durante 2 rondas nadie captura, ni con los dados, ni al sacar ficha, ni con un evento.
+        </li>
+        <li>
+          <T>Tornado</T> y <T>Retroceso del Tiempo</T> mueven como cualquier evento (saltan fortalezas y murallas). El Retroceso no mueve las
+          fichas que están en una Salida o un Refugio.
+        </li>
+        <li>
+          <T>Llamado del Portal</T> saca una ficha de cada raza que tenga sitio en su Salida, sin comer a nadie.
+        </li>
+      </Seccion>
+
+      <Seccion icono="🏁" titulo="Carril final">
+        <li>
+          Las fichas del <T>carril final</T> están a salvo de todos los eventos, también de los globales.
+        </li>
+      </Seccion>
     </>
   );
 }
