@@ -161,6 +161,30 @@ export function OnlineScreen() {
   );
 }
 
+/** Copia al portapapeles; si la API moderna falla, usa el método clásico. */
+async function copiarTexto(texto: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = texto;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+}
+
 function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; reconectando: boolean; onSalir: () => void }) {
   const { jugadorId, enviar, error } = useOnline();
   const soyAnfitrion = sala.anfitrion === jugadorId;
@@ -172,15 +196,20 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
   const compartir = async () => {
     audioManager.playSfxBoton();
     const texto = `¡Únete a mi partida de Immernacht! Código: ${sala.codigo}`;
-    try {
-      if (navigator.share) await navigator.share({ title: "Immernacht", text: texto, url: enlace });
-      else {
-        await navigator.clipboard.writeText(enlace);
-        setCopiado(true);
-        setTimeout(() => setCopiado(false), 1800);
+    // En el celular se abre el menú de compartir; en PC se copia el enlace
+    // (en Windows, navigator.share abre el panel del sistema y no copia nada).
+    const esTactil = window.matchMedia("(pointer: coarse)").matches;
+    if (esTactil && navigator.share) {
+      try {
+        await navigator.share({ title: "Immernacht", text: texto, url: enlace });
+        return;
+      } catch (e) {
+        if ((e as Error)?.name === "AbortError") return; // el jugador canceló
       }
-    } catch {
-      /* el jugador canceló */
+    }
+    if (await copiarTexto(enlace)) {
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 1800);
     }
   };
 
