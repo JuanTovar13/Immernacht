@@ -96,8 +96,12 @@ export interface Ficha {
   bloqueo: number;
   /** Trance Celestial / Esporas del Letargo: turnos de su dueño que no se mueve (y nadie puede comerla). */
   congelada?: number;
-  /** Rastro de Sangre / Sello del Cazador: quien se la coma gana `extra` casillas más de premio. */
-  marca?: { turnos: number; extra: number } | null;
+  /**
+   * Rastro de Sangre / Sello del Cazador: quien se la coma gana `extra` casillas más de premio.
+   * `botin`: puesta por el Portal tras 3 pares iguales; se quita a todas las fichas de la raza
+   * en cuanto comen a una de ellas.
+   */
+  marca?: { turnos: number; extra: number; botin?: boolean } | null;
   /** Coraza de Hierro: quien se la coma retrocede `n` casillas. */
   espinas?: { turnos: number; n: number } | null;
   /** Destierro Arcano / Tierra Hostil: turnos de su dueño en que no puede entrar a un Refugio. */
@@ -229,6 +233,8 @@ export interface Partida {
   esPar: boolean;
   /** Pares seguidos en este turno: al tercero, magia negra (ver PARES_MAGIA_NEGRA). */
   paresSeguidos?: number;
+  /** El número de los pares seguidos si todos fueron iguales (null si alguno fue distinto). */
+  numeroPares?: number | null;
   fichaLiberada: string | null;
   /** Lanzamientos que quedan en este turno (3 si no tiene fichas en el recorrido). */
   intentos: number;
@@ -541,8 +547,10 @@ function devolverABase(f: Ficha) {
  * Come a la ficha `v` (vuelve a su base). Devuelve el premio para quien la comió
  * (más si estaba marcada) y lo que retrocede por sus espinas (0 si no tenía).
  */
-function comer(v: Ficha): { premio: number; espinas: number } {
+function comer(p: Partida, v: Ficha): { premio: number; espinas: number } {
   const premio = BONO_CAPTURA + (v.marca?.extra ?? 0);
+  // El botín del Portal se cobra una sola vez: comida una, las demás quedan libres.
+  if (v.marca?.botin) for (const f of fichasDe(p, v.raza)) if (f.marca?.botin) f.marca = null;
   const espinas = v.espinas?.n ?? 0;
   devolverABase(v);
   return { premio, espinas };
@@ -570,7 +578,7 @@ function atacar(p: Partida, atacante: RazaId, idx: number, autor?: Ficha): { n: 
       registrar(p, `Una ficha de los ${nombre(f.raza)} resiste el ataque protegida por la magia.`, f.raza);
       continue;
     }
-    const c = comer(f);
+    const c = comer(p, f);
     premios.push(c.premio);
     espinas = Math.max(espinas, c.espinas);
   }
@@ -753,8 +761,18 @@ export function tirar(prev: Partida): Partida {
   const maldito = j.maldicion > 0 ? ` (ralentizados: ${efectivos[0]} y ${efectivos[1]})` : "";
   registrar(p, `${nombre(j.raza)} lanzan ${orig[0]} y ${orig[1]}${p.esPar ? " — ¡pares!" : ""}${maldito}`, j.raza);
 
-  p.paresSeguidos = p.esPar ? (p.paresSeguidos ?? 0) + 1 : 0;
-  if (p.paresSeguidos >= PARES_MAGIA_NEGRA) return magiaNegra(p);
+  if (p.esPar) {
+    const primero = (p.paresSeguidos ?? 0) === 0;
+    p.numeroPares = primero || p.numeroPares === orig[0] ? orig[0] : null;
+    p.paresSeguidos = (p.paresSeguidos ?? 0) + 1;
+  } else {
+    p.paresSeguidos = 0;
+    p.numeroPares = null;
+  }
+  if (p.paresSeguidos >= PARES_MAGIA_NEGRA) {
+    if (p.numeroPares == null) return magiaNegra(p);
+    botinDelPortal(p);
+  }
 
   if (hayAcciones(p)) {
     if (debeRomper(p)) avisar(p, "Tu fortaleza cae: mueve una de sus fichas.");
@@ -780,9 +798,14 @@ export function tirar(prev: Partida): Partida {
 /** Pares seguidos en un mismo turno que delatan el uso de magia negra. */
 export const PARES_MAGIA_NEGRA = 3;
 
+/** Turnos de su dueño que dura el botín del Portal (el turno en que se pone no cuenta). */
+export const TURNOS_BOTIN = 3;
+/** Casillas de premio extra por comer una ficha con el botín del Portal. */
+export const EXTRA_BOTIN = 10;
+
 /**
  * Tercer par seguido: los dados no se juegan, la última ficha movida vuelve a
- * su base (si sigue en el recorrido; el carril final está a salvo) y el turno termina.
+ * su Salida (si no hay sitio, a la base; el carril final está a salvo) y el turno termina.
  */
 function magiaNegra(p: Partida): Partida {
   const j = jugadorActual(p);
@@ -790,17 +813,51 @@ function magiaNegra(p: Partida): Partida {
   const ficha = p.fichas.find((f) => f.id === j.ultimaFicha);
   p.esPar = false;
   p.usados = [true, true];
-  if (ficha && enRecorrido(ficha)) {
-    devolverABase(ficha);
+  p.paresSeguidos = 0;
+  p.numeroPares = null;
+  if (ficha && enRecorrido(ficha) && ficha.rel! > 0) {
+    const cabe = ocupantes(p, idxSalida(j.raza)).filter((f) => f.id !== ficha.id).length < MAX_POR_CASILLA;
+    if (cabe) {
+      ficha.rel = 0;
+      registrar(p, `¡Magia negra! Tres pares seguidos: una ficha de los ${raza} vuelve a su Salida.`, j.raza);
+      avisar(p, `¡Tres pares seguidos! Los ${raza} usaron magia negra y su última ficha movida regresa a su Salida.`);
+    } else {
+      devolverABase(ficha);
+      registrar(p, `¡Magia negra! Tres pares seguidos y la Salida llena: una ficha de los ${raza} vuelve a su base.`, j.raza);
+      avisar(p, `¡Tres pares seguidos! Los ${raza} usaron magia negra; su Salida está llena y su última ficha movida regresa a la base.`);
+    }
     sincronizarFortalezas(p);
     actualizarBloqueos(p);
-    registrar(p, `¡Magia negra! Tres pares seguidos: una ficha de los ${raza} vuelve a su base.`, j.raza);
-    avisar(p, `¡Tres pares seguidos! Los ${raza} usaron magia negra y su última ficha movida regresa a la base.`);
   } else {
     registrar(p, `¡Magia negra! Tres pares seguidos: los ${raza} pierden el resto del turno.`, j.raza);
     avisar(p, `¡Tres pares seguidos! Los ${raza} usaron magia negra y pierden el resto del turno.`);
   }
   return terminarTurno(p);
+}
+
+/**
+ * Tres pares seguidos del mismo número: la raza esquiva el castigo del Portal y juega
+ * esos dados (sin otro lanzamiento: ahí acaba su turno), pero todas sus fichas quedan marcadas (botín) durante
+ * sus próximos TURNOS_BOTIN turnos o hasta que alguien coma a una de ellas.
+ */
+function botinDelPortal(p: Partida) {
+  const j = jugadorActual(p);
+  const raza = nombre(j.raza);
+  p.paresSeguidos = 0;
+  p.numeroPares = null;
+  p.esPar = false; // el tercer par se juega, pero no da otro lanzamiento
+  // +1 porque el fin de este mismo turno ya gasta uno.
+  const turnos = TURNOS_BOTIN + 1;
+  for (const f of fichasDe(p, j.raza)) {
+    if (f.rel !== null && f.rel > REL_ENTRADA) continue; // en el carril final nadie la puede comer
+    f.marca = {
+      turnos: Math.max(f.marca?.turnos ?? 0, turnos),
+      extra: Math.max(f.marca?.extra ?? 0, EXTRA_BOTIN),
+      botin: true,
+    };
+  }
+  registrar(p, `¡Tres pares iguales! Los ${raza} esquivan el castigo del Portal, pero el Portal pone un botín sobre todas sus fichas.`, j.raza);
+  avisar(p, `¡Tres pares iguales! Los ${raza} esquivan el castigo, pero el Portal pone precio a sus fichas: quien coma una gana ${BONO_CAPTURA + EXTRA_BOTIN} casillas.`);
 }
 
 export function sacarFicha(prev: Partida): Partida {
@@ -822,7 +879,7 @@ export function sacarFicha(prev: Partida): Partida {
   j.ultimaFicha = ficha.id;
   registrar(p, `${nombre(j.raza)} sacan una ficha de su base.`, j.raza);
   if (victima) {
-    const c = comer(victima);
+    const c = comer(p, victima);
     registrar(p, `¡Al salir, los ${nombre(j.raza)} se comen una ficha de los ${nombre(victima.raza)}!`, j.raza);
     herirConEspinas(p, ficha, c.espinas);
     sincronizarFortalezas(p);
@@ -1044,6 +1101,7 @@ function avanzarTurno(p: Partida): Partida {
   p.usados = [false, false];
   p.esPar = false;
   p.paresSeguidos = 0;
+  p.numeroPares = null;
   p.fichaLiberada = null;
   p.bonos = [];
   p.trasBono = "continuar";
@@ -1442,7 +1500,7 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
       }
       enBase.rel = 0;
       if (victima) {
-        const c = comer(victima);
+        const c = comer(p, victima);
         herirConEspinas(p, enBase, c.espinas);
         p.bonos.push({ valor: c.premio, motivo: "captura" });
         detalle.push(`Al salir se come una ficha de ${los(victima.raza)}: premio de ${c.premio} casillas.`);

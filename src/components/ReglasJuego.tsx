@@ -8,6 +8,8 @@ import {
   FORTALEZAS,
   MAX_POR_CASILLA,
   PARES_MAGIA_NEGRA,
+  TURNOS_BOTIN,
+  EXTRA_BOTIN,
   PROB_EVENTO,
   TURNOS_RESPIRO,
   textoEvento,
@@ -105,7 +107,13 @@ function Reglas() {
         </li>
         <li>
           Sacar <T>pares</T> {PARES_MAGIA_NEGRA} veces seguidas delata el uso de <T>magia negra</T>: esa tirada no se juega, tu última ficha
-          movida regresa directamente a la <T>base</T> y tu turno termina. Si esa ficha está en el <T>carril final</T>, está a salvo.
+          movida regresa a tu <T>Salida</T> (si está llena, a la <T>base</T>) y tu turno termina. Si esa ficha está en el{" "}
+          <T>carril final</T>, está a salvo.
+        </li>
+        <li>
+          Si los {PARES_MAGIA_NEGRA} pares son del <T>mismo número</T>, esquivas el castigo del Portal y juegas esa tirada (sin volver a lanzar: ahí acaba tu turno), pero
+          el Portal pone un <T>botín</T> sobre tu raza: todas tus fichas quedan <T>marcadas</T> durante tus próximos {TURNOS_BOTIN} turnos
+          (quien coma una gana {BONO_CAPTURA + EXTRA_BOTIN} casillas). En cuanto comen a una, el botín desaparece de las demás.
         </li>
       </Seccion>
 
