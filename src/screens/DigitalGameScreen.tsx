@@ -24,7 +24,6 @@ import {
   type ResultadoEvento,
 } from "../game/digital/engine";
 import { elegirAccion } from "../game/digital/bot";
-import { tiempoDeJugada } from "../game/digital/tiempo";
 import { audioManager } from "../audio/audioManager";
 import { useAjustes } from "../game/ajustes";
 import { useOnline } from "../game/online/conexion";
@@ -139,14 +138,13 @@ export function DigitalGameScreen() {
 
   // Turnos de la máquina
   const jugador = partida ? jugadorActual(partida) : null;
-  /** Raza cuyo turno juega entero un bot porque a su jugador se le acabó el tiempo. */
-  const [botLocal, setBotLocal] = useState<RazaId | null>(null);
+  /**
+   * Raza cuyo turno juega entero un bot porque a su jugador se le acabó el tiempo.
+   * Solo en línea (lo decide el servidor): sin conexión todos juegan en el mismo
+   * dispositivo y no hay límite de tiempo.
+   */
   const botOnline = useOnline((s) => s.sala?.botPor ?? null);
-  const botPor = enLinea ? botOnline : botLocal;
-  // Al pasar el turno a otra raza, el jugador recupera el control.
-  useEffect(() => {
-    if (botLocal && jugador?.raza !== botLocal) setBotLocal(null);
-  }, [botLocal, jugador?.raza]);
+  const botPor = enLinea ? botOnline : null;
   /** Un bot juega este turno en lugar del jugador. */
   const turnoTomado = !!jugador && jugador.tipo === "humano" && botPor === jugador.raza;
   const esIA = jugador?.tipo === "ia" || turnoTomado;
@@ -242,17 +240,6 @@ export function DigitalGameScreen() {
     }, 900);
     return () => clearTimeout(t);
   }, [jugadaUnica, reglasAbiertas, salirAbierto, ajustesAbiertos, mover, sacar]);
-
-  // Tiempo de cada jugada: si se acaba, un bot toma el resto de ese turno (en el siguiente,
-  // el jugador vuelve a tener su tiempo). En línea lo lleva el servidor; sin conexión corre
-  // en este dispositivo y se reinicia si se abre un menú.
-  const pausado = reglasAbiertas || salirAbierto || ajustesAbiertos;
-  const limiteLocal = !enLinea && partida && jugador?.tipo === "humano" && !turnoTomado && !pausado ? tiempoDeJugada(partida) : null;
-  useEffect(() => {
-    if (limiteLocal === null || !jugador) return;
-    const t = setTimeout(() => setBotLocal(jugador.raza), limiteLocal);
-    return () => clearTimeout(t);
-  }, [partida, limiteLocal, jugador]);
 
   // La crónica siempre muestra lo último que pasó.
   const cronicaRef = useRef<HTMLDivElement>(null);
