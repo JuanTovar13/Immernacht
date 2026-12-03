@@ -6,6 +6,7 @@ import { Board } from "../components/digital/Board";
 import { Dado } from "../components/digital/Dice";
 import { ALTO_FRANJA, FranjaDados, type DadosRaza } from "../components/digital/DadosTablero";
 import { EventOverlay } from "../components/digital/EventOverlay";
+import { AtmosferaGlobal } from "../components/digital/AtmosferaGlobal";
 import { EVENTOS_GLOBALES, RAZAS, type RazaId } from "../game/types";
 import { useGameStore } from "../game/store";
 import { useDigitalStore } from "../game/digital/store";
@@ -406,6 +407,7 @@ export function DigitalGameScreen() {
                 sacar();
               }}
             />
+            <AtmosferaGlobal id={partida.global?.id ?? null} />
             <AvisoCentral aviso={avisoActual} />
           </div>
             {!enLinea && <FranjaDados lado="abajo" jugadores={jugadoresDados} onTirar={lanzar} />}
