@@ -1,11 +1,12 @@
 /* ============================================================
-   Cuenta de Google (opcional), grupos de amigos y podio.
-   La sesión la entrega el servidor tras comprobar el inicio de
-   sesión con Google; se guarda en este dispositivo.
+   Cuenta (opcional): con Google o con usuario y contraseña.
+   Perfil, grupos con podio y lista de amigos.
+   La sesión la entrega el servidor; se guarda en este dispositivo.
    ============================================================ */
 import { create } from "zustand";
 import { SERVIDOR } from "./online/servidor";
-import type { GrupoResumen, PodioGrupo, Usuario } from "./online/protocolo";
+import type { GrupoResumen, ListaAmigos, PerfilPublico, PodioGrupo, RelacionAmistad, Usuario } from "./online/protocolo";
+import type { RazaId } from "./types";
 
 /** ID de cliente OAuth de Google. Sin él, el botón de iniciar sesión no aparece. */
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? "";
@@ -31,6 +32,9 @@ function escribir(valor: string | null) {
 /** Token de sesión para mandar al servidor (o null si no hay cuenta). */
 export const tokenSesion = () => useCuenta.getState().token;
 
+/** Las fotos subidas desde la app vienen como "/api/fotos/…": viven en el servidor en línea. */
+export const urlFoto = (foto: string | null | undefined): string | null => (foto ? (foto.startsWith("/") ? `${SERVIDOR}${foto}` : foto) : null);
+
 /** Código de grupo que llegó en un enlace de invitación (?grupo=ABCDEF). */
 export function leerGrupoDelEnlace(): boolean {
   try {
@@ -50,10 +54,13 @@ export function leerGrupoDelEnlace(): boolean {
 
 class ErrorSesion extends Error {}
 
+const SIN_AMIGOS: ListaAmigos = { amigos: [], recibidas: [], enviadas: [] };
+
 interface CuentaState {
   token: string | null;
   usuario: Usuario | null;
   grupos: GrupoResumen[];
+  amigos: ListaAmigos;
   /** Cargando la cuenta al abrir la app. */
   cargando: boolean;
   error: string | null;
@@ -61,12 +68,25 @@ interface CuentaState {
   grupoPendiente: string | null;
   cargar: () => Promise<void>;
   entrarConGoogle: (credencial: string) => Promise<void>;
+  entrarConClave: (usuario: string, clave: string) => Promise<boolean>;
+  registrarse: (usuario: string, clave: string) => Promise<boolean>;
+  cambiarClave: (actual: string, nueva: string) => Promise<boolean>;
+  /** Borra la cuenta para siempre (con la contraseña o una credencial nueva de Google). */
+  borrarCuenta: (prueba: { clave?: string; credential?: string }, confirmacion: string) => Promise<boolean>;
   cerrarSesion: () => void;
-  cambiarNombre: (nombre: string) => Promise<void>;
+  guardarPerfil: (cambios: { nombre?: string; lema?: string | null; raza?: RazaId | null }) => Promise<boolean>;
+  subirFoto: (imagen: string) => Promise<boolean>;
+  quitarFoto: () => Promise<void>;
   crearGrupo: (nombre: string) => Promise<GrupoResumen | null>;
   unirseAGrupo: (codigo: string) => Promise<GrupoResumen | null>;
   salirDeGrupo: (id: string) => Promise<void>;
   podio: (id: string) => Promise<PodioGrupo | null>;
+  cargarAmigos: () => Promise<void>;
+  /** Envía una solicitud (o acepta la que esa persona ya te mandó). Devuelve la relación resultante. */
+  solicitarAmistad: (id: string) => Promise<RelacionAmistad | undefined>;
+  responderSolicitud: (id: string, aceptar: boolean) => Promise<void>;
+  quitarAmigo: (id: string) => Promise<void>;
+  perfil: (id: string) => Promise<PerfilPublico | null>;
   limpiarError: () => void;
 }
 
@@ -90,7 +110,7 @@ export const useCuenta = create<CuentaState>((set, get) => {
     const datos = (await r.json().catch(() => ({}))) as T & { error?: string };
     if (r.status === 401 && token) {
       escribir(null);
-      set({ token: null, usuario: null, grupos: [] });
+      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS });
       throw new ErrorSesion(datos.error ?? "Inicia sesión de nuevo.");
     }
     if (!r.ok) throw new Error(datos.error ?? "Algo salió mal, intenta de nuevo.");
@@ -108,15 +128,29 @@ export const useCuenta = create<CuentaState>((set, get) => {
     }
   }
 
-  const recargarGrupos = async () => {
-    const { usuario, grupos } = await api<{ usuario: Usuario; grupos: GrupoResumen[] }>("/api/cuenta");
-    set({ usuario, grupos });
+  const recargarCuenta = async () => {
+    const [{ usuario, grupos }, amigos] = await Promise.all([
+      api<{ usuario: Usuario; grupos: GrupoResumen[] }>("/api/cuenta"),
+      api<ListaAmigos>("/api/amigos").catch(() => get().amigos),
+    ]);
+    set({ usuario, grupos, amigos });
   };
+
+  /** Guarda la sesión recién creada y carga la cuenta. */
+  const conSesion = async (r: { token: string }) => {
+    escribir(r.token);
+    set({ token: r.token });
+    await recargarCuenta();
+    return true;
+  };
+
+  const recargarAmigos = async () => set({ amigos: await api<ListaAmigos>("/api/amigos") });
 
   return {
     token: leer(),
     usuario: null,
     grupos: [],
+    amigos: SIN_AMIGOS,
     cargando: false,
     error: null,
     grupoPendiente: null,
@@ -124,30 +158,69 @@ export const useCuenta = create<CuentaState>((set, get) => {
     cargar: async () => {
       if (!get().token) return;
       set({ cargando: true });
-      await intentar(recargarGrupos);
+      await intentar(recargarCuenta);
       set({ cargando: false });
     },
 
     entrarConGoogle: async (credencial) => {
       set({ cargando: true });
-      await intentar(async () => {
-        const { token } = await api<{ token: string; usuario: Usuario }>("/api/cuenta/google", { credential: credencial });
-        escribir(token);
-        set({ token });
-        await recargarGrupos();
-      });
+      await intentar(async () => conSesion(await api<{ token: string }>("/api/cuenta/google", { credential: credencial })));
       set({ cargando: false });
     },
 
+    entrarConClave: async (usuario, clave) => {
+      set({ cargando: true });
+      const ok = await intentar(async () => conSesion(await api<{ token: string }>("/api/cuenta/entrar", { usuario, clave })));
+      set({ cargando: false });
+      return !!ok;
+    },
+
+    registrarse: async (usuario, clave) => {
+      set({ cargando: true });
+      const ok = await intentar(async () => conSesion(await api<{ token: string }>("/api/cuenta/registro", { usuario, clave })));
+      set({ cargando: false });
+      return !!ok;
+    },
+
+    cambiarClave: async (actual, nueva) =>
+      !!(await intentar(async () => {
+        // Las demás sesiones se cierran; este dispositivo recibe una nueva.
+        const { token } = await api<{ token: string }>("/api/cuenta/clave", { actual, nueva });
+        escribir(token);
+        set({ token });
+        return true;
+      })),
+
+    borrarCuenta: async (prueba, confirmacion) =>
+      !!(await intentar(async () => {
+        await api("/api/cuenta/borrar", { ...prueba, confirmacion });
+        get().cerrarSesion();
+        return true;
+      })),
+
     cerrarSesion: () => {
       escribir(null);
-      set({ token: null, usuario: null, grupos: [], error: null });
+      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS, error: null });
       window.google?.accounts.id.disableAutoSelect();
     },
 
-    cambiarNombre: async (nombre) => {
+    guardarPerfil: async (cambios) =>
+      !!(await intentar(async () => {
+        const { usuario } = await api<{ usuario: Usuario }>("/api/cuenta/perfil", cambios);
+        set({ usuario });
+        return true;
+      })),
+
+    subirFoto: async (imagen) =>
+      !!(await intentar(async () => {
+        const { usuario } = await api<{ usuario: Usuario }>("/api/cuenta/foto", { imagen });
+        set({ usuario });
+        return true;
+      })),
+
+    quitarFoto: async () => {
       await intentar(async () => {
-        const { usuario } = await api<{ usuario: Usuario }>("/api/cuenta/nombre", { nombre });
+        const { usuario } = await api<{ usuario: Usuario }>("/api/cuenta/foto/quitar", {});
         set({ usuario });
       });
     },
@@ -155,14 +228,14 @@ export const useCuenta = create<CuentaState>((set, get) => {
     crearGrupo: (nombre) =>
       intentar(async () => {
         const { grupo } = await api<{ grupo: GrupoResumen }>("/api/grupos", { nombre });
-        await recargarGrupos();
+        await recargarCuenta();
         return grupo;
       }),
 
     unirseAGrupo: (codigo) =>
       intentar(async () => {
         const { grupo } = await api<{ grupo: GrupoResumen }>("/api/grupos/unirse", { codigo });
-        await recargarGrupos();
+        await recargarCuenta();
         set({ grupoPendiente: null });
         return grupo;
       }),
@@ -170,15 +243,104 @@ export const useCuenta = create<CuentaState>((set, get) => {
     salirDeGrupo: async (id) => {
       await intentar(async () => {
         await api(`/api/grupos/${id}/salir`, {});
-        await recargarGrupos();
+        await recargarCuenta();
       });
     },
 
     podio: (id) => intentar(() => api<PodioGrupo>(`/api/grupos/${id}/podio`)),
 
+    cargarAmigos: async () => {
+      if (!get().token) return;
+      try {
+        await recargarAmigos();
+      } catch {
+        /* se reintenta en la próxima consulta */
+      }
+    },
+
+    solicitarAmistad: async (id) => {
+      const r = await intentar(() => api<{ relacion: RelacionAmistad }>("/api/amigos/solicitar", { id }));
+      void get().cargarAmigos();
+      return r ? r.relacion : undefined;
+    },
+
+    responderSolicitud: async (id, aceptar) => {
+      // Se quita de la lista al instante (sin esperar al servidor).
+      const a = get().amigos;
+      set({ amigos: { ...a, recibidas: a.recibidas.filter((x) => x.id !== id) } });
+      await intentar(() => api("/api/amigos/responder", { id, aceptar }));
+      void get().cargarAmigos();
+    },
+
+    quitarAmigo: async (id) => {
+      await intentar(() => api("/api/amigos/quitar", { id }));
+      void get().cargarAmigos();
+    },
+
+    perfil: (id) => intentar(() => api<PerfilPublico>(`/api/perfil/${encodeURIComponent(id)}`)),
+
     limpiarError: () => set({ error: null }),
   };
 });
+
+/* Con sesión, las solicitudes de amistad se consultan cada minuto y al volver a la app. */
+const consultarAmigos = () => {
+  if (document.visibilityState === "visible") void useCuenta.getState().cargarAmigos();
+};
+setInterval(consultarAmigos, 60_000);
+document.addEventListener("visibilitychange", consultarAmigos);
+
+/* ---------------- Foto de perfil ---------------- */
+
+/** Lado de la foto guardada (cuadrada). */
+const LADO_FOTO = 256;
+
+/**
+ * Abre el selector de archivos, recorta la imagen al centro en un cuadrado y la reduce
+ * a 256×256 en JPEG. Devuelve un data URL listo para subir, o null si no eligió nada.
+ */
+export function elegirFoto(): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.onchange = async () => {
+      const archivo = input.files?.[0];
+      if (!archivo) return resolve(null);
+      try {
+        const url = URL.createObjectURL(archivo);
+        const img = new Image();
+        await new Promise<void>((ok, mal) => {
+          img.onload = () => ok();
+          img.onerror = () => mal(new Error("No se pudo abrir esa imagen."));
+          img.src = url;
+        });
+        URL.revokeObjectURL(url);
+        const lado = Math.min(img.naturalWidth, img.naturalHeight);
+        const lienzo = document.createElement("canvas");
+        lienzo.width = lienzo.height = LADO_FOTO;
+        const ctx = lienzo.getContext("2d")!;
+        ctx.fillStyle = "#0b0d18";
+        ctx.fillRect(0, 0, LADO_FOTO, LADO_FOTO);
+        ctx.drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, LADO_FOTO, LADO_FOTO);
+        resolve(lienzo.toDataURL("image/jpeg", 0.85));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    input.click();
+  });
+}
+
+/** Elige, reduce y sube una foto nueva. */
+export async function cambiarFoto(): Promise<void> {
+  try {
+    const imagen = await elegirFoto();
+    if (imagen) await useCuenta.getState().subirFoto(imagen);
+  } catch (e) {
+    useCuenta.setState({ error: (e as Error).message });
+  }
+}
 
 /* ---------------- Google Identity Services ---------------- */
 
@@ -195,6 +357,12 @@ declare global {
 
 let cargaScript: Promise<GoogleId> | null = null;
 
+/** Si está puesto, la próxima credencial de Google va aquí en lugar de iniciar sesión (p. ej. para confirmar un borrado). */
+let desvioCredencial: ((credencial: string) => void) | null = null;
+export function desviarCredencialGoogle(f: ((credencial: string) => void) | null) {
+  desvioCredencial = f;
+}
+
 /** Carga (una vez) el script de Google y lo deja listo para mostrar su botón. */
 export function cargarGoogle(): Promise<GoogleId> {
   if (!GOOGLE_CLIENT_ID) return Promise.reject(new Error("Inicio de sesión no configurado."));
@@ -204,7 +372,7 @@ export function cargarGoogle(): Promise<GoogleId> {
       id.initialize({
         client_id: GOOGLE_CLIENT_ID,
         ux_mode: "popup",
-        callback: (r) => void useCuenta.getState().entrarConGoogle(r.credential),
+        callback: (r) => (desvioCredencial ? desvioCredencial(r.credential) : void useCuenta.getState().entrarConGoogle(r.credential)),
       });
       resolve(id);
     };

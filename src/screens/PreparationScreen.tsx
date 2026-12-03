@@ -10,6 +10,7 @@ import { RAZAS, ORDEN_RAZAS, MATRIZ_EFECTOS, TIPOS_EVENTO, type RazaId } from ".
 import { HISTORIA_JUEGO, RAZA_DESCRIPCION, EFECTO_INFO } from "../game/lore";
 import { useGameStore } from "../game/store";
 import { audioManager } from "../audio/audioManager";
+import { useCuenta } from "../game/cuenta";
 
 /**
  * La versión con tablero físico está en pausa mientras se arma un tablero en condiciones;
@@ -28,6 +29,7 @@ const CLASE_PRINCIPAL =
 export function PreparationScreen() {
   const irA = useGameStore((s) => s.irA);
   const iniciarPartida = useGameStore((s) => s.iniciarPartida);
+  const conSesion = useCuenta((s) => !!s.token);
   const [historiaAbierta, setHistoriaAbierta] = useState(false);
   const [razaAbierta, setRazaAbierta] = useState<RazaId | null>(null);
 
@@ -125,7 +127,7 @@ export function PreparationScreen() {
           </motion.button>
         </motion.div>
 
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:gap-12">
+        <div className="grid grid-cols-4 gap-3 sm:flex sm:gap-12">
           {ORDEN_RAZAS.map((id, i) => (
             <RaceTotem key={id} raza={RAZAS[id]} index={i} onClick={() => abrirRaza(id)} />
           ))}
@@ -175,10 +177,22 @@ export function PreparationScreen() {
           </motion.button>
           <motion.button
             onClick={abrirCuenta}
-            className="rounded-sm border border-white/15 px-6 py-2.5 font-display text-xs tracking-wide text-[color:var(--color-parchment-dim)]"
+            className="relative flex items-center justify-center gap-2 overflow-hidden rounded-sm border px-6 py-3 font-display text-sm tracking-wide"
+            style={{
+              borderColor: "color-mix(in srgb, var(--celestial-glow) 75%, transparent)",
+              color: "#d6e8ff",
+              background: "linear-gradient(180deg, rgba(143,184,232,0.22) 0%, rgba(44,58,107,0.55) 100%)",
+              boxShadow: "0 0 22px rgba(143,184,232,0.2), inset 0 1px 0 rgba(255,255,255,0.12)",
+            }}
             whileTap={{ scale: 0.95 }}
           >
-            🏆 Amigos y podio
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <circle cx="9" cy="8" r="3.2" />
+              <path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+              <circle cx="17" cy="9" r="2.6" />
+              <path d="M16 13.6c2.9.1 5 2.1 5 5" />
+            </svg>
+            {conSesion ? "Grupos y Amigos" : "Iniciar sesión"}
           </motion.button>
         </motion.div>
       </div>

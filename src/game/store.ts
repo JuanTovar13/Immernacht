@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { EVENTOS, ORDEN_RAZAS, type EventoDef, type RazaId } from "./types";
+import type { HitoFinal } from "./digital/hitos";
  
 /** "configDigital" y "digital" son la versión puramente digital (sin tablero físico). */
 /** fisico: tablero físico con Arduino; digital: partida en este dispositivo; online: sala privada. */
 export type OrigenFinal = "fisico" | "digital" | "online";
 
-export type EstadoApp ="inicio" | "preparacion" | "partida" | "evento" | "final" | "configDigital" | "digital" | "online" | "cuenta";
+export type EstadoApp ="inicio" | "preparacion" | "partida" | "evento" | "final" | "configDigital" | "digital" | "online" | "cuenta" | "perfil";
  
 interface GameState {
   estado: EstadoApp;
@@ -21,6 +22,8 @@ interface GameState {
   origenFinal: OrigenFinal;
   /** En línea: este dispositivo no ganó (la pantalla final dice Derrota). */
   derrota: boolean;
+  /** Hitos de cada jugador en la partida digital que acaba de terminar. */
+  hitosFinal: HitoFinal[];
 
   /** Turno: la secuencia es siempre humanos → elfos → enanos → no-muertos → (repite).
    *  Lo único aleatorio es quién empieza (turnoIndice inicial). */
@@ -37,7 +40,7 @@ interface GameState {
   /** Cierra el evento, vuelve a la partida y avanza el turno según la secuencia fija. */
   cerrarEvento: () => void;
   /** Se llamará cuando el Arduino confirme que las 4 fichas llegaron a la meta. */
-  partidaTerminada: (ganador?: RazaId, origen?: OrigenFinal, derrota?: boolean) => void;
+  partidaTerminada: (ganador?: RazaId, origen?: OrigenFinal, derrota?: boolean, hitos?: HitoFinal[]) => void;
   toggleAudio: () => void;
 }
  
@@ -49,6 +52,7 @@ export const useGameStore = create<GameState>((set) => ({
   ganador: null,
   origenFinal: "fisico",
   derrota: false,
+  hitosFinal: [],
   turnoIndice: 0,
   turnoActual: "humanos",
   audioActivo: true,
@@ -82,7 +86,8 @@ export const useGameStore = create<GameState>((set) => ({
       };
     }),
  
-  partidaTerminada: (ganador, origen = "fisico", derrota = false) => set({ estado: "final", ganador: ganador ?? null, origenFinal: origen, derrota }),
+  partidaTerminada: (ganador, origen = "fisico", derrota = false, hitos = []) =>
+    set({ estado: "final", ganador: ganador ?? null, origenFinal: origen, derrota, hitosFinal: hitos }),
   toggleAudio: () => set((s) => ({ audioActivo: !s.audioActivo })),
 }));
  

@@ -1,26 +1,35 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { StarField } from "../components/StarField";
 import { useGameStore } from "../game/store";
 import { GOOGLE_CLIENT_ID, cargarGoogle, useCuenta } from "../game/cuenta";
-import { MAX_NOMBRE_GRUPO, type FilaPodio, type GrupoResumen, type PodioGrupo } from "../game/online/protocolo";
+import { MAX_CLAVE, MAX_NOMBRE_GRUPO, MIN_CLAVE, type FilaPodio, type GrupoResumen, type PerfilBreve, type PodioGrupo } from "../game/online/protocolo";
 import { compartirEnlace } from "../game/portapapeles";
 import { audioManager } from "../audio/audioManager";
+import {
+  Avatar,
+  BOTON_PRINCIPAL,
+  BOTON_SECUNDARIO,
+  BotonFoto,
+  BotonVolverEsquina,
+  CAMPO,
+  ESTILO_PRINCIPAL,
+  ESTILO_SECUNDARIO,
+  ErrorCuenta,
+  FondoCuenta,
+  IconoNo,
+  IconoSi,
+} from "../components/cuenta/piezas";
+import { ModalPerfil } from "../components/cuenta/ModalPerfil";
 
-const BOTON_PRINCIPAL =
-  "rounded-sm border border-[color:var(--color-eclipse-gold)]/70 px-5 py-2.5 font-display text-sm tracking-wide text-[color:var(--color-eclipse-gold)] disabled:opacity-40";
-const ESTILO_PRINCIPAL = { background: "linear-gradient(180deg, rgba(232,196,104,0.12) 0%, rgba(232,196,104,0.03) 100%)" };
-const BOTON_SECUNDARIO =
-  "rounded-sm border px-4 py-2.5 font-display text-xs tracking-wide text-[color:var(--arcano-glow)] disabled:opacity-40";
-const ESTILO_SECUNDARIO = { borderColor: "color-mix(in srgb, var(--arcano-bright) 60%, transparent)" };
-const CAMPO =
-  "w-full min-w-0 rounded-sm border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-[color:var(--color-parchment)] outline-none placeholder:text-[color:var(--color-muted)] focus:border-[color:var(--color-eclipse-gold)]/60";
+type Pestana = "amigos" | "grupos";
 
-/** Amigos y podio: inicio de sesión con Google, grupos y clasificación de cada grupo. */
+/** Grupos y Amigos (o, sin sesión, la pantalla de iniciar sesión). */
 export function CuentaScreen() {
   const irA = useGameStore((s) => s.irA);
-  const { usuario, token, cargando, error, cargar, limpiarError } = useCuenta();
+  const { usuario, token, cargando, cargar, grupoPendiente } = useCuenta();
   const [grupoAbierto, setGrupoAbierto] = useState<string | null>(null);
+  const [pestana, setPestana] = useState<Pestana>(grupoPendiente ? "grupos" : "amigos");
+  const [perfilAbierto, setPerfilAbierto] = useState<string | null>(null);
 
   useEffect(() => {
     audioManager.playMusicaAmbiental("/audio/musica/intro-loop.mp3");
@@ -33,58 +42,161 @@ export function CuentaScreen() {
     else irA("preparacion");
   };
 
-  return (
-    <Fondo>
-      <button
-        onClick={volver}
-        className="absolute left-4 top-4 rounded-sm border border-white/15 px-3 py-1.5 font-display text-xs tracking-wide text-[color:var(--color-parchment-dim)]"
-      >
-        ← Volver
-      </button>
+  const conSesion = !!(token && usuario);
 
-      <h2 className="mb-1 text-center font-display text-xl tracking-wide text-[color:var(--color-eclipse-gold)]">Amigos y podio</h2>
+  return (
+    <FondoCuenta
+      esquina={<BotonVolverEsquina onClick={volver} texto={grupoAbierto ? "Grupos" : "Menú"} etiqueta={grupoAbierto ? "Volver a tus grupos" : "Volver al menú"} />}
+    >
+      <h2 className="mb-1 text-center font-display text-xl tracking-wide text-[color:var(--color-eclipse-gold)]">
+        {conSesion ? "Grupos y Amigos" : "Iniciar sesión"}
+      </h2>
       <p className="mb-6 max-w-xs text-center text-xs text-[color:var(--color-muted)]">
-        Crea grupos con tus amigos: cada victoria en línea entre miembros del grupo suma en su podio.
+        {conSesion
+          ? "Tus amigos y tus grupos: cada victoria en línea entre miembros de un grupo suma en su podio."
+          : "Con una cuenta puedes tener amigos, crear grupos y llevar el podio de tus victorias en línea."}
       </p>
 
-      <AnimatePresence>
-        {error && (
-          <motion.button
-            onClick={limpiarError}
-            className="mb-4 w-full rounded-sm border border-red-400/40 bg-red-950/40 px-3 py-2 text-left text-xs text-red-200"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-          >
-            {error} <span className="opacity-60">(toca para cerrar)</span>
-          </motion.button>
-        )}
-      </AnimatePresence>
+      <ErrorCuenta />
 
-      {!token || !usuario ? (
+      {!conSesion ? (
         cargando || token ? (
           <p className="text-sm text-[color:var(--color-muted)]">Cargando…</p>
         ) : (
           <IniciarSesion />
         )
       ) : grupoAbierto ? (
-        <VistaPodio id={grupoAbierto} onCerrar={() => setGrupoAbierto(null)} />
+        <VistaPodio id={grupoAbierto} onCerrar={() => setGrupoAbierto(null)} onVerPerfil={setPerfilAbierto} />
       ) : (
-        <Panel onAbrir={setGrupoAbierto} />
+        <div className="flex w-full flex-col gap-5">
+          <MiTarjeta />
+          <div className="grid grid-cols-2 rounded-sm border border-white/10 bg-black/30 p-1">
+            {(["amigos", "grupos"] as const).map((p) => (
+              <button
+                key={p}
+                onClick={() => {
+                  audioManager.playSfxBoton();
+                  setPestana(p);
+                }}
+                className="rounded-sm py-2 font-display text-xs tracking-wide transition-colors"
+                style={
+                  pestana === p
+                    ? { background: "rgba(232,196,104,0.14)", color: "var(--color-eclipse-gold)" }
+                    : { color: "var(--color-parchment-dim)" }
+                }
+                aria-pressed={pestana === p}
+              >
+                {p === "amigos" ? "Amigos" : "Grupos"}
+              </button>
+            ))}
+          </div>
+          {pestana === "amigos" ? <PanelAmigos onVerPerfil={setPerfilAbierto} /> : <PanelGrupos onAbrir={setGrupoAbierto} />}
+        </div>
       )}
-    </Fondo>
+
+      <ModalPerfil id={perfilAbierto} onCerrar={() => setPerfilAbierto(null)} />
+    </FondoCuenta>
   );
 }
 
 /* ---------------- Sin sesión ---------------- */
 
 function IniciarSesion() {
+  const [modo, setModo] = useState<"entrar" | "registro">("entrar");
+  const { entrarConClave, registrarse, cargando, limpiarError } = useCuenta();
+  const [usuario, setUsuario] = useState("");
+  const [clave, setClave] = useState("");
+  const [repetir, setRepetir] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const enviar = async () => {
+    audioManager.playSfxBoton();
+    setAviso(null);
+    const u = usuario.trim().toLowerCase();
+    if (modo === "registro") {
+      if (!/^[a-z0-9_.]{3,20}$/.test(u)) return setAviso("El usuario debe tener de 3 a 20 letras, números, puntos o guiones bajos (sin espacios ni tildes).");
+      if (clave.length < MIN_CLAVE) return setAviso(`La contraseña debe tener al menos ${MIN_CLAVE} caracteres.`);
+      if (clave !== repetir) return setAviso("Las contraseñas no coinciden.");
+      await registrarse(u, clave);
+    } else {
+      await entrarConClave(u, clave);
+    }
+  };
+
   return (
     <div className="flex w-full flex-col items-center gap-4 rounded-md border border-white/10 bg-black/25 px-5 py-6">
-      <p className="text-center text-sm text-[color:var(--color-parchment)]">Entra con tu cuenta de Google para crear grupos y ver el podio.</p>
       <BotonGoogle />
+
+      <div className="flex w-full items-center gap-3 text-[11px] text-[color:var(--color-muted)]">
+        <span className="h-px flex-1 bg-white/10" />o con usuario y contraseña<span className="h-px flex-1 bg-white/10" />
+      </div>
+
+      <div className="grid w-full grid-cols-2 rounded-sm border border-white/10 bg-black/30 p-1">
+        {(["entrar", "registro"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => {
+              setModo(m);
+              setAviso(null);
+              limpiarError();
+            }}
+            className="rounded-sm py-1.5 font-display text-[11px] tracking-wide"
+            style={modo === m ? { background: "rgba(232,196,104,0.14)", color: "var(--color-eclipse-gold)" } : { color: "var(--color-parchment-dim)" }}
+            aria-pressed={modo === m}
+          >
+            {m === "entrar" ? "Entrar" : "Crear cuenta"}
+          </button>
+        ))}
+      </div>
+
+      <form
+        className="flex w-full flex-col gap-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void enviar();
+        }}
+      >
+        <input
+          className={CAMPO}
+          placeholder="Usuario"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={usuario}
+          maxLength={20}
+          onChange={(e) => setUsuario(e.target.value.replace(/\s/g, ""))}
+        />
+        <input
+          className={CAMPO}
+          type="password"
+          placeholder="Contraseña"
+          autoComplete={modo === "registro" ? "new-password" : "current-password"}
+          value={clave}
+          maxLength={MAX_CLAVE}
+          onChange={(e) => setClave(e.target.value)}
+        />
+        {modo === "registro" && (
+          <input
+            className={CAMPO}
+            type="password"
+            placeholder="Repite la contraseña"
+            autoComplete="new-password"
+            value={repetir}
+            maxLength={MAX_CLAVE}
+            onChange={(e) => setRepetir(e.target.value)}
+          />
+        )}
+        {aviso && <p className="text-xs text-red-200">{aviso}</p>}
+        <button type="submit" disabled={!usuario || !clave || cargando} className={BOTON_PRINCIPAL} style={ESTILO_PRINCIPAL}>
+          {cargando ? "…" : modo === "entrar" ? "Entrar" : "Crear cuenta"}
+        </button>
+      </form>
+
       <p className="text-center text-[11px] leading-snug text-[color:var(--color-muted)]">
-        Es opcional: puedes seguir jugando en línea como invitado. Solo se guarda tu nombre y tu foto de perfil.
+        {modo === "registro"
+          ? "Guarda bien tu contraseña: sin correo no hay forma de recuperarla."
+          : "Es opcional: puedes seguir jugando en línea como invitado."}
       </p>
     </div>
   );
@@ -112,9 +224,125 @@ function BotonGoogle() {
   return <div ref={ref} className="flex min-h-11 justify-center" />;
 }
 
-/* ---------------- Con sesión: perfil y grupos ---------------- */
+/* ---------------- Con sesión ---------------- */
 
-function Panel({ onAbrir }: { onAbrir: (id: string) => void }) {
+/** Tu foto (tócala para cambiarla), tu nombre y el enlace a tu perfil. */
+function MiTarjeta() {
+  const usuario = useCuenta((s) => s.usuario);
+  const irA = useGameStore((s) => s.irA);
+  if (!usuario) return null;
+  return (
+    <div className="flex items-center gap-3 rounded-md border border-white/10 bg-black/25 px-4 py-3">
+      <BotonFoto foto={usuario.foto} nombre={usuario.nombre} tam={52} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-display text-base text-[color:var(--color-parchment)]">{usuario.nombre}</p>
+        {usuario.lema && <p className="truncate text-[11px] italic text-[color:var(--color-parchment-dim)]">“{usuario.lema}”</p>}
+      </div>
+      <button
+        onClick={() => {
+          audioManager.playSfxBoton();
+          irA("perfil");
+        }}
+        className={`${BOTON_SECUNDARIO} shrink-0 px-3 py-2`}
+        style={ESTILO_SECUNDARIO}
+      >
+        Perfil
+      </button>
+    </div>
+  );
+}
+
+function FilaPersona({ p, onVer, children }: { p: PerfilBreve; onVer: () => void; children?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 border-t border-white/5 px-3 py-2 first:border-t-0">
+      <button
+        onClick={() => {
+          audioManager.playSfxBoton();
+          onVer();
+        }}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      >
+        <Avatar foto={p.foto} nombre={p.nombre} tam={34} />
+        <span className="truncate text-sm text-[color:var(--color-parchment)]">{p.nombre}</span>
+      </button>
+      {children}
+    </div>
+  );
+}
+
+function PanelAmigos({ onVerPerfil }: { onVerPerfil: (id: string) => void }) {
+  const { amigos, cargarAmigos, responderSolicitud, quitarAmigo } = useCuenta();
+
+  useEffect(() => {
+    void cargarAmigos();
+  }, [cargarAmigos]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {amigos.recibidas.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-display text-sm tracking-wide text-[color:var(--color-eclipse-gold)]">Solicitudes</h3>
+          <div className="overflow-hidden rounded-md border border-[color:var(--color-eclipse-gold)]/30 bg-black/25">
+            {amigos.recibidas.map((p) => (
+              <FilaPersona key={p.id} p={p} onVer={() => onVerPerfil(p.id)}>
+                <button
+                  onClick={() => void responderSolicitud(p.id, true)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-emerald-400/60 text-emerald-300"
+                  aria-label={`Aceptar a ${p.nombre}`}
+                >
+                  <IconoSi />
+                </button>
+                <button
+                  onClick={() => void responderSolicitud(p.id, false)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-red-400/50 text-red-300"
+                  aria-label={`Rechazar a ${p.nombre}`}
+                >
+                  <IconoNo />
+                </button>
+              </FilaPersona>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-2">
+        <h3 className="font-display text-sm tracking-wide text-[color:var(--color-parchment)]">
+          Tus amigos {amigos.amigos.length > 0 && <span className="text-[color:var(--color-muted)]">({amigos.amigos.length})</span>}
+        </h3>
+        {amigos.amigos.length === 0 ? (
+          <p className="rounded-md border border-dashed border-white/15 px-4 py-5 text-center text-xs leading-relaxed text-[color:var(--color-muted)]">
+            Aún no tienes amigos. Al terminar una partida en línea puedes enviar una solicitud de amistad a los demás jugadores.
+          </p>
+        ) : (
+          <div className="overflow-hidden rounded-md border border-white/10 bg-black/25">
+            {amigos.amigos.map((p) => (
+              <FilaPersona key={p.id} p={p} onVer={() => onVerPerfil(p.id)}>
+                <span className="text-[11px] text-[color:var(--color-muted)]">Ver →</span>
+              </FilaPersona>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {amigos.enviadas.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-display text-xs tracking-wide text-[color:var(--color-muted)]">Solicitudes enviadas</h3>
+          <div className="overflow-hidden rounded-md border border-white/10 bg-black/20">
+            {amigos.enviadas.map((p) => (
+              <FilaPersona key={p.id} p={p} onVer={() => onVerPerfil(p.id)}>
+                <button onClick={() => void quitarAmigo(p.id)} className="shrink-0 text-[11px] text-[color:var(--color-muted)] underline-offset-2 hover:underline">
+                  Cancelar
+                </button>
+              </FilaPersona>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PanelGrupos({ onAbrir }: { onAbrir: (id: string) => void }) {
   const { usuario, grupos, grupoPendiente, unirseAGrupo } = useCuenta();
 
   // Invitación por enlace: se une en cuanto hay sesión y abre el podio del grupo.
@@ -126,8 +354,6 @@ function Panel({ onAbrir }: { onAbrir: (id: string) => void }) {
   if (!usuario) return null;
   return (
     <div className="flex w-full flex-col gap-5">
-      <Perfil />
-
       <section className="flex flex-col gap-2">
         <h3 className="font-display text-sm tracking-wide text-[color:var(--color-parchment)]">Tus grupos</h3>
         {grupos.length === 0 ? (
@@ -140,65 +366,6 @@ function Panel({ onAbrir }: { onAbrir: (id: string) => void }) {
       </section>
 
       <NuevoGrupo onCreado={onAbrir} />
-    </div>
-  );
-}
-
-function Perfil() {
-  const { usuario, cambiarNombre, cerrarSesion } = useCuenta();
-  const [editando, setEditando] = useState(false);
-  const [nombre, setNombre] = useState(usuario?.nombre ?? "");
-  if (!usuario) return null;
-
-  const guardar = async () => {
-    audioManager.playSfxBoton();
-    if (nombre.trim() && nombre.trim() !== usuario.nombre) await cambiarNombre(nombre.trim());
-    setEditando(false);
-  };
-
-  return (
-    <div className="flex items-center gap-3 rounded-md border border-white/10 bg-black/25 px-4 py-3">
-      <Avatar foto={usuario.foto} nombre={usuario.nombre} tam={44} />
-      <div className="min-w-0 flex-1">
-        {editando ? (
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void guardar();
-            }}
-          >
-            <input className={CAMPO} value={nombre} maxLength={20} autoFocus onChange={(e) => setNombre(e.target.value)} />
-            <button type="submit" className={BOTON_PRINCIPAL} style={ESTILO_PRINCIPAL}>
-              ✓
-            </button>
-          </form>
-        ) : (
-          <>
-            <p className="truncate font-display text-base text-[color:var(--color-parchment)]">{usuario.nombre}</p>
-            <div className="flex gap-3 text-[11px] text-[color:var(--color-muted)]">
-              <button
-                onClick={() => {
-                  setNombre(usuario.nombre);
-                  setEditando(true);
-                }}
-                className="underline-offset-2 hover:underline"
-              >
-                Cambiar nombre
-              </button>
-              <button
-                onClick={() => {
-                  audioManager.playSfxBoton();
-                  cerrarSesion();
-                }}
-                className="underline-offset-2 hover:underline"
-              >
-                Cerrar sesión
-              </button>
-            </div>
-          </>
-        )}
-      </div>
     </div>
   );
 }
@@ -304,7 +471,7 @@ const MEDALLAS = [
   { color: "#d08a52", alto: 52, etiqueta: "3.º" },
 ];
 
-function VistaPodio({ id, onCerrar }: { id: string; onCerrar: () => void }) {
+function VistaPodio({ id, onCerrar, onVerPerfil }: { id: string; onCerrar: () => void; onVerPerfil: (id: string) => void }) {
   const { podio, salirDeGrupo, usuario } = useCuenta();
   const [datos, setDatos] = useState<PodioGrupo | null>(null);
   const [copiado, setCopiado] = useState(false);
@@ -369,9 +536,13 @@ function VistaPodio({ id, onCerrar }: { id: string; onCerrar: () => void }) {
           <span className="text-right">Partidas</span>
         </div>
         {filas.map((f, i) => (
-          <div
+          <button
             key={f.id}
-            className="grid grid-cols-[2rem_1fr_4rem_4rem] items-center border-t border-white/5 px-3 py-2 text-sm"
+            onClick={() => {
+              audioManager.playSfxBoton();
+              onVerPerfil(f.id);
+            }}
+            className="grid w-full grid-cols-[2rem_1fr_4rem_4rem] items-center border-t border-white/5 px-3 py-2 text-left text-sm"
             style={f.id === usuario?.id ? { background: "rgba(232,196,104,0.07)" } : undefined}
           >
             <span className="text-xs text-[color:var(--color-muted)]">{i + 1}</span>
@@ -381,7 +552,7 @@ function VistaPodio({ id, onCerrar }: { id: string; onCerrar: () => void }) {
             </span>
             <span className="text-right font-display text-[color:var(--color-eclipse-gold)]">{f.victorias}</span>
             <span className="text-right text-xs text-[color:var(--color-parchment-dim)]">{f.partidas}</span>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -443,39 +614,5 @@ function Escalon({ fila, puesto, soyYo, retraso }: { fila: FilaPodio; puesto: nu
         </span>
       </div>
     </motion.div>
-  );
-}
-
-/* ---------------- Piezas ---------------- */
-
-function Avatar({ foto, nombre, tam, borde }: { foto: string | null; nombre: string; tam: number; borde?: string }) {
-  const [rota, setRota] = useState(false);
-  const estilo = { width: tam, height: tam, border: borde ? `2px solid ${borde}` : "1px solid rgba(255,255,255,0.15)" };
-  if (foto && !rota) {
-    return <img src={foto} alt="" referrerPolicy="no-referrer" className="shrink-0 rounded-full object-cover" style={estilo} onError={() => setRota(true)} />;
-  }
-  return (
-    <span
-      className="flex shrink-0 items-center justify-center rounded-full bg-[color:var(--arcano-deep,#2a1d44)] font-display text-[color:var(--color-parchment)]"
-      style={{ ...estilo, fontSize: tam * 0.42 }}
-    >
-      {nombre.trim().charAt(0).toUpperCase() || "?"}
-    </span>
-  );
-}
-
-function Fondo({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: "var(--color-void-deep)" }}>
-      <div
-        className="absolute inset-0"
-        style={{ background: "radial-gradient(130% 90% at 50% 20%, #2b2140 0%, var(--color-void) 55%, var(--color-void-deep) 100%)" }}
-      />
-      <StarField count={40} />
-      <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 140px 40px rgba(0,0,0,0.75)" }} />
-      <div className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-none">
-        <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center px-5 pb-10 pt-16">{children}</div>
-      </div>
-    </div>
   );
 }

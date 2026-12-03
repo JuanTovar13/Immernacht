@@ -9,6 +9,7 @@ import { DigitalSetupScreen } from "./screens/DigitalSetupScreen";
 import { DigitalGameScreen } from "./screens/DigitalGameScreen";
 import { OnlineScreen, leerCodigoDelEnlace } from "./screens/OnlineScreen";
 import { CuentaScreen } from "./screens/CuentaScreen";
+import { PerfilScreen } from "./screens/PerfilScreen";
 import { leerGrupoDelEnlace, useCuenta } from "./game/cuenta";
 import { ControlesFlotantes, PanelAjustes } from "./components/ControlesAjustes";
 import { PanelReglas } from "./components/ReglasJuego";
@@ -16,7 +17,7 @@ import "./game/ajustes"; // aplica los ajustes de audio guardados desde el arran
 
 // Un enlace de invitación (?sala=ABCD) lleva directo a la sala en línea.
 if (leerCodigoDelEnlace()) useGameStore.getState().irA("online");
-// Una invitación a un grupo (?grupo=ABCDEF) lleva a Amigos y podio.
+// Una invitación a un grupo (?grupo=ABCDEF) lleva a Grupos y Amigos.
 else if (leerGrupoDelEnlace()) useGameStore.getState().irA("cuenta");
 // Con sesión guardada, se carga la cuenta (nombre para jugar en línea, grupos).
 void useCuenta.getState().cargar();
@@ -44,6 +45,7 @@ function App() {
           {estado === "digital" && <DigitalGameScreen />}
           {estado === "online" && <OnlineScreen />}
           {estado === "cuenta" && <CuentaScreen />}
+          {estado === "perfil" && <PerfilScreen />}
         </motion.div>
       </AnimatePresence>
 

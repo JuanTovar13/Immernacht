@@ -28,6 +28,7 @@ import { elegirAccion } from "../game/digital/bot";
 import { audioManager } from "../audio/audioManager";
 import { useAjustes } from "../game/ajustes";
 import { useOnline } from "../game/online/conexion";
+import { calcularHitos, type HitoFinal } from "../game/digital/hitos";
 import { COLOR_DEBILITADO, IconoDebilitado } from "../components/digital/IconoDebilitado";
 
 const RETRASO_IA = 850;
@@ -95,8 +96,17 @@ export function DigitalGameScreen() {
     // En línea se sigue en la sala: desde la pantalla final se puede volver a ella.
     // En línea, quien no tiene la raza ganadora ve "Derrota".
     const derrota = enLinea && misRazas.length > 0 && !misRazas.includes(g);
-    const t = setTimeout(() => partidaTerminada(g, enLinea ? "online" : "digital", derrota), 1800);
+    // Hitos de cada jugador, con su cuenta si jugó en línea con la sesión iniciada.
+    const perfiles = enLinea ? (useOnline.getState().sala?.perfiles ?? {}) : {};
+    const hitos: HitoFinal[] = calcularHitos(partida).map((h) => {
+      const cuenta = perfiles[h.raza];
+      const ia = partida.jugadores.find((j) => j.raza === h.raza)?.tipo === "ia";
+      const nombre = cuenta?.nombre ?? nombres[h.raza]?.replace(" (desconectado)", "") ?? (enLinea && ia ? "Máquina" : RAZAS[h.raza].nombre);
+      return { ...h, nombre, foto: cuenta?.foto ?? null, cuentaId: cuenta?.id ?? null };
+    });
+    const t = setTimeout(() => partidaTerminada(g, enLinea ? "online" : "digital", derrota, hitos), 1800);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fase, partida?.ganador, partidaTerminada, enLinea, misRazas]);
 
   // Avisos breves del motor (en línea cada mensaje del servidor trae la partida

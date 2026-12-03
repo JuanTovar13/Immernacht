@@ -9,7 +9,7 @@ import * as motor from "../../src/game/digital/engine";
 import { elegirAccion } from "../../src/game/digital/bot";
 import { tiempoDeJugada } from "../../src/game/digital/tiempo";
 import { ORDEN_RAZAS, type RazaId } from "../../src/game/types";
-import { leerSesion, registrarPartida, type EnvCuentas } from "./cuentas";
+import { leerSesion, perfilesDe, registrarPartida, type EnvCuentas } from "./cuentas";
 import {
   SEGUNDOS_CUENTA,
   SEGUNDOS_ESPERA,
@@ -18,6 +18,7 @@ import {
   type CodigoError,
   type MensajeCliente,
   type MensajeServidor,
+  type PerfilBreve,
   type PropuestaCambio,
   type VistaSala,
 } from "../../src/game/online/protocolo";
@@ -43,6 +44,8 @@ interface EstadoSala {
   cuentas?: Record<string, string>;
   /** Cuentas que juegan la partida en curso, por raza (se fijan al empezar: abandonar cuenta como derrota). */
   cuentasPartida?: Partial<Record<RazaId, string>>;
+  /** Nombre y foto de esas cuentas (se cargan una vez al empezar). */
+  perfilesPartida?: Partial<Record<RazaId, PerfilBreve>> | null;
   /** La partida terminada ya se guardó para el podio. */
   registrada?: boolean;
   /** Desde cuándo está desconectado cada jugador. */
@@ -225,7 +228,7 @@ export class Sala extends DurableObject<Env> {
     }
     if (!e.anfitrion) e.anfitrion = jugadorId;
     // Con sesión de Google, sus partidas cuentan para el podio de sus grupos.
-    const cuenta = await leerSesion(token, this.env.SESSION_SECRET);
+    const cuenta = this.env.DB ? await leerSesion(token, this.env.SESSION_SECRET, this.env.DB).catch(() => null) : null;
     e.cuentas = { ...(e.cuentas ?? {}) };
     if (cuenta) e.cuentas[jugadorId] = cuenta;
     else delete e.cuentas[jugadorId];
@@ -392,6 +395,7 @@ export class Sala extends DurableObject<Env> {
       if (cuenta) e.cuentasPartida[r] = cuenta;
     }
     e.registrada = false;
+    e.perfilesPartida = null;
     e.botPor = null;
     e.ultimoCambio = Date.now();
     e.listos = [];
@@ -549,12 +553,14 @@ export class Sala extends DurableObject<Env> {
       cuenta: e.cuentaDesde,
       cuentaRestante: e.cuentaDesde == null ? null : Math.max(0, (this.finCuenta() ?? 0) - MARGEN_CUENTA - Date.now()),
       botPor: e.botPor ?? null,
+      perfiles: e.partida ? (e.perfilesPartida ?? undefined) : undefined,
     };
   }
 
   /** Guarda, avisa a todos y programa lo siguiente. */
   private async cambio() {
     if (this.estado) this.revisarCuenta();
+    await this.cargarPerfiles();
     await this.registrarSiTermino();
     await this.guardar();
     const msg: MensajeServidor = { t: "sala", sala: this.vista() };
@@ -568,6 +574,24 @@ export class Sala extends DurableObject<Env> {
       }
     }
     await this.programar();
+  }
+
+  /** Al empezar una partida, busca el nombre y la foto de las cuentas que la juegan. */
+  private async cargarPerfiles() {
+    const e = this.estado;
+    if (!e?.partida || e.perfilesPartida || !this.env.DB) return;
+    const porRaza = Object.entries(e.cuentasPartida ?? {}) as [RazaId, string][];
+    e.perfilesPartida = {};
+    if (!porRaza.length) return;
+    try {
+      const perfiles = await perfilesDe(this.env.DB, porRaza.map(([, id]) => id));
+      for (const [raza, id] of porRaza) {
+        const p = perfiles.find((x) => x.id === id);
+        if (p) e.perfilesPartida[raza] = p;
+      }
+    } catch (err) {
+      console.error("No se pudieron cargar los perfiles de la partida", err);
+    }
   }
 
   /** Al terminar la partida, la guarda (una sola vez) para el podio de los grupos. */

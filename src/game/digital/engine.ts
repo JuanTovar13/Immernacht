@@ -162,6 +162,67 @@ export interface Fortaleza {
 
 export type Fase = "tirar" | "mover" | "bono" | "evento" | "fin";
 
+/** Lo que hizo cada raza durante la partida (para los hitos de la pantalla final). */
+export interface Estadisticas {
+  tiradas: number;
+  /** Suma de todos los dados que sacó (para el promedio). */
+  sumaDados: number;
+  pares: number;
+  /** Fichas rivales que comió. */
+  comidas: number;
+  /** Veces que le comieron una ficha. */
+  caidas: number;
+  /** Casillas que avanzó con los dados y los premios. */
+  casillas: number;
+  /** De esas, las que avanzó con premios. */
+  premios: number;
+  /** Eventos del Portal que cayeron en su turno, y cuántos le fueron en contra y a favor. */
+  eventos: number;
+  eventosContra: number;
+  eventosFavor: number;
+  /** Castigos por magia negra (tres pares seguidos). */
+  magia: number;
+  /** Botines del Portal (tres pares iguales). */
+  botin: number;
+  /** Ataques que resistió protegida por la magia. */
+  resistencias: number;
+  /** Tiradas en las que no pudo mover nada. */
+  sinMover: number;
+  /** Fichas que llevó al carril final. */
+  llegadas: number;
+}
+
+const estadisticasVacias = (): Estadisticas => ({
+  tiradas: 0,
+  sumaDados: 0,
+  pares: 0,
+  comidas: 0,
+  caidas: 0,
+  casillas: 0,
+  premios: 0,
+  eventos: 0,
+  eventosContra: 0,
+  eventosFavor: 0,
+  magia: 0,
+  botin: 0,
+  resistencias: 0,
+  sinMover: 0,
+  llegadas: 0,
+});
+
+/** Las estadísticas de una raza (las crea si la partida es de antes de que existieran). */
+function est(p: Partida, raza: RazaId): Estadisticas {
+  p.estadisticas ??= {};
+  return (p.estadisticas[raza] ??= estadisticasVacias());
+}
+
+function copiarEstadisticas(e: Partida["estadisticas"]): Partida["estadisticas"] {
+  if (!e) return e;
+  const copia: NonNullable<Partida["estadisticas"]> = {};
+  for (const [r, v] of Object.entries(e)) copia[r as RazaId] = { ...v };
+  return copia;
+}
+
 /** Estado que deja el evento; se aplica cuando el jugador pulsa "Continuar". */
 interface EfectoPendiente {
   fichas: Ficha[];
@@ -173,6 +234,7 @@ interface EfectoPendiente {
   global?: EfectoGlobal | null;
   muros?: Muro[];
   efecto?: EfectoTablero | null;
+  estadisticas?: Partida["estadisticas"];
 }
 
 /** Lo que el evento deja preparado para aplicarse al pulsar "Continuar". */
@@ -187,6 +249,7 @@ function pendienteDe(q: Partida): EfectoPendiente {
     global: q.global ?? null,
     muros: q.muros ?? [],
     efecto: q.efectoTablero ?? null,
+    estadisticas: q.estadisticas,
   };
 }
 
@@ -265,6 +328,8 @@ export interface Partida {
   /** Todos los avisos de la última acción, en orden (una jugada puede dar varios). */
   avisos?: { id: number; texto: string }[];
   contador: number;
+  /** Lo que hizo cada raza (para los hitos del final). */
+  estadisticas?: Partial<Record<RazaId, Estadisticas>>;
 }
 
 export type OpcionDado = 0 | 1 | "suma" | "bono";
@@ -295,6 +360,7 @@ function clonar(p: Partida): Partida {
     bonos: p.bonos.map((b) => ({ ...b })),
     log: [...p.log],
     avisos: [],
+    estadisticas: copiarEstadisticas(p.estadisticas),
   };
 }
 
@@ -502,6 +568,7 @@ export function crearPartida(jugadores: { raza: RazaId; tipo: TipoJugador }[]): 
     log: [],
     aviso: null,
     contador: 0,
+    estadisticas: Object.fromEntries(ordenados.map((j) => [j.raza, estadisticasVacias()])),
   };
   registrar(p, `El Portal se abre. Comienzan los ${nombre(ordenados[inicio].raza)}.`);
   return p;
@@ -552,6 +619,7 @@ function comer(p: Partida, v: Ficha): { premio: number; espinas: number } {
   // El botín del Portal se cobra una sola vez: comida una, las demás quedan libres.
   if (v.marca?.botin) for (const f of fichasDe(p, v.raza)) if (f.marca?.botin) f.marca = null;
   const espinas = v.espinas?.n ?? 0;
+  est(p, v.raza).caidas += 1;
   devolverABase(v);
   return { premio, espinas };
 }
@@ -575,6 +643,7 @@ function atacar(p: Partida, atacante: RazaId, idx: number, autor?: Ficha): { n: 
   for (const f of ocupantes(p, idx)) {
     if (f.raza === atacante) continue;
     if (resisteAtaque(p, f)) {
+      est(p, f.raza).resistencias += 1;
       registrar(p, `Una ficha de los ${nombre(f.raza)} resiste el ataque protegida por la magia.`, f.raza);
       continue;
     }
@@ -583,6 +652,7 @@ function atacar(p: Partida, atacante: RazaId, idx: number, autor?: Ficha): { n: 
     espinas = Math.max(espinas, c.espinas);
   }
   const n = premios.length;
+  est(p, atacante).comidas += n;
   if (n > 0) {
     registrar(p, `¡Los ${nombre(atacante)} atacan! ${n === 1 ? "Una ficha vuelve" : `${n} fichas vuelven`} a su base.`, atacante);
     if (premios.some((v) => v > BONO_CAPTURA)) registrar(p, `La ficha estaba marcada: el premio es mayor.`, atacante);
@@ -757,6 +827,10 @@ export function tirar(prev: Partida): Partida {
   p.fase = "mover";
   p.intentos -= 1;
   p.ultimaTirada = { raza: j.raza, orig, efectivos, n: (p.ultimaTirada?.n ?? 0) + 1 };
+  const e = est(p, j.raza);
+  e.tiradas += 1;
+  e.sumaDados += orig[0] + orig[1];
+  if (orig[0] === orig[1]) e.pares += 1;
 
   const maldito = j.maldicion > 0 ? ` (ralentizados: ${efectivos[0]} y ${efectivos[1]})` : "";
   registrar(p, `${nombre(j.raza)} lanzan ${orig[0]} y ${orig[1]}${p.esPar ? " — ¡pares!" : ""}${maldito}`, j.raza);
@@ -780,6 +854,7 @@ export function tirar(prev: Partida): Partida {
   }
 
   if (p.esPar) {
+    e.sinMover += 1;
     avisar(p, "No hay movimientos posibles.");
     return finTirada(p);
   }
@@ -791,6 +866,7 @@ export function tirar(prev: Partida): Partida {
     }
     return terminarTurno(p);
   }
+  e.sinMover += 1;
   avisar(p, "No hay movimientos posibles.");
   return terminarTurno(p);
 }
@@ -811,6 +887,7 @@ function magiaNegra(p: Partida): Partida {
   const j = jugadorActual(p);
   const raza = nombre(j.raza);
   const ficha = p.fichas.find((f) => f.id === j.ultimaFicha);
+  est(p, j.raza).magia += 1;
   p.esPar = false;
   p.usados = [true, true];
   p.paresSeguidos = 0;
@@ -848,6 +925,7 @@ function botinDelPortal(p: Partida) {
   p.esPar = false; // el tercer par se juega, pero no da otro lanzamiento
   // +1 porque el fin de este mismo turno ya gasta uno.
   const turnos = TURNOS_BOTIN + 1;
+  est(p, j.raza).botin += 1;
   for (const f of fichasDe(p, j.raza)) {
     if (f.rel !== null && f.rel > REL_ENTRADA) continue; // en el carril final nadie la puede comer
     f.marca = {
@@ -880,6 +958,7 @@ export function sacarFicha(prev: Partida): Partida {
   registrar(p, `${nombre(j.raza)} sacan una ficha de su base.`, j.raza);
   if (victima) {
     const c = comer(p, victima);
+    est(p, j.raza).comidas += 1;
     registrar(p, `¡Al salir, los ${nombre(j.raza)} se comen una ficha de los ${nombre(victima.raza)}!`, j.raza);
     herirConEspinas(p, ficha, c.espinas);
     sincronizarFortalezas(p);
@@ -905,6 +984,10 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   else p.usados[opcion] = true;
   // Cualquier movimiento, también el de un premio, marca la última ficha movida (blanco de los eventos).
   j.ultimaFicha = f.id;
+  const e = est(p, j.raza);
+  e.casillas += mov.destino - origen;
+  if (esBono) e.premios += mov.destino - origen;
+  if (origen < REL_META_INI && mov.destino >= REL_META_INI) e.llegadas += 1;
 
   let premios: number[] = [];
   if (mov.destino <= REL_ENTRADA) {
@@ -1040,6 +1123,11 @@ function terminarTurno(p: Partida): Partida {
   if (puedeHaberEvento && Math.random() < PROB_EVENTO) {
     const evento = elegirEvento(p, protegido);
     p.pesosEvento = actualizarPesos(p.pesosEvento, evento.id);
+    const e = est(p, j.raza);
+    const efecto = MATRIZ_EFECTOS[j.raza][evento.tipo];
+    e.eventos += 1;
+    if (efecto === "negativo") e.eventosContra += 1;
+    if (efecto === "positivo") e.eventosFavor += 1;
     registrar(p, `Evento del Portal: ${evento.nombre}.`, j.raza);
     // El efecto se calcula ahora, pero se aplica al pulsar "Continuar" para que se vea.
     const q = clonar(p);
@@ -1073,6 +1161,7 @@ export function cerrarEvento(prev: Partida): Partida {
   if (res.global !== undefined) p.global = res.global;
   if (res.muros) p.muros = res.muros.map((m) => ({ ...m }));
   p.efectoTablero = res.efecto ?? null;
+  if (res.estadisticas) p.estadisticas = copiarEstadisticas(res.estadisticas);
   sincronizarFortalezas(p);
   p.contador = Math.max(p.contador, res.contador);
   p.eventoActual = null;
@@ -1501,6 +1590,7 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
       enBase.rel = 0;
       if (victima) {
         const c = comer(p, victima);
+        est(p, raza).comidas += 1;
         herirConEspinas(p, enBase, c.espinas);
         p.bonos.push({ valor: c.premio, motivo: "captura" });
         detalle.push(`Al salir se come una ficha de ${los(victima.raza)}: premio de ${c.premio} casillas.`);

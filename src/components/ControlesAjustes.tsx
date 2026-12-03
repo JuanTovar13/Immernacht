@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
 import { audioManager } from "../audio/audioManager";
 import { MODOS_EVENTOS, useAjustes, type ModoEventos } from "../game/ajustes";
+import { BotonNotificaciones, BotonPerfil } from "./cuenta/BotonesCuenta";
 
 /* ---------------- Íconos ---------------- */
 
@@ -165,6 +166,8 @@ export function ControlesFlotantes({ conModo, conReglas = true, compacto = false
           {conReglas && <BotonReglas />}
           <BotonSilencio />
           <BotonAjustes />
+          <BotonNotificaciones />
+          <BotonPerfil />
         </div>
         {conModo && <BotonModo />}
       </div>

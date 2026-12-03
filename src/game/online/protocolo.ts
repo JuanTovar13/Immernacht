@@ -35,6 +35,8 @@ export interface VistaSala {
   cuentaRestante?: number | null;
   /** Raza cuyo turno juega un bot porque a su jugador se le acabó el tiempo (hasta que pase el turno). */
   botPor?: RazaId | null;
+  /** Cuentas que juegan la partida en curso, por raza (para los hitos y las solicitudes de amistad). */
+  perfiles?: Partial<Record<RazaId, PerfilBreve>>;
 }
 
 /** `de` propone a `a` intercambiar sus razas (si `de` no tiene, le pide la suya). */
@@ -92,10 +94,40 @@ export function codigoValido(c: string): boolean {
 
 /* ---------------- Cuentas, grupos y podio (API HTTP) ---------------- */
 
-export interface Usuario {
+/** Lo que todos pueden ver de una cuenta. `foto`: URL completa, o "/api/fotos/…" (del servidor en línea). */
+export interface PerfilBreve {
   id: string;
   nombre: string;
   foto: string | null;
+}
+
+/** La cuenta propia. */
+export interface Usuario extends PerfilBreve {
+  lema: string | null;
+  raza: RazaId | null;
+  /** Nombre de usuario con el que entra (solo las cuentas con contraseña). */
+  usuario: string | null;
+  /** La foto es una subida desde la app (se puede quitar). */
+  fotoPropia: boolean;
+}
+
+/** Perfil de otro jugador, con sus números en línea y la relación con quien lo mira. */
+export interface PerfilPublico extends PerfilBreve {
+  lema: string | null;
+  raza: RazaId | null;
+  partidas: number;
+  victorias: number;
+  relacion: RelacionAmistad;
+}
+
+export type RelacionAmistad = "yo" | "amigo" | "enviada" | "recibida" | null;
+
+export interface ListaAmigos {
+  amigos: PerfilBreve[];
+  /** Solicitudes que te hicieron (pendientes de aceptar o rechazar). */
+  recibidas: PerfilBreve[];
+  /** Solicitudes que hiciste y aún no responden. */
+  enviadas: PerfilBreve[];
 }
 
 export interface GrupoResumen {
@@ -124,3 +156,14 @@ export interface PodioGrupo {
 export const LARGO_CODIGO_GRUPO = 6;
 export const MAX_NOMBRE_GRUPO = 30;
 export const MAX_GRUPOS_POR_USUARIO = 20;
+
+/** Cuentas con usuario y contraseña. */
+export const USUARIO_VALIDO = /^[a-z0-9_.]{3,20}$/;
+export const MIN_CLAVE = 8;
+export const MAX_CLAVE = 128;
+export const MAX_LEMA = 60;
+export const MAX_AMIGOS = 200;
+/** Tamaño máximo de una foto de perfil ya reducida (bytes). */
+export const MAX_FOTO = 200_000;
+/** Texto que hay que escribir para borrar la cuenta. */
+export const FRASE_BORRAR = "BORRAR MI CUENTA";

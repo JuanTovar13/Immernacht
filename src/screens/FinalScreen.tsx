@@ -9,6 +9,9 @@ import { RAZAS, type Raza, type RazaId } from "../game/types";
 import { audioManager } from "../audio/audioManager";
 import { useOnline } from "../game/online/conexion";
 import { useAjustes } from "../game/ajustes";
+import type { HitoFinal } from "../game/digital/hitos";
+import { Avatar, BotonAmistad } from "../components/cuenta/piezas";
+import { ModalPerfil } from "../components/cuenta/ModalPerfil";
 
 /** Texto de la pantalla final según la raza que ganó (el impacto en los demás). */
 const TEXTO_VICTORIA: Record<RazaId, string> = {
@@ -59,6 +62,8 @@ export function FinalScreen() {
   }, [ganador, derrota]);
 
   const origen = useGameStore((s) => s.origenFinal);
+  const hitos = useGameStore((s) => s.hitosFinal);
+  const [perfilAbierto, setPerfilAbierto] = useState<string | null>(null);
 
   /** Corta el sonido de victoria y la narración (si seguía sonando) y cambia de pantalla. */
   const irDesdeFinal = (destino: Parameters<typeof irA>[0]) => {
@@ -152,16 +157,21 @@ export function FinalScreen() {
         <div className="flex flex-col items-center gap-3">
           <h1
             className="text-center font-display text-3xl leading-tight sm:text-4xl"
-            style={{
-              background:
-                "linear-gradient(180deg, #fff3d1 0%, var(--color-eclipse-gold) 55%, var(--color-eclipse-gold-soft) 100%)",
-              WebkitBackgroundClip: "text",
-              backgroundClip: "text",
-              color: "transparent",
-              filter: "drop-shadow(0 2px 16px rgba(232,196,104,0.5))",
-            }}
+            style={{ filter: "drop-shadow(0 2px 16px rgba(232,196,104,0.5))" }}
           >
-            <RevealWords texto="El Portal se ha Abierto" delayStart={3.1} stagger={0.12} />
+            {/* El degradado va en cada palabra: cada una se anima en su propia capa y
+                un degradado en el título no las pintaría (quedaban invisibles). */}
+            <RevealWords
+              texto="El Portal se ha Abierto"
+              delayStart={3.1}
+              stagger={0.12}
+              estiloPalabra={{
+                background: "linear-gradient(180deg, #fff3d1 0%, var(--color-eclipse-gold) 55%, var(--color-eclipse-gold-soft) 100%)",
+                WebkitBackgroundClip: "text",
+                backgroundClip: "text",
+                color: "transparent",
+              }}
+            />
           </h1>
 
           {/* Con ganador, su texto está al reverso de la tarjeta; sin ganador, va aquí. */}
@@ -171,6 +181,8 @@ export function FinalScreen() {
             </p>
           )}
         </div>
+
+        {hitos.length > 0 && <Hitos hitos={hitos} onVerPerfil={setPerfilAbierto} />}
 
         <div className="flex flex-col items-center gap-3 sm:flex-row">
           {otraPartida && (
@@ -216,7 +228,84 @@ export function FinalScreen() {
         </div>
       </div>
       </div>
+      <ModalPerfil id={perfilAbierto} onCerrar={() => setPerfilAbierto(null)} />
     </div>
+  );
+}
+
+/** Lo que más destacó de cada jugador: una tarjeta por jugador. */
+function Hitos({ hitos, onVerPerfil }: { hitos: HitoFinal[]; onVerPerfil: (id: string) => void }) {
+  return (
+    <div className="flex w-full max-w-3xl flex-col items-center gap-3">
+      <motion.p
+        className="text-[10px] uppercase tracking-[0.3em] text-[color:var(--color-eclipse-gold)]"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.6, delay: 4.2 }}
+      >
+        Hitos de la noche
+      </motion.p>
+      <div className={`grid w-full gap-2.5 sm:gap-3 ${hitos.length >= 3 ? "grid-cols-2 sm:grid-cols-4" : "max-w-md grid-cols-2"}`}>
+        {hitos.map((h, i) => (
+          <TarjetaHito key={h.raza} hito={h} indice={i} onVerPerfil={onVerPerfil} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TarjetaHito({ hito, indice, onVerPerfil }: { hito: HitoFinal; indice: number; onVerPerfil: (id: string) => void }) {
+  const raza = RAZAS[hito.raza];
+  const color = `var(${raza.colorVar})`;
+  const cara = (
+    <>
+      {hito.cuentaId ? (
+        <Avatar foto={hito.foto} nombre={hito.nombre} tam={44} borde={color} />
+      ) : (
+        <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 bg-black/40" style={{ borderColor: color }}>
+          <img src={raza.logo} alt="" className="h-7 w-7 object-contain" />
+        </span>
+      )}
+      <span className="max-w-full truncate text-xs text-[color:var(--color-parchment)]">{hito.nombre}</span>
+    </>
+  );
+  return (
+    <motion.div
+      className="flex flex-col items-center gap-1.5 rounded-md border px-2.5 py-3 text-center"
+      style={{
+        borderColor: `color-mix(in srgb, ${color} 55%, transparent)`,
+        background: `linear-gradient(180deg, color-mix(in srgb, ${color} 14%, rgba(10,10,18,0.9)) 0%, rgba(8,8,16,0.92) 100%)`,
+        boxShadow: `0 0 18px color-mix(in srgb, ${color} 18%, transparent)`,
+      }}
+      initial={{ opacity: 0, y: 14, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.5, delay: 4.4 + indice * 0.18, ease: "easeOut" }}
+    >
+      {hito.cuentaId ? (
+        <button
+          type="button"
+          onClick={() => {
+            audioManager.playSfxBoton();
+            onVerPerfil(hito.cuentaId!);
+          }}
+          className="flex max-w-full flex-col items-center gap-1"
+          aria-label={`Ver el perfil de ${hito.nombre}`}
+        >
+          {cara}
+        </button>
+      ) : (
+        <div className="flex max-w-full flex-col items-center gap-1">{cara}</div>
+      )}
+      <p className="font-display text-[13px] leading-tight tracking-wide sm:text-sm" style={{ color: "var(--color-eclipse-gold)" }}>
+        {hito.titulo}
+      </p>
+      <p className="text-[10.5px] leading-snug text-[color:var(--color-parchment-dim)] sm:text-[11px]">{hito.descripcion}</p>
+      {hito.cuentaId && (
+        <div className="mt-auto pt-1">
+          <BotonAmistad id={hito.cuentaId} compacto />
+        </div>
+      )}
+    </motion.div>
   );
 }
 

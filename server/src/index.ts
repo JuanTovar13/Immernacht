@@ -2,11 +2,11 @@
    Servidor de Immernacht en línea (Cloudflare Worker).
    POST /api/salas              → crea una sala privada y devuelve su código
    GET  /api/salas/:codigo/ws   → conexión WebSocket con la sala
-   /api/cuenta…, /api/grupos…  → cuentas de Google, grupos y podio (ver cuentas.ts)
+   /api/cuenta…, /api/grupos…, /api/amigos…, /api/perfil…, /api/fotos… → cuentas, grupos, podio y amigos (ver cuentas.ts)
    ============================================================ */
 import { ALFABETO_CODIGO, LARGO_CODIGO, codigoValido } from "../../src/game/online/protocolo";
 import type { Env } from "./sala";
-import { ErrorApi, apiCuentas } from "./cuentas";
+import { ErrorApi, apiCuentas, servirFoto } from "./cuentas";
 
 export { Sala } from "./sala";
 
@@ -48,7 +48,10 @@ export default {
       return env.SALAS.get(env.SALAS.idFromName(codigo)).fetch(req);
     }
 
-    if (url.pathname.startsWith("/api/cuenta") || url.pathname.startsWith("/api/grupos")) {
+    const foto = url.pathname.match(/^\/api\/fotos\/([\w-]{1,64})$/);
+    if (foto && req.method === "GET") return servirFoto(env.DB, foto[1], CORS);
+
+    if (["/api/cuenta", "/api/grupos", "/api/amigos", "/api/perfil"].some((r) => url.pathname.startsWith(r))) {
       try {
         const r = await apiCuentas(req, env, url.pathname);
         if (r !== null) return json(r);

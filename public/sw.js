@@ -41,6 +41,8 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin) return;
   // Pedidos parciales (algunos navegadores piden el audio por partes): directo a la red.
   if (req.headers.has("range")) return;
+  // La versión publicada se consulta siempre en la red (para avisar de actualizaciones).
+  if (url.pathname === "/version.json") return;
 
   if (req.mode === "navigate") {
     e.respondWith(paginaPrimeroRed(req));
