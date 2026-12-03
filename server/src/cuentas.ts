@@ -209,7 +209,10 @@ export async function apiCuentas(req: Request, env: EnvCuentas, ruta: string): P
     if (!env.GOOGLE_CLIENT_ID || !env.SESSION_SECRET) throw new ErrorApi(503, "El inicio de sesión no está configurado.");
     const { credential } = await cuerpo<{ credential: string }>(req);
     if (typeof credential !== "string") throw new ErrorApi(400, "Falta la credencial.");
-    const g = await verificarGoogle(credential, env.GOOGLE_CLIENT_ID);
+    // Una credencial mal formada (no es un JWT legible) también es "no válida", no un error del servidor.
+    const g = await verificarGoogle(credential, env.GOOGLE_CLIENT_ID).catch((e) => {
+      throw e instanceof ErrorApi ? e : new ErrorApi(401, "Credencial no válida.");
+    });
     // La primera vez se crea con el nombre de Google; después se respeta el que haya elegido.
     await db
       .prepare("INSERT INTO usuarios (id, nombre, foto, creado) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET foto = excluded.foto")
