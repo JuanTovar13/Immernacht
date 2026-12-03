@@ -5,7 +5,7 @@ import { EVENTOS, ORDEN_RAZAS, type EventoDef, type RazaId } from "./types";
 /** fisico: tablero físico con Arduino; digital: partida en este dispositivo; online: sala privada. */
 export type OrigenFinal = "fisico" | "digital" | "online";
 
-export type EstadoApp ="inicio" | "preparacion" | "partida" | "evento" | "final" | "configDigital" | "digital" | "online";
+export type EstadoApp ="inicio" | "preparacion" | "partida" | "evento" | "final" | "configDigital" | "digital" | "online" | "cuenta";
  
 interface GameState {
   estado: EstadoApp;

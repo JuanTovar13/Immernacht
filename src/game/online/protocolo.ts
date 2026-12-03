@@ -57,7 +57,8 @@ export type AccionJuego =
 
 /** Del jugador al servidor. */
 export type MensajeCliente =
-  | { t: "hola"; jugadorId: string; nombre: string }
+  /** `token`: sesión de la cuenta de Google, si la hay (para el podio). */
+  | { t: "hola"; jugadorId: string; nombre: string; token?: string }
   | { t: "elegirRaza"; raza: RazaId }
   | { t: "soltarRaza" }
   /** Solo el anfitrión: cambia un asiento sin jugador (libre → máquina → cerrado). */
@@ -88,3 +89,38 @@ export const LARGO_CODIGO = 4;
 export function codigoValido(c: string): boolean {
   return c.length === LARGO_CODIGO && [...c].every((l) => ALFABETO_CODIGO.includes(l));
 }
+
+/* ---------------- Cuentas, grupos y podio (API HTTP) ---------------- */
+
+export interface Usuario {
+  id: string;
+  nombre: string;
+  foto: string | null;
+}
+
+export interface GrupoResumen {
+  id: string;
+  nombre: string;
+  /** Código para invitar a otros al grupo. */
+  codigo: string;
+  miembros: number;
+}
+
+export interface FilaPodio {
+  id: string;
+  nombre: string;
+  foto: string | null;
+  /** Partidas en línea jugadas contra al menos otro miembro del grupo. */
+  partidas: number;
+  victorias: number;
+}
+
+export interface PodioGrupo {
+  grupo: GrupoResumen;
+  filas: FilaPodio[];
+}
+
+/** Letras del código de un grupo (las mismas que las salas) y su largo. */
+export const LARGO_CODIGO_GRUPO = 6;
+export const MAX_NOMBRE_GRUPO = 30;
+export const MAX_GRUPOS_POR_USUARIO = 20;

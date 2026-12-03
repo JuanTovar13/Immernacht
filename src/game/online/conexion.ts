@@ -10,16 +10,10 @@ import { useGameStore } from "../store";
 import { audioManager } from "../../audio/audioManager";
 import type { AccionJuego, MensajeCliente, MensajeServidor, VistaSala } from "./protocolo";
 
-/** Servidor publicado en Cloudflare (ver server/README.md). */
-const SERVIDOR_PUBLICADO = "https://immernacht-online.immernacht.workers.dev";
+import { SERVIDOR } from "./servidor";
+import { tokenSesion } from "../cuenta";
 
-/**
- * Dirección del servidor: en desarrollo el local (`npm run dev` en server/), en la app
- * publicada el de Cloudflare. Se puede cambiar con la variable VITE_SERVIDOR_ONLINE.
- */
-export const SERVIDOR =
-  (import.meta.env.VITE_SERVIDOR_ONLINE as string | undefined)?.replace(/\/$/, "") ??
-  (import.meta.env.DEV ? "http://localhost:8787" : SERVIDOR_PUBLICADO);
+export { SERVIDOR };
 
 const CLAVE_ID = "immernacht-jugador-id";
 const CLAVE_NOMBRE = "immernacht-nombre";
@@ -90,7 +84,7 @@ export const useOnline = create<OnlineState>((set, get) => {
       set({ conexion: "conectado" });
       escribir(CLAVE_SALA, codigo);
       set({ salaGuardada: codigo });
-      enviarCrudo({ t: "hola", jugadorId: get().jugadorId, nombre: get().nombre || "Jugador" });
+      enviarCrudo({ t: "hola", jugadorId: get().jugadorId, nombre: get().nombre || "Jugador", token: tokenSesion() ?? undefined });
     };
 
     socket.onmessage = (ev) => {

@@ -11,5 +11,13 @@
   },
   // El plan gratis necesita Durable Objects con almacenamiento SQLite.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Cuentas, grupos y podio. Crear con: npx wrangler d1 create immernacht
+  // y aplicar las tablas con: npx wrangler d1 migrations apply immernacht --remote
+  "d1_databases": [
+    { "binding": "DB", "database_name": "immernacht", "database_id": "ca153bf0-1a8d-4889-afc7-ca9c9371e20f", "migrations_dir": "migrations" }
+  ],
+  // ID de cliente OAuth de Google (público). El secreto de sesiones va aparte:
+  // npx wrangler secret put SESSION_SECRET   (en local: archivo server/.dev.vars)
+  "vars": { "GOOGLE_CLIENT_ID": "581248487691-0ju4ktro0pcr1q8n4465ect1csttlhqc.apps.googleusercontent.com" }
 }

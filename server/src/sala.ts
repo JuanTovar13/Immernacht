@@ -9,6 +9,7 @@ import * as motor from "../../src/game/digital/engine";
 import { elegirAccion } from "../../src/game/digital/bot";
 import { tiempoDeJugada } from "../../src/game/digital/tiempo";
 import { ORDEN_RAZAS, type RazaId } from "../../src/game/types";
+import { leerSesion, registrarPartida, type EnvCuentas } from "./cuentas";
 import {
   SEGUNDOS_CUENTA,
   SEGUNDOS_ESPERA,
@@ -22,7 +23,7 @@ import {
 } from "../../src/game/online/protocolo";
 import type { Partida } from "../../src/game/digital/engine";
 
-export interface Env {
+export interface Env extends EnvCuentas {
   SALAS: DurableObjectNamespace<Sala>;
 }
 
@@ -38,6 +39,12 @@ interface EstadoSala {
   eventoDesde: number | null;
   /** Raza cuyo turno juega un bot porque a su jugador se le acabó el tiempo (hasta que pase el turno). */
   botPor?: RazaId | null;
+  /** Cuenta de Google de cada jugador que inició sesión (jugadorId → id de la cuenta). */
+  cuentas?: Record<string, string>;
+  /** Cuentas que juegan la partida en curso, por raza (se fijan al empezar: abandonar cuenta como derrota). */
+  cuentasPartida?: Partial<Record<RazaId, string>>;
+  /** La partida terminada ya se guardó para el podio. */
+  registrada?: boolean;
   /** Desde cuándo está desconectado cada jugador. */
   desconectadoDesde: Record<string, number>;
   actividad: number;
@@ -133,7 +140,7 @@ export class Sala extends DurableObject<Env> {
     e.actividad = Date.now();
     const yo = (ws.deserializeAttachment() as { jugadorId?: string } | null)?.jugadorId;
 
-    if (msg.t === "hola") return this.hola(ws, msg.jugadorId, msg.nombre);
+    if (msg.t === "hola") return this.hola(ws, msg.jugadorId, msg.nombre, msg.token);
     if (!yo) return this.error(ws, "invalido", "Primero hay que identificarse.");
 
     switch (msg.t) {
@@ -199,7 +206,7 @@ export class Sala extends DurableObject<Env> {
 
   /* ---------------- Sala de espera ---------------- */
 
-  private async hola(ws: WebSocket, jugadorId: string, nombreCrudo: string) {
+  private async hola(ws: WebSocket, jugadorId: string, nombreCrudo: string, token?: string) {
     const e = this.estado!;
     const nombre = String(nombreCrudo ?? "").trim().slice(0, 20);
     if (!jugadorId || typeof jugadorId !== "string" || jugadorId.length > 64 || !nombre) {
@@ -217,6 +224,11 @@ export class Sala extends DurableObject<Env> {
       if (libre) e.asientos[libre] = { tipo: "humano", jugadorId };
     }
     if (!e.anfitrion) e.anfitrion = jugadorId;
+    // Con sesión de Google, sus partidas cuentan para el podio de sus grupos.
+    const cuenta = await leerSesion(token, this.env.SESSION_SECRET);
+    e.cuentas = { ...(e.cuentas ?? {}) };
+    if (cuenta) e.cuentas[jugadorId] = cuenta;
+    else delete e.cuentas[jugadorId];
     delete e.desconectadoDesde[jugadorId];
     ws.serializeAttachment({ jugadorId });
     await this.cambio();
@@ -373,6 +385,13 @@ export class Sala extends DurableObject<Env> {
     // Los asientos que nadie tomó no juegan.
     for (const r of ORDEN_RAZAS) if (e.asientos[r].tipo === "libre") e.asientos[r] = { tipo: "nadie" };
     e.partida = motor.crearPartida(activos.map((r) => ({ raza: r, tipo: e.asientos[r].tipo === "humano" ? "humano" : "ia" })));
+    e.cuentasPartida = {};
+    for (const r of activos) {
+      const a = e.asientos[r];
+      const cuenta = a.tipo === "humano" ? e.cuentas?.[a.jugadorId] : undefined;
+      if (cuenta) e.cuentasPartida[r] = cuenta;
+    }
+    e.registrada = false;
     e.botPor = null;
     e.ultimoCambio = Date.now();
     e.listos = [];
@@ -536,6 +555,7 @@ export class Sala extends DurableObject<Env> {
   /** Guarda, avisa a todos y programa lo siguiente. */
   private async cambio() {
     if (this.estado) this.revisarCuenta();
+    await this.registrarSiTermino();
     await this.guardar();
     const msg: MensajeServidor = { t: "sala", sala: this.vista() };
     const texto = JSON.stringify(msg);
@@ -548,6 +568,21 @@ export class Sala extends DurableObject<Env> {
       }
     }
     await this.programar();
+  }
+
+  /** Al terminar la partida, la guarda (una sola vez) para el podio de los grupos. */
+  private async registrarSiTermino() {
+    const e = this.estado;
+    const p = e?.partida;
+    if (!e || !p || p.fase !== "fin" || !p.ganador || e.registrada) return;
+    e.registrada = true;
+    const participantes = Object.entries(e.cuentasPartida ?? {}).map(([raza, usuarioId]) => ({ raza, usuarioId: usuarioId! }));
+    if (!participantes.length || !this.env.DB) return;
+    try {
+      await registrarPartida(this.env.DB, e.codigo, p.ganador, participantes);
+    } catch (err) {
+      console.error("No se pudo guardar la partida para el podio", err);
+    }
   }
 
   private async guardar() {

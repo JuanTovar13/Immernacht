@@ -42,6 +42,11 @@ export function PreparationScreen() {
     irA("configDigital");
   };
 
+  const abrirCuenta = () => {
+    audioManager.playSfxBoton();
+    irA("cuenta");
+  };
+
   const jugarEnLinea = () => {
     audioManager.playSfxBoton();
     irA("online");
@@ -167,6 +172,13 @@ export function PreparationScreen() {
             whileTap={{ scale: 0.95 }}
           >
             Crear Sala Online
+          </motion.button>
+          <motion.button
+            onClick={abrirCuenta}
+            className="rounded-sm border border-white/15 px-6 py-2.5 font-display text-xs tracking-wide text-[color:var(--color-parchment-dim)]"
+            whileTap={{ scale: 0.95 }}
+          >
+            🏆 Amigos y podio
           </motion.button>
         </motion.div>
       </div>

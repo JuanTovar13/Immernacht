@@ -2,16 +2,18 @@
    Servidor de Immernacht en línea (Cloudflare Worker).
    POST /api/salas              → crea una sala privada y devuelve su código
    GET  /api/salas/:codigo/ws   → conexión WebSocket con la sala
+   /api/cuenta…, /api/grupos…  → cuentas de Google, grupos y podio (ver cuentas.ts)
    ============================================================ */
 import { ALFABETO_CODIGO, LARGO_CODIGO, codigoValido } from "../../src/game/online/protocolo";
 import type { Env } from "./sala";
+import { ErrorApi, apiCuentas } from "./cuentas";
 
 export { Sala } from "./sala";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
 function json(datos: unknown, status = 200) {
@@ -44,6 +46,17 @@ export default {
       const codigo = m[1].toUpperCase();
       if (!codigoValido(codigo)) return json({ error: "Código no válido." }, 400);
       return env.SALAS.get(env.SALAS.idFromName(codigo)).fetch(req);
+    }
+
+    if (url.pathname.startsWith("/api/cuenta") || url.pathname.startsWith("/api/grupos")) {
+      try {
+        const r = await apiCuentas(req, env, url.pathname);
+        if (r !== null) return json(r);
+      } catch (e) {
+        if (e instanceof ErrorApi) return json({ error: e.message }, e.status);
+        console.error(e);
+        return json({ error: "Error del servidor." }, 500);
+      }
     }
 
     if (url.pathname === "/") return new Response("Immernacht en línea", { headers: CORS });

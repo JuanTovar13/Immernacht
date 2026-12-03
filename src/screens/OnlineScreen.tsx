@@ -7,6 +7,8 @@ import { COLOR_TABLERO } from "../game/digital/board";
 import { useOnline } from "../game/online/conexion";
 import { LARGO_CODIGO, SEGUNDOS_CUENTA, codigoValido, type Asiento, type VistaSala } from "../game/online/protocolo";
 import { audioManager } from "../audio/audioManager";
+import { compartirEnlace } from "../game/portapapeles";
+import { useCuenta } from "../game/cuenta";
 
 /** Código que llegó en el enlace (?sala=ABCD), si lo hay. */
 let codigoDelEnlace: string | null = null;
@@ -38,6 +40,12 @@ export function OnlineScreen() {
   useEffect(() => {
     audioManager.playMusicaAmbiental("/audio/musica/intro-loop.mp3");
   }, []);
+
+  // Con la cuenta de Google iniciada, su nombre es el nombre para jugar (si no había otro).
+  const nombreCuenta = useCuenta((s) => s.usuario?.nombre);
+  useEffect(() => {
+    if (nombreCuenta && !useOnline.getState().nombre) setNombre(nombreCuenta);
+  }, [nombreCuenta, setNombre]);
 
   // Cuando la partida empieza, todos pasan al tablero. Si se vuelve desde la
   // pantalla de victoria, la sala regresa a la selección de razas.
@@ -161,29 +169,6 @@ export function OnlineScreen() {
   );
 }
 
-/** Copia al portapapeles; si la API moderna falla, usa el método clásico. */
-async function copiarTexto(texto: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(texto);
-    return true;
-  } catch {
-    const area = document.createElement("textarea");
-    area.value = texto;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    let ok = false;
-    try {
-      ok = document.execCommand("copy");
-    } catch {
-      ok = false;
-    }
-    area.remove();
-    return ok;
-  }
-}
 
 function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; reconectando: boolean; onSalir: () => void }) {
   const { jugadorId, enviar, error } = useOnline();
@@ -196,18 +181,7 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
   const compartir = async () => {
     audioManager.playSfxBoton();
     const texto = `¡Únete a mi partida de Immernacht! Código: ${sala.codigo}`;
-    // En el celular se abre el menú de compartir; en PC se copia el enlace
-    // (en Windows, navigator.share abre el panel del sistema y no copia nada).
-    const esTactil = window.matchMedia("(pointer: coarse)").matches;
-    if (esTactil && navigator.share) {
-      try {
-        await navigator.share({ title: "Immernacht", text: texto, url: enlace });
-        return;
-      } catch (e) {
-        if ((e as Error)?.name === "AbortError") return; // el jugador canceló
-      }
-    }
-    if (await copiarTexto(enlace)) {
+    if ((await compartirEnlace(enlace, "Immernacht", texto)) === "copiado") {
       setCopiado(true);
       setTimeout(() => setCopiado(false), 1800);
     }

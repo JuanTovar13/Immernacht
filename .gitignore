@@ -12,3 +12,7 @@ dist/
 Thumbs.db
 .vscode/
 *.log
+
+# Secretos locales del servidor y de la app
+server/.dev.vars
+.env.local
