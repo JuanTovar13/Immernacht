@@ -712,7 +712,6 @@ const CuartoEstatico = memo(function CuartoEstatico({ q, activo, especiales }: {
             })}
             <circle cx={x} cy={y} r={25} fill="none" stroke={col.claro} strokeWidth={1.5} opacity={0.8} />
             <circle cx={x} cy={y} r={21} fill={col.base} opacity={activo ? 1 : 0.4} />
-            <circle cx={x - 5} cy={y - 6} r={8} fill="#fff" opacity={0.12} />
           </g>
         );
       })}
