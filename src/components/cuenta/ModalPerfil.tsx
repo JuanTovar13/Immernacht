@@ -6,6 +6,7 @@ import type { PerfilPublico } from "../../game/online/protocolo";
 import { RAZAS } from "../../game/types";
 import { audioManager } from "../../audio/audioManager";
 import { Avatar, BotonAmistad, useRelacion } from "./piezas";
+import { Vitrina } from "./Insignias";
 
 export function ModalPerfil({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
   return (
@@ -78,6 +79,8 @@ function Contenido({ id, onCerrar }: { id: string; onCerrar: () => void }) {
           <p className="text-[10px] text-[color:var(--color-muted)]">partidas en línea</p>
         </div>
       </div>
+      {p.vitrina?.length > 0 && <Vitrina logros={p.vitrina} tam={40} />}
+      {p.logros > 0 && <p className="text-[10px] text-[color:var(--color-muted)]">{p.logros} {p.logros === 1 ? "logro desbloqueado" : "logros desbloqueados"}</p>}
       <BotonAmistad id={p.id} />
       {relacion === "amigo" &&
         (confirmar ? (

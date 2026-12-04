@@ -16,11 +16,12 @@ import {
   FondoCuenta,
 } from "../components/cuenta/piezas";
 import { BotonBorrarCuenta } from "../components/cuenta/BorrarCuenta";
+import { Esquirlas, Vitrina } from "../components/cuenta/Insignias";
 
 /** Tu perfil: foto, nombre, lema, raza favorita, contraseña y cerrar sesión. */
 export function PerfilScreen() {
   const irA = useGameStore((s) => s.irA);
-  const { usuario, guardarPerfil, quitarFoto, cerrarSesion, perfil } = useCuenta();
+  const { usuario, guardarPerfil, quitarFoto, cerrarSesion, perfil, cargarLogros } = useCuenta();
   const [nombre, setNombre] = useState(usuario?.nombre ?? "");
   const [lema, setLema] = useState(usuario?.lema ?? "");
   const [raza, setRaza] = useState<RazaId | null>(usuario?.raza ?? null);
@@ -36,10 +37,12 @@ export function PerfilScreen() {
     if (!uid) return;
     let vivo = true;
     void perfil(uid).then((p) => vivo && setNumeros(p));
+    // Revisa los logros (amigos, grupos, partidas de antes) y trae las esquirlas al día.
+    void cargarLogros();
     return () => {
       vivo = false;
     };
-  }, [uid, perfil]);
+  }, [uid, perfil, cargarLogros]);
 
   const volver = (
     <BotonVolverEsquina
@@ -107,6 +110,30 @@ export function PerfilScreen() {
           </div>
         </div>
       )}
+
+      <div className="mt-4 flex w-full flex-col items-center gap-3 rounded-md border border-white/10 bg-black/25 px-4 py-4">
+        <div className="flex w-full items-center justify-between">
+          <span className="text-[11px] tracking-wide text-[color:var(--color-muted)]">Esquirlas Lunares</span>
+          <Esquirlas n={usuario.esquirlas} className="text-base" />
+        </div>
+        {numeros && numeros.vitrina.length > 0 ? (
+          <Vitrina logros={numeros.vitrina} />
+        ) : (
+          <p className="text-center text-[11px] text-[color:var(--color-muted)]">
+            {numeros?.logros ? "Elige en tus logros hasta 3 para mostrarlos aquí." : "Aún no tienes logros: juega en línea con otras personas para ganarlos."}
+          </p>
+        )}
+        <button
+          onClick={() => {
+            audioManager.playSfxBoton();
+            irA("logros");
+          }}
+          className={`${BOTON_SECUNDARIO} w-full`}
+          style={ESTILO_SECUNDARIO}
+        >
+          Ver todos los logros
+        </button>
+      </div>
 
       <form
         className="mt-5 flex w-full flex-col gap-3 rounded-md border border-white/10 bg-black/25 px-4 py-4"

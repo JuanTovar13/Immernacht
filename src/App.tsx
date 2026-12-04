@@ -10,6 +10,7 @@ import { DigitalGameScreen } from "./screens/DigitalGameScreen";
 import { OnlineScreen, leerCodigoDelEnlace } from "./screens/OnlineScreen";
 import { CuentaScreen } from "./screens/CuentaScreen";
 import { PerfilScreen } from "./screens/PerfilScreen";
+import { LogrosScreen } from "./screens/LogrosScreen";
 import { leerGrupoDelEnlace, useCuenta } from "./game/cuenta";
 import { ControlesFlotantes, PanelAjustes } from "./components/ControlesAjustes";
 import { PanelReglas } from "./components/ReglasJuego";
@@ -46,6 +47,7 @@ function App() {
           {estado === "online" && <OnlineScreen />}
           {estado === "cuenta" && <CuentaScreen />}
           {estado === "perfil" && <PerfilScreen />}
+          {estado === "logros" && <LogrosScreen />}
         </motion.div>
       </AnimatePresence>
 

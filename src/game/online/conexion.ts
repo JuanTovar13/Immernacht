@@ -11,7 +11,7 @@ import { audioManager } from "../../audio/audioManager";
 import type { AccionJuego, MensajeCliente, MensajeServidor, VistaSala } from "./protocolo";
 
 import { SERVIDOR } from "./servidor";
-import { tokenSesion } from "../cuenta";
+import { tokenSesion, useCuenta } from "../cuenta";
 
 export { SERVIDOR };
 
@@ -102,12 +102,16 @@ export const useOnline = create<OnlineState>((set, get) => {
           audioManager.detenerNarracion();
           app.irA("digital");
         }
+        // Una partida nueva: lo ganado en la anterior ya se mostró.
+        if (msg.sala.partida && msg.sala.partida.fase !== "fin" && useCuenta.getState().recompensa) useCuenta.getState().recibirRecompensa(null);
         set({ sala: msg.sala });
         sincronizarPartida(msg.sala, get().jugadorId);
+      } else if (msg.t === "recompensa") {
+        useCuenta.getState().recibirRecompensa(msg.recompensa);
       } else if (msg.t === "error") {
         set({ error: msg.mensaje });
         // Errores que impiden entrar: no seguir intentando.
-        if (msg.codigo === "no-existe" || msg.codigo === "llena" || msg.codigo === "ya-empezo") {
+        if (msg.codigo === "no-existe" || msg.codigo === "llena" || msg.codigo === "ya-empezo" || msg.codigo === "castigo") {
           quiereConexion = false;
           escribir(CLAVE_SALA, null);
           set({ salaGuardada: null, sala: null });

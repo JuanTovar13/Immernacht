@@ -248,6 +248,16 @@ function MiTarjeta() {
       >
         Perfil
       </button>
+      <button
+        onClick={() => {
+          audioManager.playSfxBoton();
+          irA("logros");
+        }}
+        className={`${BOTON_SECUNDARIO} shrink-0 px-3 py-2`}
+        style={ESTILO_SECUNDARIO}
+      >
+        Logros
+      </button>
     </div>
   );
 }

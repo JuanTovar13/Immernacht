@@ -538,6 +538,11 @@ export function DigitalGameScreen() {
         <p className="text-center text-sm text-[color:var(--color-parchment-dim)]">
           {enLinea ? "Saldrás de la sala y un bot jugará por ti." : "Se perderá el progreso de esta partida."}
         </p>
+        {enLinea && (
+          <p className="mt-2 text-center text-xs text-[color:var(--color-muted)]">
+            No ganarás esquirlas ni logros de esta partida. Si abandonas 3 partidas en menos de 20 minutos, no podrás jugar en línea durante 15 minutos.
+          </p>
+        )}
         <button
           onClick={confirmarSalida}
           className="mt-5 w-full rounded-sm border border-red-400/50 px-4 py-2 font-display text-xs tracking-wide text-red-300"

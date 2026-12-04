@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { SERVIDOR } from "./online/servidor";
 import type { GrupoResumen, ListaAmigos, PerfilPublico, PodioGrupo, RelacionAmistad, Usuario } from "./online/protocolo";
 import type { RazaId } from "./types";
+import type { EstadoLogros, Recompensa } from "./logros";
 
 /** ID de cliente OAuth de Google. Sin él, el botón de iniciar sesión no aparece. */
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? "";
@@ -66,6 +67,14 @@ interface CuentaState {
   error: string | null;
   /** Invitación a un grupo pendiente de aceptar (llegó por enlace). */
   grupoPendiente: string | null;
+  /** Logros, esquirlas y vitrina (se cargan al abrir la lista de logros o el perfil). */
+  logros: EstadoLogros | null;
+  /** Lo que ganó en la última partida en línea (lo manda el servidor al terminarla). */
+  recompensa: Recompensa | null;
+  cargarLogros: () => Promise<void>;
+  guardarVitrina: (ids: string[]) => Promise<void>;
+  marcarLogrosVistos: () => Promise<void>;
+  recibirRecompensa: (r: Recompensa | null) => void;
   cargar: () => Promise<void>;
   entrarConGoogle: (credencial: string) => Promise<void>;
   entrarConClave: (usuario: string, clave: string) => Promise<boolean>;
@@ -110,7 +119,7 @@ export const useCuenta = create<CuentaState>((set, get) => {
     const datos = (await r.json().catch(() => ({}))) as T & { error?: string };
     if (r.status === 401 && token) {
       escribir(null);
-      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS });
+      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS, logros: null });
       throw new ErrorSesion(datos.error ?? "Inicia sesión de nuevo.");
     }
     if (!r.ok) throw new Error(datos.error ?? "Algo salió mal, intenta de nuevo.");
@@ -154,6 +163,42 @@ export const useCuenta = create<CuentaState>((set, get) => {
     cargando: false,
     error: null,
     grupoPendiente: null,
+    logros: null,
+    recompensa: null,
+
+    cargarLogros: async () => {
+      if (!get().token) return;
+      await intentar(async () => {
+        const logros = await api<EstadoLogros>("/api/logros");
+        const u = get().usuario;
+        set({ logros, usuario: u ? { ...u, esquirlas: logros.esquirlas } : u });
+      });
+    },
+
+    guardarVitrina: async (ids) => {
+      const antes = get().logros;
+      if (antes) set({ logros: { ...antes, vitrina: ids } });
+      await intentar(async () => {
+        const { vitrina } = await api<{ vitrina: string[] }>("/api/logros/vitrina", { ids });
+        const l = get().logros;
+        if (l) set({ logros: { ...l, vitrina } });
+      });
+    },
+
+    marcarLogrosVistos: async () => {
+      const l = get().logros;
+      if (!l || l.logros.every((x) => x.visto)) return;
+      try {
+        await api("/api/logros/vistos", {});
+      } catch {
+        /* se marcarán la próxima vez */
+      }
+    },
+
+    recibirRecompensa: (recompensa) => {
+      const u = get().usuario;
+      set({ recompensa, ...(recompensa && u ? { usuario: { ...u, esquirlas: recompensa.total } } : {}), ...(recompensa ? { logros: null } : {}) });
+    },
 
     cargar: async () => {
       if (!get().token) return;
@@ -200,7 +245,7 @@ export const useCuenta = create<CuentaState>((set, get) => {
 
     cerrarSesion: () => {
       escribir(null);
-      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS, error: null });
+      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS, error: null, logros: null, recompensa: null });
       window.google?.accounts.id.disableAutoSelect();
     },
 

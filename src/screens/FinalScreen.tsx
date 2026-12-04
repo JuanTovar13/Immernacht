@@ -12,6 +12,9 @@ import { useAjustes } from "../game/ajustes";
 import type { HitoFinal } from "../game/digital/hitos";
 import { Avatar, BotonAmistad } from "../components/cuenta/piezas";
 import { ModalPerfil } from "../components/cuenta/ModalPerfil";
+import { Esquirlas, Insignia } from "../components/cuenta/Insignias";
+import { useCuenta } from "../game/cuenta";
+import { LOGRO_POR_ID, type Recompensa } from "../game/logros";
 
 /** Texto de la pantalla final según la raza que ganó (el impacto en los demás). */
 const TEXTO_VICTORIA: Record<RazaId, string> = {
@@ -63,6 +66,7 @@ export function FinalScreen() {
 
   const origen = useGameStore((s) => s.origenFinal);
   const hitos = useGameStore((s) => s.hitosFinal);
+  const recompensa = useCuenta((s) => s.recompensa);
   const [perfilAbierto, setPerfilAbierto] = useState<string | null>(null);
 
   /** Corta el sonido de victoria y la narración (si seguía sonando) y cambia de pantalla. */
@@ -184,6 +188,8 @@ export function FinalScreen() {
 
         {hitos.length > 0 && <Hitos hitos={hitos} onVerPerfil={setPerfilAbierto} />}
 
+        {origen === "online" && recompensa && <PanelRecompensa r={recompensa} />}
+
         <div className="flex flex-col items-center gap-3 sm:flex-row">
           {otraPartida && (
             <motion.button
@@ -230,6 +236,44 @@ export function FinalScreen() {
       </div>
       <ModalPerfil id={perfilAbierto} onCerrar={() => setPerfilAbierto(null)} />
     </div>
+  );
+}
+
+/** Esquirlas y logros que ganó este jugador en la partida (en línea, con cuenta). */
+function PanelRecompensa({ r }: { r: Recompensa }) {
+  const ganadas = r.detalle.reduce((s, d) => s + d.cantidad, 0);
+  if (!ganadas && !r.logros.length) return null;
+  return (
+    <motion.div
+      className="flex w-full max-w-sm flex-col items-center gap-3 rounded-md border px-4 py-4"
+      style={{ borderColor: "rgba(159,194,255,0.4)", background: "linear-gradient(180deg, rgba(40,52,96,0.45), rgba(8,8,16,0.9))", boxShadow: "0 0 24px rgba(120,160,255,0.15)" }}
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6, delay: 5.2 }}
+    >
+      <p className="text-[10px] uppercase tracking-[0.3em] text-[#b9d1ff]">Tus recompensas</p>
+      {r.logros.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-3">
+          {r.logros.map((l) => (
+            <div key={l.id} className="flex w-20 flex-col items-center gap-1 text-center">
+              <Insignia id={l.id} nivel={l.nivel} tam={44} />
+              <span className="text-[10px] leading-tight text-[color:var(--color-parchment)]">{LOGRO_POR_ID[l.id]?.nombre}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <ul className="flex w-full flex-col gap-1 text-xs text-[color:var(--color-parchment-dim)]">
+        {r.detalle.map((d, i) => (
+          <li key={i} className="flex items-center justify-between gap-3">
+            <span className="min-w-0 truncate">{d.motivo}</span>
+            <Esquirlas n={d.cantidad} className="text-xs" />
+          </li>
+        ))}
+      </ul>
+      <p className="flex items-center gap-2 border-t border-white/10 pt-2 text-[11px] text-[color:var(--color-muted)]">
+        Ahora tienes <Esquirlas n={r.total} className="text-sm" />
+      </p>
+    </motion.div>
   );
 }
 

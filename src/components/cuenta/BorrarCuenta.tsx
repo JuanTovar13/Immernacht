@@ -104,6 +104,7 @@ function Dialogo({ onCerrar }: { onCerrar: () => void }) {
             <li>tu perfil y tu foto,</li>
             <li>tu lista de amigos y tus solicitudes,</li>
             <li>tus victorias y partidas (desaparecen de los podios),</li>
+            <li>tus logros y tus Esquirlas Lunares,</li>
             <li>tu lugar en tus grupos.</li>
           </ul>
           No se puede deshacer ni recuperar.

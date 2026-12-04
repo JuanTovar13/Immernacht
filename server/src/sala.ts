@@ -10,6 +10,7 @@ import { elegirAccion } from "../../src/game/digital/bot";
 import { tiempoDeJugada } from "../../src/game/digital/tiempo";
 import { ORDEN_RAZAS, type RazaId } from "../../src/game/types";
 import { leerSesion, perfilesDe, registrarPartida, type EnvCuentas } from "./cuentas";
+import { castigoDe, recompensarPartida, registrarAbandono } from "./logros";
 import {
   SEGUNDOS_CUENTA,
   SEGUNDOS_ESPERA,
@@ -48,6 +49,10 @@ interface EstadoSala {
   perfilesPartida?: Partial<Record<RazaId, PerfilBreve>> | null;
   /** La partida terminada ya se guardó para el podio. */
   registrada?: boolean;
+  /** Personas (no máquinas) que empezaron la partida en curso. */
+  humanosPartida?: number;
+  /** Razas cuyo jugador abandonó la partida en curso (no ganan nada de ella). */
+  abandonaron?: RazaId[];
   /** Desde cuándo está desconectado cada jugador. */
   desconectadoDesde: Record<string, number>;
   actividad: number;
@@ -73,6 +78,8 @@ const ESPERA_DESCONECTADO = 10_000;
 const EVENTO_HUMANO = 30_000;
 /** Los eventos de las máquinas se cierran solos (da tiempo a leerlos). */
 const EVENTO_MAQUINA = 9_000;
+/** Quien sigue desconectado tanto tiempo cuando termina la partida, la abandonó. */
+const AUSENCIA_ABANDONO = 60_000;
 /** Una sala sin nadie conectado se borra tras este tiempo. */
 const CADUCIDAD = 24 * 60 * 60 * 1000;
 const MAX_JUGADORES = 4;
@@ -215,7 +222,17 @@ export class Sala extends DurableObject<Env> {
     if (!jugadorId || typeof jugadorId !== "string" || jugadorId.length > 64 || !nombre) {
       return this.error(ws, "invalido", "Falta tu nombre.");
     }
+    // Con sesión, sus partidas cuentan para el podio de sus grupos y para sus logros.
+    const cuenta = this.env.DB ? await leerSesion(token, this.env.SESSION_SECRET, this.env.DB).catch(() => null) : null;
     const existente = e.jugadores.find((j) => j.id === jugadorId);
+    if (!existente && this.env.DB) {
+      // Quien abandonó muchas partidas seguidas no puede entrar a salas nuevas por un rato.
+      const hasta = await castigoDe(this.env.DB, quienes(jugadorId, cuenta)).catch(() => null);
+      if (hasta) {
+        const min = Math.max(1, Math.ceil((hasta - Date.now()) / 60_000));
+        return this.cerrarCon(ws, "castigo", `Abandonaste varias partidas en poco tiempo. Podrás volver a jugar en línea en ${min === 1 ? "1 minuto" : `${min} minutos`}.`);
+      }
+    }
     if (existente) {
       existente.nombre = nombre;
     } else {
@@ -227,8 +244,6 @@ export class Sala extends DurableObject<Env> {
       if (libre) e.asientos[libre] = { tipo: "humano", jugadorId };
     }
     if (!e.anfitrion) e.anfitrion = jugadorId;
-    // Con sesión de Google, sus partidas cuentan para el podio de sus grupos.
-    const cuenta = this.env.DB ? await leerSesion(token, this.env.SESSION_SECRET, this.env.DB).catch(() => null) : null;
     e.cuentas = { ...(e.cuentas ?? {}) };
     if (cuenta) e.cuentas[jugadorId] = cuenta;
     else delete e.cuentas[jugadorId];
@@ -395,6 +410,8 @@ export class Sala extends DurableObject<Env> {
       if (cuenta) e.cuentasPartida[r] = cuenta;
     }
     e.registrada = false;
+    e.humanosPartida = activos.filter((r) => e.asientos[r].tipo === "humano").length;
+    e.abandonaron = [];
     e.perfilesPartida = null;
     e.botPor = null;
     e.ultimoCambio = Date.now();
@@ -409,6 +426,7 @@ export class Sala extends DurableObject<Env> {
     const e = this.estado!;
     const raza = this.razaDe(yo);
     if (e.partida) {
+      if (raza && e.partida.fase !== "fin") await this.abandono(yo, raza);
       if (raza) {
         e.asientos[raza] = { tipo: "ia" };
         e.partida = { ...e.partida, jugadores: e.partida.jugadores.map((j) => (j.raza === raza ? { ...j, tipo: "ia" } : j)) };
@@ -422,6 +440,19 @@ export class Sala extends DurableObject<Env> {
     delete e.desconectadoDesde[yo];
     if (e.anfitrion === yo) e.anfitrion = e.jugadores[0]?.id ?? null;
     await this.cambio();
+  }
+
+  /** Anota que el jugador abandonó la partida en curso (solo cuenta si había otra persona). */
+  private async abandono(jugadorId: string, raza: RazaId) {
+    const e = this.estado!;
+    if ((e.humanosPartida ?? 0) < 2 || e.abandonaron?.includes(raza)) return;
+    e.abandonaron = [...(e.abandonaron ?? []), raza];
+    if (!this.env.DB) return;
+    try {
+      await registrarAbandono(this.env.DB, quienes(jugadorId, e.cuentasPartida?.[raza] ?? e.cuentas?.[jugadorId] ?? null));
+    } catch (err) {
+      console.error("No se pudo anotar el abandono", err);
+    }
   }
 
   /* ---------------- Partida ---------------- */
@@ -594,18 +625,54 @@ export class Sala extends DurableObject<Env> {
     }
   }
 
-  /** Al terminar la partida, la guarda (una sola vez) para el podio de los grupos. */
+  /**
+   * Al terminar la partida (una sola vez): anota a quien la abandonó, la guarda para
+   * el podio y premia con esquirlas y logros a las cuentas que la jugaron hasta el final.
+   */
   private async registrarSiTermino() {
     const e = this.estado;
     const p = e?.partida;
     if (!e || !p || p.fase !== "fin" || !p.ganador || e.registrada) return;
     e.registrada = true;
-    const participantes = Object.entries(e.cuentasPartida ?? {}).map(([raza, usuarioId]) => ({ raza, usuarioId: usuarioId! }));
-    if (!participantes.length || !this.env.DB) return;
+    const humanos = e.humanosPartida ?? 0;
+    // Quien sigue desconectado desde hace rato también la abandonó.
+    const conectados = this.conectados();
+    const ahora = Date.now();
+    const jugadorDe = (r: RazaId) => {
+      const a = e.asientos[r];
+      return a.tipo === "humano" ? a.jugadorId : null;
+    };
+    for (const j of p.jugadores) {
+      const id = jugadorDe(j.raza);
+      if (id && !conectados.has(id) && ahora - (e.desconectadoDesde[id] ?? ahora) > AUSENCIA_ABANDONO) await this.abandono(id, j.raza);
+    }
+    if (!this.env.DB) return;
+    const db = this.env.DB;
+    const abandonaron = new Set(e.abandonaron ?? []);
+    const porRaza = Object.entries(e.cuentasPartida ?? {}) as [RazaId, string][];
+    const participantes = porRaza.map(([raza, usuarioId]) => ({ raza, usuarioId, abandono: abandonaron.has(raza) }));
+    if (!participantes.length) return;
     try {
-      await registrarPartida(this.env.DB, e.codigo, p.ganador, participantes);
+      await registrarPartida(db, e.codigo, p.ganador, participantes, humanos);
     } catch (err) {
       console.error("No se pudo guardar la partida para el podio", err);
+      return;
+    }
+    // Las recompensas solo cuentan con al menos otra persona en la partida.
+    if (humanos < 2) return;
+    const extras = porRaza.length === 4 && humanos === 4 ? ["mesa"] : [];
+    for (const [raza, usuarioId] of porRaza) {
+      const jugador = jugadorDe(raza);
+      if (abandonaron.has(raza) || !jugador) continue;
+      try {
+        const recompensa = await recompensarPartida(db, usuarioId, p, raza, extras);
+        for (const ws of this.ctx.getWebSockets()) {
+          if (this.cerrados.has(ws)) continue;
+          if ((ws.deserializeAttachment() as { jugadorId?: string } | null)?.jugadorId === jugador) this.enviar(ws, { t: "recompensa", recompensa });
+        }
+      } catch (err) {
+        console.error("No se pudieron dar las recompensas", err);
+      }
     }
   }
 
@@ -629,6 +696,11 @@ export class Sala extends DurableObject<Env> {
     this.error(ws, codigo, mensaje);
     ws.close(4000, codigo);
   }
+}
+
+/** Con qué se identifica a un jugador para los abandonos: su dispositivo y, si tiene, su cuenta. */
+function quienes(jugadorId: string, cuenta: string | null | undefined): string[] {
+  return [`j:${jugadorId}`, ...(cuenta ? [`c:${cuenta}`] : [])];
 }
 
 function aplicar(p: Partida, a: AccionJuego): Partida {

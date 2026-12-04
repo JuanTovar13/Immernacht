@@ -190,6 +190,20 @@ export interface Estadisticas {
   sinMover: number;
   /** Fichas que llevó al carril final. */
   llegadas: number;
+  /* Para los logros (opcionales: las partidas de antes no los tienen). */
+  /** Fichas con el botín del Portal que comió. */
+  botinesComidos?: number;
+  /** Movimientos con los que comió 2 fichas o más. */
+  dobleCosecha?: number;
+  /** Veces que sacó doble 1. */
+  serpiente?: number;
+  /** Tiradas seguidas sin poder mover (ahora) y la racha más larga. */
+  racha?: number;
+  maxRacha?: number;
+  /** Más fichas que tuvo a la vez en el recorrido. */
+  maxEnJuego?: number;
+  /** 1 si fue el último en avance mientras un rival ya tenía 2 fichas en el carril final. */
+  fueUltimo?: number;
 }
 
 const estadisticasVacias = (): Estadisticas => ({
@@ -214,6 +228,34 @@ const estadisticasVacias = (): Estadisticas => ({
 function est(p: Partida, raza: RazaId): Estadisticas {
   p.estadisticas ??= {};
   return (p.estadisticas[raza] ??= estadisticasVacias());
+}
+
+type Contador = "botinesComidos" | "dobleCosecha" | "serpiente";
+function contar(p: Partida, raza: RazaId, c: Contador) {
+  const e = est(p, raza);
+  e[c] = (e[c] ?? 0) + 1;
+}
+
+/** Una tirada más sin poder mover (y la racha más larga). */
+function sinPoderMover(e: Estadisticas) {
+  e.sinMover += 1;
+  e.racha = (e.racha ?? 0) + 1;
+  e.maxRacha = Math.max(e.maxRacha ?? 0, e.racha);
+}
+
+/** Lo que avanzó cada raza (para saber quién va último). */
+function avance(p: Partida, raza: RazaId): number {
+  return p.fichas.filter((f) => f.raza === raza).reduce((s, f) => s + (f.rel === null ? 0 : f.rel + 1), 0);
+}
+
+/** Marca a quien va último (sin empate) cuando algún rival ya tiene 2 fichas en el carril final. */
+function marcarUltimo(p: Partida) {
+  const razas = p.jugadores.map((j) => j.raza);
+  if (razas.length < 2) return;
+  const avanzado = razas.some((r) => p.fichas.filter((f) => f.raza === r && f.rel !== null && f.rel >= REL_META_INI).length >= 2);
+  if (!avanzado) return;
+  const valores = razas.map((r) => ({ r, v: avance(p, r) })).sort((a, b) => a.v - b.v);
+  if (valores[0].v < valores[1].v) est(p, valores[0].r).fueUltimo = 1;
 }
 
 function copiarEstadisticas(e: Partida["estadisticas"]): Partida["estadisticas"] {
@@ -330,6 +372,8 @@ export interface Partida {
   contador: number;
   /** Lo que hizo cada raza (para los hitos del final). */
   estadisticas?: Partial<Record<RazaId, Estadisticas>>;
+  /** Eventos globales que cayeron en la partida (para los logros). */
+  globales?: string[];
 }
 
 export type OpcionDado = 0 | 1 | "suma" | "bono";
@@ -647,12 +691,14 @@ function atacar(p: Partida, atacante: RazaId, idx: number, autor?: Ficha): { n: 
       registrar(p, `Una ficha de los ${nombre(f.raza)} resiste el ataque protegida por la magia.`, f.raza);
       continue;
     }
+    if (f.marca?.botin) contar(p, atacante, "botinesComidos");
     const c = comer(p, f);
     premios.push(c.premio);
     espinas = Math.max(espinas, c.espinas);
   }
   const n = premios.length;
   est(p, atacante).comidas += n;
+  if (n >= 2) contar(p, atacante, "dobleCosecha");
   if (n > 0) {
     registrar(p, `¡Los ${nombre(atacante)} atacan! ${n === 1 ? "Una ficha vuelve" : `${n} fichas vuelven`} a su base.`, atacante);
     if (premios.some((v) => v > BONO_CAPTURA)) registrar(p, `La ficha estaba marcada: el premio es mayor.`, atacante);
@@ -831,6 +877,7 @@ export function tirar(prev: Partida): Partida {
   e.tiradas += 1;
   e.sumaDados += orig[0] + orig[1];
   if (orig[0] === orig[1]) e.pares += 1;
+  if (orig[0] === 1 && orig[1] === 1) contar(p, j.raza, "serpiente");
 
   const maldito = j.maldicion > 0 ? ` (ralentizados: ${efectivos[0]} y ${efectivos[1]})` : "";
   registrar(p, `${nombre(j.raza)} lanzan ${orig[0]} y ${orig[1]}${p.esPar ? " — ¡pares!" : ""}${maldito}`, j.raza);
@@ -854,7 +901,7 @@ export function tirar(prev: Partida): Partida {
   }
 
   if (p.esPar) {
-    e.sinMover += 1;
+    sinPoderMover(e);
     avisar(p, "No hay movimientos posibles.");
     return finTirada(p);
   }
@@ -866,7 +913,7 @@ export function tirar(prev: Partida): Partida {
     }
     return terminarTurno(p);
   }
-  e.sinMover += 1;
+  sinPoderMover(e);
   avisar(p, "No hay movimientos posibles.");
   return terminarTurno(p);
 }
@@ -950,6 +997,9 @@ export function sacarFicha(prev: Partida): Partida {
   const victima = victimaEnSalida(p, j.raza);
   const ficha = fichasDe(p, j.raza).find((f) => f.rel === null)!;
   ficha.rel = 0;
+  const ej = est(p, j.raza);
+  ej.racha = 0;
+  ej.maxEnJuego = Math.max(ej.maxEnJuego ?? 0, fichasDe(p, j.raza).filter(enRecorrido).length);
   // Si la Salida está bajo un derrumbe, la ficha sale pero queda atrapada ahí.
   actualizarBloqueos(p);
   sincronizarFortalezas(p);
@@ -957,6 +1007,7 @@ export function sacarFicha(prev: Partida): Partida {
   j.ultimaFicha = ficha.id;
   registrar(p, `${nombre(j.raza)} sacan una ficha de su base.`, j.raza);
   if (victima) {
+    if (victima.marca?.botin) contar(p, j.raza, "botinesComidos");
     const c = comer(p, victima);
     est(p, j.raza).comidas += 1;
     registrar(p, `¡Al salir, los ${nombre(j.raza)} se comen una ficha de los ${nombre(victima.raza)}!`, j.raza);
@@ -985,6 +1036,7 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   // Cualquier movimiento, también el de un premio, marca la última ficha movida (blanco de los eventos).
   j.ultimaFicha = f.id;
   const e = est(p, j.raza);
+  e.racha = 0;
   e.casillas += mov.destino - origen;
   if (esBono) e.premios += mov.destino - origen;
   if (origen < REL_META_INI && mov.destino >= REL_META_INI) e.llegadas += 1;
@@ -1065,6 +1117,7 @@ function finTirada(p: Partida): Partida {
 /** Fin del turno: efectos que caducan y, quizás, un evento del Portal. */
 function terminarTurno(p: Partida): Partida {
   const j = jugadorActual(p);
+  marcarUltimo(p);
   // Mientras está ralentizado, atrapado o descansando de un efecto así, no recibe otro.
   const protegido = (j.respiro ?? 0) > 0 || j.maldicion > 0 || fichasDe(p, j.raza).some((f) => inmovil(p, f));
   if ((j.respiro ?? 0) > 0) j.respiro = j.respiro! - 1;
@@ -1159,6 +1212,7 @@ export function cerrarEvento(prev: Partida): Partida {
   p.derrumbes = res.derrumbes.map((d) => ({ ...d }));
   p.log = [...res.log];
   if (res.global !== undefined) p.global = res.global;
+  if (p.global && !(p.globales ?? []).includes(p.global.id)) p.globales = [...(p.globales ?? []), p.global.id];
   if (res.muros) p.muros = res.muros.map((m) => ({ ...m }));
   p.efectoTablero = res.efecto ?? null;
   if (res.estadisticas) p.estadisticas = copiarEstadisticas(res.estadisticas);

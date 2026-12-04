@@ -27,6 +27,7 @@
    POST /api/grupos/unirse        { codigo }       → { grupo }
    POST /api/grupos/:id/salir                      → { ok }
    GET  /api/grupos/:id/podio                      → PodioGrupo
+   /api/logros…                                    → ver logros.ts
    ============================================================ */
 import {
   ALFABETO_CODIGO,
@@ -50,6 +51,7 @@ import {
   type Usuario,
 } from "../../src/game/online/protocolo";
 import { ORDEN_RAZAS, type RazaId } from "../../src/game/types";
+import { apiLogros, vitrinaDe } from "./logros";
 
 export interface EnvCuentas {
   DB: D1Database;
@@ -221,11 +223,11 @@ const razaValida = (r: unknown): RazaId | null => (ORDEN_RAZAS as readonly unkno
 
 async function usuarioPorId(db: D1Database, id: string): Promise<Usuario | null> {
   const f = await db
-    .prepare(`SELECT ${BREVE_SQL("u")}, u.lema AS lema, u.raza AS raza, u.usuario AS usuario, u.foto_version AS v FROM usuarios u WHERE u.id = ?`)
+    .prepare(`SELECT ${BREVE_SQL("u")}, u.lema AS lema, u.raza AS raza, u.usuario AS usuario, u.foto_version AS v, u.esquirlas AS esquirlas FROM usuarios u WHERE u.id = ?`)
     .bind(id)
-    .first<PerfilBreve & { lema: string | null; raza: string | null; usuario: string | null; v: number | null }>();
+    .first<PerfilBreve & { lema: string | null; raza: string | null; usuario: string | null; v: number | null; esquirlas: number }>();
   if (!f) return null;
-  return { id: f.id, nombre: f.nombre, foto: f.foto, lema: f.lema, raza: razaValida(f.raza), usuario: f.usuario, fotoPropia: f.v != null };
+  return { id: f.id, nombre: f.nombre, foto: f.foto, lema: f.lema, raza: razaValida(f.raza), usuario: f.usuario, fotoPropia: f.v != null, esquirlas: f.esquirlas ?? 0 };
 }
 
 async function relacion(db: D1Database, yo: string | null, otro: string): Promise<RelacionAmistad> {
@@ -324,23 +326,25 @@ function codigoAlAzar(): string {
 
 /**
  * Guarda una partida en línea terminada. `participantes`: las cuentas que la jugaron
- * (con la raza de cada una). No hace nada si no jugó ninguna cuenta.
+ * (con la raza de cada una y si la abandonaron). `humanos`: personas que la empezaron.
+ * No hace nada si no jugó ninguna cuenta.
  */
 export async function registrarPartida(
   db: D1Database,
   sala: string,
   ganador: string,
-  participantes: { usuarioId: string; raza: string }[],
+  participantes: { usuarioId: string; raza: string; abandono: boolean }[],
+  humanos: number,
 ): Promise<void> {
   if (!participantes.length) return;
   const id = crypto.randomUUID();
-  const stmts = [db.prepare("INSERT INTO partidas (id, sala, ganador_raza, terminada) VALUES (?, ?, ?, ?)").bind(id, sala, ganador, Date.now())];
+  const stmts = [db.prepare("INSERT INTO partidas (id, sala, ganador_raza, terminada, humanos) VALUES (?, ?, ?, ?, ?)").bind(id, sala, ganador, Date.now(), humanos)];
   for (const p of participantes) {
     stmts.push(
       db
         // Si la cuenta se borró durante la partida, simplemente no se guarda.
-        .prepare("INSERT OR IGNORE INTO participantes (partida_id, usuario_id, raza, gano) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM usuarios WHERE id = ?2)")
-        .bind(id, p.usuarioId, p.raza, p.raza === ganador ? 1 : 0),
+        .prepare("INSERT OR IGNORE INTO participantes (partida_id, usuario_id, raza, gano, abandono) SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS (SELECT 1 FROM usuarios WHERE id = ?2)")
+        .bind(id, p.usuarioId, p.raza, p.raza === ganador ? 1 : 0, p.abandono ? 1 : 0),
     );
   }
   await db.batch(stmts);
@@ -478,6 +482,8 @@ export async function apiCuentas(req: Request, env: EnvCuentas, ruta: string): P
       db.prepare("DELETE FROM amistades WHERE a = ?1 OR b = ?1").bind(yo),
       db.prepare("DELETE FROM solicitudes WHERE de = ?1 OR para = ?1").bind(yo),
       db.prepare("DELETE FROM participantes WHERE usuario_id = ?").bind(yo),
+      db.prepare("DELETE FROM logros WHERE usuario_id = ?").bind(yo),
+      db.prepare("DELETE FROM contadores WHERE usuario_id = ?").bind(yo),
       db.prepare("DELETE FROM miembros WHERE usuario_id = ?").bind(yo),
       // Sus grupos pasan al miembro más antiguo; los que quedan sin nadie se borran.
       db
@@ -560,9 +566,14 @@ export async function apiCuentas(req: Request, env: EnvCuentas, ruta: string): P
          FROM usuarios u WHERE u.id = ?`,
       )
       .bind(perfil[1])
-      .first<Omit<PerfilPublico, "relacion" | "raza"> & { raza: string | null }>();
+      .first<Omit<PerfilPublico, "relacion" | "raza" | "vitrina" | "logros"> & { raza: string | null }>();
     if (!f) throw new ErrorApi(404, "Ese jugador no existe.");
-    return { ...f, raza: razaValida(f.raza), relacion: await relacion(db, yo, f.id) } satisfies PerfilPublico;
+    return { ...f, raza: razaValida(f.raza), relacion: await relacion(db, yo, f.id), ...(await vitrinaDe(db, f.id)) } satisfies PerfilPublico;
+  }
+
+  if (ruta === "/api/logros" || ruta.startsWith("/api/logros/")) {
+    const yo = await exigirSesion(req, env);
+    return apiLogros(db, yo, ruta, req.method, () => cuerpo<Record<string, unknown>>(req) as Promise<Record<string, unknown>>);
   }
 
   if (ruta === "/api/amigos" && req.method === "GET") {

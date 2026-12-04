@@ -4,6 +4,7 @@
    ============================================================ */
 import type { RazaId } from "../types";
 import type { OpcionDado, Partida } from "../digital/engine";
+import type { LogroMostrado, Recompensa } from "../logros";
 
 /** Quién ocupa cada asiento (raza) de la sala. */
 export type Asiento =
@@ -80,9 +81,12 @@ export type MensajeCliente =
 /** Del servidor al jugador. */
 export type MensajeServidor =
   | { t: "sala"; sala: VistaSala }
-  | { t: "error"; codigo: CodigoError; mensaje: string };
+  | { t: "error"; codigo: CodigoError; mensaje: string }
+  /** Solo a quien la ganó: esquirlas y logros de la partida que terminó. */
+  | { t: "recompensa"; recompensa: Recompensa };
 
-export type CodigoError = "no-existe" | "llena" | "ya-empezo" | "invalido" | "no-permitido";
+/** "castigo": abandonó demasiadas partidas seguidas y no puede entrar a salas por un rato. */
+export type CodigoError = "no-existe" | "llena" | "ya-empezo" | "invalido" | "no-permitido" | "castigo";
 
 /** Letras sin las que se confunden (sin I, O, 0, 1). */
 export const ALFABETO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -109,6 +113,8 @@ export interface Usuario extends PerfilBreve {
   usuario: string | null;
   /** La foto es una subida desde la app (se puede quitar). */
   fotoPropia: boolean;
+  /** Esquirlas Lunares. */
+  esquirlas: number;
 }
 
 /** Perfil de otro jugador, con sus números en línea y la relación con quien lo mira. */
@@ -118,6 +124,9 @@ export interface PerfilPublico extends PerfilBreve {
   partidas: number;
   victorias: number;
   relacion: RelacionAmistad;
+  /** Los logros que eligió mostrar (hasta 3) y cuántos tiene en total. */
+  vitrina: LogroMostrado[];
+  logros: number;
 }
 
 export type RelacionAmistad = "yo" | "amigo" | "enviada" | "recibida" | null;
