@@ -11,18 +11,33 @@ import type { EfectoTablero, Ficha } from "../../game/digital/engine";
 
 const pts = (ps: { x: number; y: number }[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
 
+/** Medida de cada ladrillo de la muralla (en unidades del tablero). */
+const ALTO_LADRILLO = 8;
+const ANCHO_LADRILLO = 16;
+
 /** Muralla de Piedra: la casilla tapiada con ladrillos y los turnos que le quedan. */
 export function MuroPiedra({ idx, turnos }: { idx: number; turnos: number }) {
   const poly = poligonoLoop(idx);
   const c = centroLoop(idx);
-  const filas = [-12, -4, 4, 12];
+  // Hileras de ladrillos por toda la casilla, sea horizontal (ancha) o vertical (alta).
+  const xs = poly.map((p) => p.x);
+  const ys = poly.map((p) => p.y);
+  const caja = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  const hileras: { y: number; juntas: number[] }[] = [];
+  for (let y = caja.y0, i = 0; y < caja.y1; y += ALTO_LADRILLO, i++) {
+    const juntas: number[] = [];
+    for (let x = caja.x0 + (i % 2 ? ANCHO_LADRILLO / 2 : ANCHO_LADRILLO); x < caja.x1; x += ANCHO_LADRILLO) juntas.push(x);
+    hileras.push({ y, juntas });
+  }
+  // El contador, arriba a la derecha y sin salirse de la casilla.
+  const contador = { x: Math.min(c.x + 15, caja.x1 - 10), y: Math.max(c.y - 15, caja.y0 + 10) };
   return (
     <motion.g
       initial={{ opacity: 0, scaleY: 0.2 }}
       animate={{ opacity: 1, scaleY: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.3 } }}
       transition={{ duration: 0.45, ease: "backOut" }}
-      style={{ pointerEvents: "none", transformOrigin: `${c.x}px ${c.y + 14}px` }}
+      style={{ pointerEvents: "none", transformOrigin: `${c.x}px ${caja.y1}px` }}
     >
       <defs>
         <clipPath id={`muro-${idx}`}>
@@ -31,16 +46,16 @@ export function MuroPiedra({ idx, turnos }: { idx: number; turnos: number }) {
       </defs>
       <polygon points={pts(poly)} fill="#5d5348" fillOpacity={0.75} stroke="#c9b89a" strokeWidth={2.2} strokeLinejoin="round" />
       <g clipPath={`url(#muro-${idx})`} stroke="#2c2620" strokeWidth={1.3} opacity={0.85}>
-        {filas.map((dy, i) => (
+        {hileras.map((h, i) => (
           <g key={i}>
-            <line x1={c.x - 40} y1={c.y + dy} x2={c.x + 40} y2={c.y + dy} />
-            {[-30, -14, 2, 18, 34].map((dx) => (
-              <line key={dx} x1={c.x + dx + (i % 2 ? 8 : 0)} y1={c.y + dy - 8} x2={c.x + dx + (i % 2 ? 8 : 0)} y2={c.y + dy} />
+            {i > 0 && <line x1={caja.x0} y1={h.y} x2={caja.x1} y2={h.y} />}
+            {h.juntas.map((x) => (
+              <line key={x} x1={x} y1={h.y} x2={x} y2={h.y + ALTO_LADRILLO} />
             ))}
           </g>
         ))}
       </g>
-      <g transform={`translate(${c.x + 15} ${c.y - 15})`}>
+      <g transform={`translate(${contador.x} ${contador.y})`}>
         <circle r={8} fill="#3b332b" stroke="#e8d9bd" strokeWidth={1.5} />
         <text textAnchor="middle" dominantBaseline="central" fontSize={10} fontWeight={700} fill="#fff">
           {Math.max(1, turnos)}
