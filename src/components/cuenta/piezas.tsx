@@ -1,8 +1,8 @@
 /* Piezas comunes de las pantallas de cuenta: avatar, botón de amistad, estilos y fondo. */
 import { motion } from "framer-motion";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { StarField } from "../StarField";
-import { cambiarFoto, urlFoto, useCuenta } from "../../game/cuenta";
+import { urlFoto, useCuenta } from "../../game/cuenta";
 import type { RelacionAmistad } from "../../game/online/protocolo";
 import { audioManager } from "../../audio/audioManager";
 
@@ -15,7 +15,10 @@ export const ESTILO_SECUNDARIO = { borderColor: "color-mix(in srgb, var(--arcano
 export const CAMPO =
   "w-full min-w-0 rounded-sm border border-white/15 bg-black/30 px-3 py-2.5 text-sm text-[color:var(--color-parchment)] outline-none placeholder:text-[color:var(--color-muted)] focus:border-[color:var(--color-eclipse-gold)]/60";
 
-/** Foto de perfil redonda; sin foto (o si no carga), la inicial del nombre. */
+/**
+ * Foto de perfil redonda. Por ahora todos tienen la predeterminada (`foto` llega null);
+ * las demás se conseguirán canjeando esquirlas. Si una foto no carga, también la predeterminada.
+ */
 export function Avatar({ foto, nombre, tam, borde }: { foto: string | null | undefined; nombre: string; tam: number; borde?: string }) {
   const [rota, setRota] = useState<string | null>(null);
   const src = urlFoto(foto);
@@ -23,22 +26,38 @@ export function Avatar({ foto, nombre, tam, borde }: { foto: string | null | und
   if (src && rota !== src) {
     return <img src={src} alt="" referrerPolicy="no-referrer" className="shrink-0 rounded-full object-cover" style={estilo} onError={() => setRota(src)} />;
   }
-  return (
-    <span
-      className="flex shrink-0 items-center justify-center rounded-full bg-[color:var(--arcano-deep,#2a1d44)] font-display text-[color:var(--color-parchment)]"
-      style={{ ...estilo, fontSize: tam * 0.42 }}
-    >
-      {nombre.trim().charAt(0).toUpperCase() || "?"}
-    </span>
-  );
+  return <FotoPredeterminada tam={tam} estilo={estilo} titulo={nombre} />;
 }
 
-/** Ícono de cámara sobre un avatar (para cambiar la foto). */
-export function IconoCamara({ className = "h-3.5 w-3.5" }: { className?: string }) {
+/** La foto de perfil de todos: un viajero encapuchado bajo la luna. */
+function FotoPredeterminada({ tam, estilo, titulo }: { tam: number; estilo: React.CSSProperties; titulo: string }) {
+  const id = useId().replace(/:/g, "");
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="currentColor" fillOpacity={0.2} />
-      <circle cx="12" cy="13" r="3.5" />
+    <svg viewBox="0 0 64 64" width={tam} height={tam} className="shrink-0 rounded-full" style={estilo} role="img" aria-label={titulo}>
+      <defs>
+        <radialGradient id={`cielo${id}`} cx="50%" cy="25%" r="85%">
+          <stop offset="0%" stopColor="#3a2a5e" />
+          <stop offset="60%" stopColor="#1b1533" />
+          <stop offset="100%" stopColor="#0b0a18" />
+        </radialGradient>
+        <linearGradient id={`capa${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#4b3a78" />
+          <stop offset="100%" stopColor="#1d1636" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" fill={`url(#cielo${id})`} />
+      {/* Luna creciente y estrellas */}
+      <circle cx="45" cy="16" r="7" fill="#f1dfa6" opacity="0.95" />
+      <circle cx="48.5" cy="13.5" r="6.2" fill="#2a1f47" />
+      <circle cx="16" cy="12" r="0.9" fill="#f5efe0" opacity="0.8" />
+      <circle cx="24" cy="20" r="0.6" fill="#f5efe0" opacity="0.6" />
+      <circle cx="54" cy="28" r="0.7" fill="#f5efe0" opacity="0.7" />
+      <circle cx="10" cy="26" r="0.5" fill="#f5efe0" opacity="0.5" />
+      {/* Viajero encapuchado */}
+      <path d="M32 22c-7.5 0-12 6.2-12 13.5 0 3 .8 5.6 2 7.6C14.5 46 9 52 8 64h48c-1-12-6.5-18-14-20.9 1.2-2 2-4.6 2-7.6C44 28.2 39.5 22 32 22z" fill={`url(#capa${id})`} />
+      <path d="M32 27c-4.6 0-7.4 4-7.4 8.6 0 4.5 3.2 8 7.4 8s7.4-3.5 7.4-8c0-4.6-2.8-8.6-7.4-8.6z" fill="#0a0814" />
+      <circle cx="29.3" cy="36.5" r="1.1" fill="#e8c468" />
+      <circle cx="34.7" cy="36.5" r="1.1" fill="#e8c468" />
     </svg>
   );
 }
@@ -137,8 +156,8 @@ export function BotonVolverEsquina({ onClick, texto = "Menú", etiqueta = "Volve
   );
 }
 
-/** Fondo de las pantallas de cuenta, con el contenido centrado en una columna. */
-export function FondoCuenta({ children, esquina }: { children: ReactNode; esquina?: ReactNode }) {
+/** Fondo de las pantallas de cuenta, con el contenido centrado en una columna (`ancho`: más espacio, p. ej. para dos columnas). */
+export function FondoCuenta({ children, esquina, ancho = false }: { children: ReactNode; esquina?: ReactNode; ancho?: boolean }) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: "var(--color-void-deep)" }}>
       <div
@@ -148,7 +167,7 @@ export function FondoCuenta({ children, esquina }: { children: ReactNode; esquin
       <StarField count={40} />
       <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 140px 40px rgba(0,0,0,0.75)" }} />
       <div className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-none">
-        <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center px-5 pb-10 pt-20">{children}</div>
+        <div className={`relative mx-auto flex min-h-full w-full ${ancho ? "max-w-3xl" : "max-w-md"} flex-col items-center justify-center px-5 pb-10 pt-20`}>{children}</div>
       </div>
       {esquina}
     </div>
@@ -171,29 +190,3 @@ export function ErrorCuenta() {
     </motion.button>
   );
 }
-
-/** Avatar con una cámara: al tocarlo se elige una foto nueva. */
-export function BotonFoto({ foto, nombre, tam }: { foto: string | null; nombre: string; tam: number }) {
-  const [subiendo, setSubiendo] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={async () => {
-        audioManager.playSfxBoton();
-        setSubiendo(true);
-        await cambiarFoto();
-        setSubiendo(false);
-      }}
-      className="relative shrink-0 rounded-full"
-      style={{ opacity: subiendo ? 0.5 : 1 }}
-      aria-label="Cambiar foto de perfil"
-      title="Cambiar foto de perfil"
-    >
-      <Avatar foto={foto} nombre={nombre} tam={tam} borde="color-mix(in srgb, var(--color-eclipse-gold) 60%, transparent)" />
-      <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-[color:var(--color-eclipse-gold)]/70 bg-[#141020] text-[color:var(--color-eclipse-gold)]">
-        <IconoCamara />
-      </span>
-    </button>
-  );
-}
-

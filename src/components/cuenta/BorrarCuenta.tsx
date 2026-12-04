@@ -101,7 +101,7 @@ function Dialogo({ onCerrar }: { onCerrar: () => void }) {
         <div className="rounded-sm border border-red-400/30 bg-red-950/30 px-3 py-2.5 text-xs leading-relaxed text-red-100">
           Se borrará <b>para siempre</b> la cuenta <b>{usuario.usuario ? `@${usuario.usuario}` : usuario.nombre}</b>:
           <ul className="mt-1 list-disc pl-4">
-            <li>tu perfil y tu foto,</li>
+            <li>tu perfil,</li>
             <li>tu lista de amigos y tus solicitudes,</li>
             <li>tus victorias y partidas (desaparecen de los podios),</li>
             <li>tus logros y tus Esquirlas Lunares,</li>

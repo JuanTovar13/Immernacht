@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Pantalla de juego: tablero y panel lado a lado solo si la pantalla es bastante más ancha que alta
+   (en pantallas casi cuadradas, uno encima del otro deja el tablero más grande). */
+@custom-variant ancha (@media (min-aspect-ratio: 5/4));
+@custom-variant alta (@media not all and (min-aspect-ratio: 5/4));
+
 /* Pantalla de PC: horizontal y con espacio de sobra (no celulares en horizontal). */
 @custom-variant pc (@media (orientation: landscape) and (min-width: 1024px) and (min-height: 560px));
 
@@ -117,6 +122,42 @@ body {
     transition-duration: 0.001ms !important;
   }
 }
+/*
+ * Ondas que se expanden y se desvanecen en bucle. Tamaño y opacidad van en la MISMA
+ * animación CSS: con framer-motion iban por separado (la opacidad en el compositor y la
+ * escala en JavaScript) y al reiniciarse se alcanzaba a ver la onda grande un instante.
+ * Duración y retraso por variables (--dur, --delay); el tamaño final es el del elemento.
+ */
+.onda {
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation-duration: var(--dur, 3s);
+  animation-delay: var(--delay, 0s);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  animation-timing-function: ease-out;
+}
+/* Centrada en su punto (left/top): crece desde casi nada. */
+@keyframes onda-centro {
+  from { transform: translate(-50%, -50%) scale(0.01); opacity: 0.7; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+.onda-centro { animation-name: onda-centro; }
+/* Ocupa su caja: crece desde un quinto de su tamaño. */
+@keyframes onda-caja {
+  from { transform: scale(0.2); opacity: 1; }
+  to { transform: scale(1); opacity: 0; }
+}
+.onda-caja { animation-name: onda-caja; }
+/* Como las de la victoria: se mantienen aunque el sistema tenga las animaciones reducidas
+   (cuando las movía framer-motion tampoco se cortaban). */
+@media (prefers-reduced-motion: reduce) {
+  .onda {
+    animation-duration: var(--dur, 3s) !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
 /* Tailwind v4 deja los botones con el cursor de flecha: todo lo que se puede
    pulsar muestra la mano, y lo deshabilitado muestra que no está disponible. */
 @layer base {

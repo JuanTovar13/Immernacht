@@ -23,8 +23,12 @@ export interface DefLogro {
   base?: number;
   /** Símbolo de la insignia. */
   simbolo: string;
-  /** Incremental: qué se cuenta ("partidas", "victorias"…), para el progreso. */
+  /** Qué se cuenta ("partidas", "victorias"…), para mostrar el progreso. */
   unidad?: string;
+  /** De una sola vez: cuánto hay que reunir (el progreso va de 0 a meta). */
+  meta?: number;
+  /** El progreso es el mejor resultado en una sola partida (no la suma). */
+  record?: boolean;
 }
 
 export const CATEGORIAS: { id: Categoria; nombre: string }[] = [
@@ -47,40 +51,40 @@ const campeon = (raza: RazaId, nombre: string, simbolo: string): DefLogro => ({
 });
 
 export const LOGROS: DefLogro[] = [
-  { id: "primer-paso", nombre: "Primer Paso en la Noche", como: "Juega tu primera partida en línea.", categoria: "progreso", dificultad: "facil", simbolo: "☾" },
-  { id: "victoria", nombre: "¡Victoria!", como: "Gana tu primera partida en línea.", categoria: "progreso", dificultad: "facil", simbolo: "✦" },
+  { id: "primer-paso", nombre: "Primer Paso en la Noche", como: "Juega tu primera partida en línea.", categoria: "progreso", dificultad: "facil", simbolo: "☾", meta: 1, unidad: "partidas" },
+  { id: "victoria", nombre: "¡Victoria!", como: "Gana tu primera partida en línea.", categoria: "progreso", dificultad: "facil", simbolo: "✦", meta: 1, unidad: "victorias" },
   { id: "veterano", nombre: "Veterano del Eclipse", como: "Juega partidas en línea.", categoria: "progreso", base: 5, simbolo: "◐", unidad: "partidas" },
   { id: "senor", nombre: "Señor del Portal", como: "Gana partidas en línea.", categoria: "progreso", base: 3, simbolo: "♛", unidad: "victorias" },
   { id: "devorador", nombre: "Devorador Insaciable", como: "Come fichas rivales.", categoria: "progreso", base: 10, simbolo: "⚔", unidad: "fichas comidas" },
-  { id: "alma", nombre: "Alma Inmortal", como: "Que te coman 100 fichas en total.", categoria: "progreso", dificultad: "dificil", simbolo: "☥" },
+  { id: "alma", nombre: "Alma Inmortal", como: "Que te coman 100 fichas en total.", categoria: "progreso", dificultad: "dificil", simbolo: "☥", meta: 100, unidad: "fichas perdidas" },
 
   campeon("humanos", "Humanos", "♜"),
   campeon("elfos", "Elfos", "❦"),
   campeon("enanos", "Enanos", "⚒"),
   campeon("nomuertos", "No-Muertos", "☠"),
-  { id: "cuatro", nombre: "Las Cuatro Voluntades", como: "Gana al menos una vez con cada raza.", categoria: "raza", dificultad: "media", simbolo: "✥" },
-  { id: "fiel", nombre: "Fiel a su Pueblo", como: "Juega 20 partidas con tu raza favorita (la de tu perfil).", categoria: "raza", dificultad: "media", simbolo: "⚑" },
+  { id: "cuatro", nombre: "Las Cuatro Voluntades", como: "Gana al menos una vez con cada raza.", categoria: "raza", dificultad: "media", simbolo: "✥", meta: 4, unidad: "razas" },
+  { id: "fiel", nombre: "Fiel a su Pueblo", como: "Juega 20 partidas con tu raza favorita (la de tu perfil).", categoria: "raza", dificultad: "media", simbolo: "⚑", meta: 20, unidad: "partidas" },
 
-  { id: "masacre", nombre: "Masacre", como: "Come 10 fichas en una sola partida.", categoria: "hazanas", dificultad: "media", simbolo: "✶" },
-  { id: "pacifista", nombre: "Pacifista", como: "Gana sin comer ninguna ficha.", categoria: "hazanas", dificultad: "media", simbolo: "❀" },
-  { id: "doble-cosecha", nombre: "Doble Cosecha", como: "Come 2 fichas con un solo movimiento.", categoria: "hazanas", dificultad: "media", simbolo: "⚕" },
-  { id: "intocable", nombre: "Intocable", como: "Gana sin que te coman ninguna ficha.", categoria: "hazanas", dificultad: "dificil", simbolo: "⛉" },
-  { id: "remontada", nombre: "Remontada Imposible", como: "Gana después de haber ido último mientras un rival ya tenía 2 fichas en el carril final.", categoria: "hazanas", dificultad: "dificil", simbolo: "➶" },
-  { id: "relampago", nombre: "Relámpago", como: "Gana lanzando los dados menos de 33 veces.", categoria: "hazanas", dificultad: "dificil", simbolo: "ϟ" },
+  { id: "masacre", nombre: "Masacre", como: "Come 10 fichas en una sola partida.", categoria: "hazanas", dificultad: "media", simbolo: "✶", meta: 10, unidad: "fichas", record: true },
+  { id: "pacifista", nombre: "Pacifista", como: "Gana sin comer ninguna ficha.", categoria: "hazanas", dificultad: "media", simbolo: "❀", meta: 1 },
+  { id: "doble-cosecha", nombre: "Doble Cosecha", como: "Come 2 fichas con un solo movimiento.", categoria: "hazanas", dificultad: "media", simbolo: "⚕", meta: 1 },
+  { id: "intocable", nombre: "Intocable", como: "Gana sin que te coman ninguna ficha.", categoria: "hazanas", dificultad: "dificil", simbolo: "⛉", meta: 1 },
+  { id: "remontada", nombre: "Remontada Imposible", como: "Gana después de haber ido último mientras un rival ya tenía 2 fichas en el carril final.", categoria: "hazanas", dificultad: "dificil", simbolo: "➶", meta: 1 },
+  { id: "relampago", nombre: "Relámpago", como: "Gana lanzando los dados menos de 33 veces.", categoria: "hazanas", dificultad: "dificil", simbolo: "ϟ", meta: 1 },
 
-  { id: "hereje", nombre: "Hereje", como: "Sufre el castigo de la magia negra (tres pares seguidos).", categoria: "portal", dificultad: "facil", simbolo: "⛧" },
-  { id: "burlador", nombre: "Burlador del Portal", como: "Saca tres pares iguales seguidos (el botín del Portal).", categoria: "portal", dificultad: "media", simbolo: "⚂" },
+  { id: "hereje", nombre: "Hereje", como: "Sufre el castigo de la magia negra (tres pares seguidos).", categoria: "portal", dificultad: "facil", simbolo: "⛧", meta: 1 },
+  { id: "burlador", nombre: "Burlador del Portal", como: "Saca tres pares iguales seguidos (el botín del Portal).", categoria: "portal", dificultad: "media", simbolo: "⚂", meta: 1 },
   { id: "cazador", nombre: "Cazador de Botines", como: "Come fichas que tengan el botín del Portal.", categoria: "portal", base: 1, simbolo: "⌖", unidad: "botines" },
-  { id: "luna-roja", nombre: "Testigo de la Luna Roja", como: "Juega una partida en la que caiga la Luna Sangrienta.", categoria: "portal", dificultad: "media", simbolo: "◑" },
-  { id: "niebla", nombre: "Caminante en la Niebla", como: "Gana una partida en la que haya caído la Niebla Espesa.", categoria: "portal", dificultad: "media", simbolo: "≋" },
-  { id: "favorito", nombre: "Favorito del Eclipse", como: "Recibe 5 eventos del Portal a tu favor en una partida.", categoria: "portal", dificultad: "media", simbolo: "✺" },
-  { id: "serpiente", nombre: "Ojos de Serpiente", como: "Saca doble 1 cuatro veces en una partida.", categoria: "portal", dificultad: "dificil", simbolo: "⚀" },
+  { id: "luna-roja", nombre: "Testigo de la Luna Roja", como: "Juega una partida en la que caiga la Luna Sangrienta.", categoria: "portal", dificultad: "media", simbolo: "◑", meta: 1 },
+  { id: "niebla", nombre: "Caminante en la Niebla", como: "Gana una partida en la que haya caído la Niebla Espesa.", categoria: "portal", dificultad: "media", simbolo: "≋", meta: 1 },
+  { id: "favorito", nombre: "Favorito del Eclipse", como: "Recibe 5 eventos del Portal a tu favor en una partida.", categoria: "portal", dificultad: "media", simbolo: "✺", meta: 5, unidad: "eventos a favor", record: true },
+  { id: "serpiente", nombre: "Ojos de Serpiente", como: "Saca doble 1 cuatro veces en una partida.", categoria: "portal", dificultad: "dificil", simbolo: "⚀", meta: 4, unidad: "dobles 1", record: true },
 
-  { id: "companeros", nombre: "Compañeros de Armas", como: "Ten tu primer amigo.", categoria: "social", dificultad: "facil", simbolo: "⚭" },
-  { id: "concilio", nombre: "Concilio", como: "Crea un grupo y reúne en él a 4 miembros.", categoria: "social", dificultad: "media", simbolo: "⌘" },
-  { id: "rivales", nombre: "Rivales Eternos", como: "Juega 10 partidas en línea con el mismo amigo.", categoria: "social", dificultad: "media", simbolo: "⚔" },
-  { id: "mesa", nombre: "Mesa Completa", como: "Juega una partida de 4 personas, todas con cuenta.", categoria: "social", dificultad: "media", simbolo: "◈" },
-  { id: "podio", nombre: "Primero del Podio", como: "Queda primero en el podio de un grupo de al menos 3 miembros.", categoria: "social", dificultad: "dificil", simbolo: "♔" },
+  { id: "companeros", nombre: "Compañeros de Armas", como: "Ten tu primer amigo.", categoria: "social", dificultad: "facil", simbolo: "⚭", meta: 1, unidad: "amigos" },
+  { id: "concilio", nombre: "Concilio", como: "Crea un grupo y reúne en él a 4 miembros.", categoria: "social", dificultad: "media", simbolo: "⌘", meta: 4, unidad: "miembros" },
+  { id: "rivales", nombre: "Rivales Eternos", como: "Juega 10 partidas en línea con el mismo amigo.", categoria: "social", dificultad: "media", simbolo: "⚔", meta: 10, unidad: "partidas" },
+  { id: "mesa", nombre: "Mesa Completa", como: "Juega una partida de 4 personas, todas con cuenta.", categoria: "social", dificultad: "media", simbolo: "◈", meta: 1 },
+  { id: "podio", nombre: "Primero del Podio", como: "Queda primero en el podio de un grupo de al menos 3 miembros.", categoria: "social", dificultad: "dificil", simbolo: "♔", meta: 1 },
 
   { id: "no-debia", nombre: "Lo que no Debía Ser", como: "Gana sin tener nunca más de una ficha a la vez en el recorrido.", categoria: "secretos", dificultad: "secreto", simbolo: "☄" },
   { id: "bromea", nombre: "El Portal Bromea", como: "Gana una partida en la que te castigó la magia negra.", categoria: "secretos", dificultad: "secreto", simbolo: "☿" },
@@ -161,6 +165,12 @@ export function hazanasDePartida(p: Partida, raza: RazaId): string[] {
 export function contadoresDePartida(p: Partida, raza: RazaId): { comidas: number; caidas: number; botines: number } {
   const e = e0(p.estadisticas?.[raza]);
   return { comidas: e.comidas, caidas: e.caidas, botines: e.botinesComidos ?? 0 };
+}
+
+/** Marcas de la partida para los logros "en una sola partida" (se guarda la mejor). */
+export function marcasDePartida(p: Partida, raza: RazaId): Record<"masacre" | "favorito" | "serpiente", number> {
+  const e = e0(p.estadisticas?.[raza]);
+  return { masacre: e.comidas, favorito: e.eventosFavor, serpiente: e.serpiente ?? 0 };
 }
 
 /* ---------------- Lo que viaja entre la app y el servidor ---------------- */

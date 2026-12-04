@@ -55,9 +55,13 @@ interface OnlineState {
   nombre: string;
   /** Sala a la que volver tras recargar la página. */
   salaGuardada: string | null;
+  /** Sala que tiene una partida en curso: se ofrece entrar a mirarla. */
+  partidaEnCurso: string | null;
   setNombre: (n: string) => void;
   crearSala: () => Promise<void>;
-  unirse: (codigo: string) => void;
+  /** `espectar`: entrar aunque haya una partida en curso, para mirarla. */
+  unirse: (codigo: string, espectar?: boolean) => void;
+  descartarPartidaEnCurso: () => void;
   enviar: (m: MensajeCliente) => void;
   salir: () => void;
   limpiarError: () => void;
@@ -68,6 +72,8 @@ let intentos = 0;
 let reintento: ReturnType<typeof setTimeout> | null = null;
 /** false cuando el jugador salió a propósito (no reconectar). */
 let quiereConexion = false;
+/** Entrar a mirar la partida en curso (lo confirmó el jugador). */
+let espectar = false;
 
 export const useOnline = create<OnlineState>((set, get) => {
   const conectar = (codigo: string) => {
@@ -84,7 +90,7 @@ export const useOnline = create<OnlineState>((set, get) => {
       set({ conexion: "conectado" });
       escribir(CLAVE_SALA, codigo);
       set({ salaGuardada: codigo });
-      enviarCrudo({ t: "hola", jugadorId: get().jugadorId, nombre: get().nombre || "Jugador", token: tokenSesion() ?? undefined });
+      enviarCrudo({ t: "hola", jugadorId: get().jugadorId, nombre: get().nombre || "Jugador", token: tokenSesion() ?? undefined, espectar: espectar || undefined });
     };
 
     socket.onmessage = (ev) => {
@@ -111,10 +117,12 @@ export const useOnline = create<OnlineState>((set, get) => {
       } else if (msg.t === "error") {
         set({ error: msg.mensaje });
         // Errores que impiden entrar: no seguir intentando.
-        if (msg.codigo === "no-existe" || msg.codigo === "llena" || msg.codigo === "ya-empezo" || msg.codigo === "castigo") {
+        if (msg.codigo === "no-existe" || msg.codigo === "llena" || msg.codigo === "ya-empezo" || msg.codigo === "castigo" || msg.codigo === "expulsado") {
           quiereConexion = false;
           escribir(CLAVE_SALA, null);
           set({ salaGuardada: null, sala: null });
+          // Hay una partida en curso: se le ofrece entrar a mirarla.
+          if (msg.codigo === "ya-empezo") set({ partidaEnCurso: codigo, error: null });
         }
       }
     };
@@ -144,6 +152,7 @@ export const useOnline = create<OnlineState>((set, get) => {
     jugadorId: miId(),
     nombre: leer(CLAVE_NOMBRE) ?? "",
     salaGuardada: leer(CLAVE_SALA),
+    partidaEnCurso: null,
     setNombre: (n) => {
       escribir(CLAVE_NOMBRE, n);
       set({ nombre: n });
@@ -155,15 +164,19 @@ export const useOnline = create<OnlineState>((set, get) => {
         const datos = (await r.json()) as { codigo?: string; error?: string };
         if (!r.ok || !datos.codigo) throw new Error(datos.error ?? "No se pudo crear la sala.");
         intentos = 0;
+        espectar = false;
         conectar(datos.codigo);
       } catch (e) {
         set({ conexion: "desconectado", error: e instanceof Error && e.message !== "Failed to fetch" ? e.message : "No se pudo conectar con el servidor." });
       }
     },
-    unirse: (codigo) => {
+    unirse: (codigo, mirar = false) => {
       intentos = 0;
+      espectar = mirar;
+      set({ partidaEnCurso: null });
       conectar(codigo.toUpperCase());
     },
+    descartarPartidaEnCurso: () => set({ partidaEnCurso: null }),
     enviar: enviarCrudo,
     salir: () => {
       enviarCrudo({ t: "salir" });

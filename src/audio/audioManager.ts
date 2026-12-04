@@ -11,7 +11,8 @@ import { EVENTOS_GLOBALES, type TipoEvento } from "../game/types";
  *
  *   sfx/boton.mp3                → click genérico de UI (todos los botones)
  *   sfx/activar-evento.mp3       → al presionar "Invocar Evento"
- *   sfx/victoria.mp3             → pantalla final
+ *   sfx/victoria.mp3             → pantalla final (quien ganó)
+ *   sfx/derrota.mp3              → pantalla final (en línea, quien perdió; si falta, no suena nada)
  *   sfx/nada-ocurre.mp3          → la mayoría de las veces que "no pasa nada"
  *   sfx/notificacion-de-turno.mp3 → en línea, cuando le toca a este jugador
  *
@@ -47,6 +48,12 @@ const VOLUMEN_MUSICA_CON_NARRACION = 0.12;
 let volumenMusicaBase = VOLUMEN_MUSICA_NORMAL;
 /** Cuánto baja la música (proporción) mientras habla el narrador. */
 const PROPORCION_CON_NARRACION = VOLUMEN_MUSICA_CON_NARRACION / VOLUMEN_MUSICA_NORMAL;
+/** Las canciones de la pantalla final bajan menos que la música de fondo (casi todas suenan bajo la voz
+ *  del narrador), pero lo justo para que se le entienda: la de victoria es más fuerte, baja más. */
+const PROPORCION_VICTORIA_CON_NARRACION = 0.33;
+const PROPORCION_DERROTA_CON_NARRACION = 0.7;
+/** Cuánto baja lo que suena ahora en el canal de música mientras habla el narrador. */
+let proporcionConNarracion = PROPORCION_CON_NARRACION;
 const VOLUMEN_NARRACION = 0.95;
 
 /** Volumen de cada canal (0..1), lo controla la pantalla de ajustes. */
@@ -55,7 +62,7 @@ let narrando = false;
 
 /** Volumen real de la música según el ajuste del jugador (y si habla el narrador). */
 const volMusica = (conNarracion = narrando) =>
-  volumenMusicaBase * canal.musica * (conNarracion ? PROPORCION_CON_NARRACION : 1);
+  volumenMusicaBase * canal.musica * (conNarracion ? proporcionConNarracion : 1);
 
 /** Los eventos globales tienen sus sonidos en su propia carpeta. */
 const GLOBALES = new Set(EVENTOS_GLOBALES.map((e) => e.id));
@@ -145,6 +152,7 @@ export const audioManager = {
     });
     pistaActual = src;
     volumenMusicaBase = volumen;
+    proporcionConNarracion = PROPORCION_CON_NARRACION;
     musicaActual.volume(volMusica());
     musicaActual.play();
   },
@@ -171,18 +179,38 @@ export const audioManager = {
 
   /** El sonido/música de victoria se trata como la "música" de esta pantalla:
    *  usa el mismo canal que playMusicaAmbiental, así se puede detener al salir
-   *  (detenerMusica) y baja de volumen automáticamente si habla el narrador. */
-  playSfxVictoria(volumen = 0.6) {
+   *  (detenerMusica) y baja de volumen automáticamente si habla el narrador.
+   *  `alTerminar`: cuando la canción acaba (o si el archivo falta), no si se corta al salir. */
+  playSfxVictoria(volumen = 0.6, alTerminar?: () => void, src = "/audio/sfx/victoria.mp3", proporcion = PROPORCION_VICTORIA_CON_NARRACION) {
     descartarMusica();
     musicaActual = new Howl({
-      src: ["/audio/sfx/victoria.mp3"],
+      src: [src],
       loop: false,
       volume: volumen * canal.musica,
-      onloaderror: () => console.warn("[audio] Falta el archivo: /audio/sfx/victoria.mp3"),
+      onend: () => alTerminar?.(),
+      onloaderror: () => {
+        console.warn(`[audio] Falta el archivo: ${src}`);
+        alTerminar?.();
+      },
     });
-    pistaActual = "/audio/sfx/victoria.mp3";
+    pistaActual = src;
     volumenMusicaBase = volumen;
+    proporcionConNarracion = proporcion;
     musicaActual.play();
+  },
+
+  /**
+   * Lo mismo que la victoria, para quien perdió en línea. Empieza a todo volumen
+   * (el golpe del comienzo acompaña la animación de ¡DERROTA!) y luego baja al normal.
+   */
+  playSfxDerrota(volumen = 0.6, alTerminar?: () => void) {
+    audioManager.playSfxVictoria(volumen, alTerminar, "/audio/sfx/derrota.mp3", PROPORCION_DERROTA_CON_NARRACION);
+    const pista = musicaActual;
+    if (!pista) return;
+    pista.volume(Math.min(1, canal.musica));
+    setTimeout(() => {
+      if (musicaActual === pista && !narrando) pista.fade(pista.volume(), volMusica(), 800);
+    }, 1500);
   },
 
   /** Sonido para la mayoría de las veces en que "no pasa nada" — distinto al whoosh de un tipo real. */

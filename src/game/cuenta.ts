@@ -84,8 +84,6 @@ interface CuentaState {
   borrarCuenta: (prueba: { clave?: string; credential?: string }, confirmacion: string) => Promise<boolean>;
   cerrarSesion: () => void;
   guardarPerfil: (cambios: { nombre?: string; lema?: string | null; raza?: RazaId | null }) => Promise<boolean>;
-  subirFoto: (imagen: string) => Promise<boolean>;
-  quitarFoto: () => Promise<void>;
   crearGrupo: (nombre: string) => Promise<GrupoResumen | null>;
   unirseAGrupo: (codigo: string) => Promise<GrupoResumen | null>;
   salirDeGrupo: (id: string) => Promise<void>;
@@ -256,20 +254,6 @@ export const useCuenta = create<CuentaState>((set, get) => {
         return true;
       })),
 
-    subirFoto: async (imagen) =>
-      !!(await intentar(async () => {
-        const { usuario } = await api<{ usuario: Usuario }>("/api/cuenta/foto", { imagen });
-        set({ usuario });
-        return true;
-      })),
-
-    quitarFoto: async () => {
-      await intentar(async () => {
-        const { usuario } = await api<{ usuario: Usuario }>("/api/cuenta/foto/quitar", {});
-        set({ usuario });
-      });
-    },
-
     crearGrupo: (nombre) =>
       intentar(async () => {
         const { grupo } = await api<{ grupo: GrupoResumen }>("/api/grupos", { nombre });
@@ -334,58 +318,6 @@ const consultarAmigos = () => {
 };
 setInterval(consultarAmigos, 60_000);
 document.addEventListener("visibilitychange", consultarAmigos);
-
-/* ---------------- Foto de perfil ---------------- */
-
-/** Lado de la foto guardada (cuadrada). */
-const LADO_FOTO = 256;
-
-/**
- * Abre el selector de archivos, recorta la imagen al centro en un cuadrado y la reduce
- * a 256×256 en JPEG. Devuelve un data URL listo para subir, o null si no eligió nada.
- */
-export function elegirFoto(): Promise<string | null> {
-  return new Promise((resolve, reject) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    input.onchange = async () => {
-      const archivo = input.files?.[0];
-      if (!archivo) return resolve(null);
-      try {
-        const url = URL.createObjectURL(archivo);
-        const img = new Image();
-        await new Promise<void>((ok, mal) => {
-          img.onload = () => ok();
-          img.onerror = () => mal(new Error("No se pudo abrir esa imagen."));
-          img.src = url;
-        });
-        URL.revokeObjectURL(url);
-        const lado = Math.min(img.naturalWidth, img.naturalHeight);
-        const lienzo = document.createElement("canvas");
-        lienzo.width = lienzo.height = LADO_FOTO;
-        const ctx = lienzo.getContext("2d")!;
-        ctx.fillStyle = "#0b0d18";
-        ctx.fillRect(0, 0, LADO_FOTO, LADO_FOTO);
-        ctx.drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, LADO_FOTO, LADO_FOTO);
-        resolve(lienzo.toDataURL("image/jpeg", 0.85));
-      } catch (e) {
-        reject(e);
-      }
-    };
-    input.click();
-  });
-}
-
-/** Elige, reduce y sube una foto nueva. */
-export async function cambiarFoto(): Promise<void> {
-  try {
-    const imagen = await elegirFoto();
-    if (imagen) await useCuenta.getState().subirFoto(imagen);
-  } catch (e) {
-    useCuenta.setState({ error: (e as Error).message });
-  }
-}
 
 /* ---------------- Google Identity Services ---------------- */
 

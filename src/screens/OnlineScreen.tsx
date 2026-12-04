@@ -5,7 +5,7 @@ import { RAZAS, ORDEN_RAZAS, type RazaId } from "../game/types";
 import { useGameStore } from "../game/store";
 import { COLOR_TABLERO } from "../game/digital/board";
 import { useOnline } from "../game/online/conexion";
-import { LARGO_CODIGO, SEGUNDOS_CUENTA, codigoValido, type Asiento, type VistaSala } from "../game/online/protocolo";
+import { LARGO_CODIGO, MAX_SALA, SEGUNDOS_CUENTA, codigoValido, type Asiento, type VistaSala } from "../game/online/protocolo";
 import { audioManager } from "../audio/audioManager";
 import { compartirEnlace } from "../game/portapapeles";
 import { useCuenta } from "../game/cuenta";
@@ -34,7 +34,7 @@ const ESTILO_PRINCIPAL = { background: "linear-gradient(180deg, rgba(232,196,104
 
 export function OnlineScreen() {
   const irA = useGameStore((s) => s.irA);
-  const { sala, conexion, error, nombre, setNombre, crearSala, unirse, salir, salaGuardada, limpiarError } = useOnline();
+  const { sala, conexion, error, nombre, setNombre, crearSala, unirse, salir, salaGuardada, limpiarError, partidaEnCurso, descartarPartidaEnCurso } = useOnline();
   const [codigo, setCodigo] = useState(codigoDelEnlace ?? "");
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export function OnlineScreen() {
       }
     >
       {sala ? (
-        <SalaDeEspera sala={sala} reconectando={conexion === "reconectando"} onSalir={volver} />
+        <SalaDeEspera sala={sala} reconectando={conexion === "reconectando"} />
       ) : (
         <div className="flex w-full max-w-xs flex-col items-stretch gap-5">
           <div className="text-center">
@@ -153,16 +153,41 @@ export function OnlineScreen() {
             </button>
           )}
 
+          {partidaEnCurso && (
+            <div className="rounded-md border border-[color:var(--color-eclipse-gold)]/40 bg-black/40 px-4 py-3 text-center" role="alertdialog" aria-label="Partida en curso">
+              <p className="text-sm text-[color:var(--color-parchment)]">
+                Ya hay una partida en curso en la sala <strong className="tracking-widest">{partidaEnCurso}</strong>.
+              </p>
+              <p className="mt-1 text-xs text-[color:var(--color-parchment-dim)]">¿Quieres verla como espectador? Cuando termine podrás elegir raza para la siguiente.</p>
+              <div className="mt-3 flex justify-center gap-2">
+                <button
+                  onClick={() => {
+                    audioManager.playSfxBoton();
+                    unirse(partidaEnCurso, true);
+                  }}
+                  className="rounded-sm border border-[color:var(--color-eclipse-gold)]/70 px-4 py-1.5 font-display text-xs tracking-wide text-[color:var(--color-eclipse-gold)]"
+                >
+                  Ver la partida
+                </button>
+                <button
+                  onClick={() => {
+                    audioManager.playSfxBoton();
+                    descartarPartidaEnCurso();
+                  }}
+                  className="rounded-sm border border-white/20 px-4 py-1.5 font-display text-xs tracking-wide text-[color:var(--color-parchment-dim)]"
+                >
+                  Ahora no
+                </button>
+              </div>
+            </div>
+          )}
+
           {error && (
             <p className="rounded-sm border border-red-400/30 bg-red-950/30 px-3 py-2 text-center text-xs text-red-200" onClick={limpiarError}>
               {error}
             </p>
           )}
           {!nombre.trim() && <p className="text-center text-[11px] text-[color:var(--color-muted)]">Escribe tu nombre para continuar.</p>}
-
-          <button onClick={volver} className="py-2 text-xs text-[color:var(--color-muted)]">
-            Volver
-          </button>
         </div>
       )}
     </Fondo>
@@ -170,7 +195,7 @@ export function OnlineScreen() {
 }
 
 
-function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; reconectando: boolean; onSalir: () => void }) {
+function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: boolean }) {
   const { jugadorId, enviar, error } = useOnline();
   const soyAnfitrion = sala.anfitrion === jugadorId;
   const [copiado, setCopiado] = useState(false);
@@ -197,11 +222,12 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
   const propuestas = sala.propuestas ?? [];
   const recibidas = propuestas.filter((p) => p.a === jugadorId);
   const estoyListo = listos.includes(jugadorId);
+  const tengoRaza = !!razaDe(jugadorId);
   const cuenta = useCuentaRegresiva(sala.cuenta ?? null, sala.cuentaRestante);
 
-  const conectados = sala.jugadores.filter((j) => j.conectado);
+  // Solo votan quienes tienen raza (los demás mirarán la partida).
+  const conectados = sala.jugadores.filter((j) => j.conectado && razaDe(j.id));
   const listosConectados = conectados.filter((j) => listos.includes(j.id)).length;
-  const sinRaza = sala.jugadores.filter((j) => !razaDe(j.id));
   const enEspera = cuenta !== null && cuenta > SEGUNDOS_CUENTA;
 
   return (
@@ -223,7 +249,7 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
               ? "Se necesitan al menos 2 facciones: espera a otro jugador o pon un bot."
               : "Se necesitan al menos 2 facciones para empezar."
             : soyAnfitrion
-              ? "Los asientos libres no jugarán. Usa «Poner bot» para llenarlos."
+              ? "Los asientos libres no jugarán. Activa el bot de una raza para llenarla."
               : null}
         </p>
         {reconectando && <p className="mt-2 text-xs text-amber-300">Reconectando…</p>}
@@ -240,7 +266,7 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
               {suya && mia
                 ? `quiere cambiar sus ${RAZAS[suya].nombre} por tus ${RAZAS[mia].nombre}.`
                 : mia
-                  ? `te pide los ${RAZAS[mia].nombre}.`
+                  ? `te pide los ${RAZAS[mia].nombre} (si se los cedes, verás la partida como espectador).`
                   : "quiere cambiar de raza contigo."}
             </p>
             <div className="mt-2 flex justify-center gap-2">
@@ -284,6 +310,7 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
                 conectado={!ocupante || !!sala.jugadores.find((j) => j.id === ocupante)?.conectado}
                 listo={!!ocupante && listos.includes(ocupante)}
                 soyAnfitrion={soyAnfitrion}
+                sinRaza={!tengoRaza}
                 propuesta={
                   !ocupante || ocupante === jugadorId
                     ? null
@@ -294,7 +321,7 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
                         : null
                 }
                 onElegir={() => enviar({ t: "elegirRaza", raza: r })}
-                onCambiar={() => enviar({ t: "cambiarAsiento", raza: r })}
+                onAsiento={(a) => enviar({ t: "cambiarAsiento", raza: r, a })}
                 onProponer={() => enviar({ t: "proponerCambio", raza: r })}
                 onCancelar={() => enviar({ t: "cancelarCambio" })}
                 onSoltar={() => enviar({ t: "soltarRaza" })}
@@ -304,13 +331,19 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
         </div>
 
         <div className="flex w-full max-w-xs flex-col items-stretch justify-center gap-3 sm:w-52">
+          {!tengoRaza && (
+            <p className="rounded-md border border-white/10 bg-black/30 px-3 py-2 text-center text-[11px] leading-relaxed text-[color:var(--color-parchment-dim)]">
+              Sin raza verás la partida como espectador. Para jugar, elige una raza libre o pide su lugar a un jugador.
+            </p>
+          )}
           <motion.button
             onClick={() => {
               audioManager.playSfxBoton();
               enviar({ t: "listo", valor: !estoyListo });
             }}
+            disabled={!tengoRaza}
             aria-pressed={estoyListo}
-            className="rounded-md border-2 px-6 py-4 font-display text-lg tracking-[0.12em] transition-colors"
+            className="rounded-md border-2 px-6 py-4 font-display text-lg tracking-[0.12em] transition-colors disabled:opacity-40"
             style={{
               borderColor: estoyListo ? "#34d399" : "rgba(255,255,255,0.25)",
               color: estoyListo ? "#d1fae5" : "var(--color-parchment-dim)",
@@ -346,11 +379,7 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
         </div>
       </div>
 
-      {sinRaza.length > 0 && (
-        <p className="text-center text-[11px] text-[color:var(--color-muted)]">
-          Sin raza: {sinRaza.map((j) => `${j.nombre}${j.id === sala.anfitrion ? " 👑" : ""}${j.id === jugadorId ? " (tú)" : ""}`).join(", ")}
-        </p>
-      )}
+      <ListaJugadores sala={sala} yo={jugadorId} soyAnfitrion={soyAnfitrion} razaDe={razaDe} onSacar={(id) => enviar({ t: "expulsar", jugadorId: id })} />
 
       <AnimatePresence>
         {cuenta !== null && cuenta > 0 && cuenta <= SEGUNDOS_CUENTA && (
@@ -376,10 +405,6 @@ function SalaDeEspera({ sala, reconectando, onSalir }: { sala: VistaSala; recone
       </AnimatePresence>
 
       {error && <p className="text-center text-xs text-red-200">{error}</p>}
-
-      <button onClick={onSalir} className="py-2 text-xs text-[color:var(--color-muted)]">
-        Salir de la sala
-      </button>
     </div>
   );
 }
@@ -413,9 +438,91 @@ function useCuentaRegresiva(cuenta: number | null, restante: number | null | und
   return seg?.de === cuenta ? seg.s : null;
 }
 
-const ETIQUETA_CAMBIO: Record<"libre" | "ia" | "nadie", string> = { libre: "Poner bot", ia: "Cerrar asiento", nadie: "Abrir asiento" };
+/** Enlaces dentro de la tarjeta: por encima del botón que la cubre entera. */
+const ENLACE_ASIENTO = "relative z-10 text-[10px] text-[color:var(--color-eclipse-gold)] underline-offset-2 hover:underline";
 
-const ENLACE_ASIENTO = "text-[10px] text-[color:var(--color-eclipse-gold)] underline-offset-2 hover:underline";
+/** Quién está en la sala (con o sin raza). El anfitrión puede sacar a quien ocupa un lugar sin jugar. */
+function ListaJugadores({
+  sala,
+  yo,
+  soyAnfitrion,
+  razaDe,
+  onSacar,
+}: {
+  sala: VistaSala;
+  yo: string;
+  soyAnfitrion: boolean;
+  razaDe: (id: string) => RazaId | undefined;
+  onSacar: (id: string) => void;
+}) {
+  const [confirmar, setConfirmar] = useState<string | null>(null);
+  return (
+    <div className="w-full max-w-lg">
+      <p className="mb-1.5 text-center text-[11px] uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+        En la sala ({sala.jugadores.length}/{MAX_SALA})
+      </p>
+      <ul className="flex flex-col divide-y divide-white/5 rounded-md border border-white/10 bg-black/25">
+        {sala.jugadores.map((j) => {
+          const raza = razaDe(j.id);
+          const puedeSacar = soyAnfitrion && j.id !== yo;
+          return (
+            <li key={j.id} className="flex min-h-11 items-center gap-2.5 px-3 py-1.5 text-sm">
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ background: j.conectado ? "#34d399" : "rgba(255,255,255,0.25)" }}
+                title={j.conectado ? "Conectado" : "Desconectado"}
+              />
+              <span className="min-w-0 flex-1 truncate text-[color:var(--color-parchment)]">
+                {j.nombre}
+                {j.id === sala.anfitrion && " 👑"}
+                {j.id === yo && <span className="text-[color:var(--color-muted)]"> (tú)</span>}
+                {!j.conectado && <span className="text-[11px] text-[color:var(--color-muted)]"> · desconectado</span>}
+              </span>
+              <span className="shrink-0 text-[11px]" style={{ color: raza ? `var(${RAZAS[raza].colorVar})` : "var(--color-muted)" }}>
+                {raza ? RAZAS[raza].nombre : "👁 Espectador"}
+              </span>
+              {puedeSacar &&
+                (confirmar === j.id ? (
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      onClick={() => {
+                        audioManager.playSfxBoton();
+                        onSacar(j.id);
+                        setConfirmar(null);
+                      }}
+                      className="rounded-sm border border-red-400/60 px-2.5 py-1 text-[11px] text-red-200"
+                    >
+                      Sacar
+                    </button>
+                    <button onClick={() => setConfirmar(null)} className="rounded-sm border border-white/15 px-2.5 py-1 text-[11px] text-[color:var(--color-parchment-dim)]">
+                      No
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => {
+                      audioManager.playSfxBoton();
+                      setConfirmar(j.id);
+                    }}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 text-[color:var(--color-muted)] hover:border-red-400/60 hover:text-red-200"
+                    aria-label={`Sacar a ${j.nombre} de la sala`}
+                    title="Sacar de la sala"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden>
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                ))}
+            </li>
+          );
+        })}
+      </ul>
+      {soyAnfitrion && sala.jugadores.length > 1 && (
+        <p className="mt-1.5 text-center text-[10.5px] text-[color:var(--color-muted)]">Quien sacas de la sala no puede volver a entrar en ella.</p>
+      )}
+    </div>
+  );
+}
 
 function AsientoCard({
   raza,
@@ -426,9 +533,10 @@ function AsientoCard({
   conectado,
   listo,
   soyAnfitrion,
+  sinRaza,
   propuesta,
   onElegir,
-  onCambiar,
+  onAsiento,
   onProponer,
   onCancelar,
   onSoltar,
@@ -442,10 +550,13 @@ function AsientoCard({
   conectado: boolean;
   listo: boolean;
   soyAnfitrion: boolean;
+  /** Yo no tengo raza: pedir el asiento en lugar de intercambiarlo. */
+  sinRaza: boolean;
   /** Intercambio con quien ocupa este asiento: el que yo le propuse o el que me propuso. */
   propuesta: "enviada" | "recibida" | null;
   onElegir: () => void;
-  onCambiar: () => void;
+  /** Solo el anfitrión, en un asiento sin jugador: libre, bot o cerrado. */
+  onAsiento: (a: "libre" | "ia" | "nadie") => void;
   onProponer: () => void;
   onCancelar: () => void;
   onSoltar: () => void;
@@ -462,7 +573,7 @@ function AsientoCard({
 
   return (
     <div
-      className="relative flex flex-col items-center gap-2 rounded-md border px-3 py-4 transition-[box-shadow,background] duration-300"
+      className={`group relative flex flex-col items-center gap-2 rounded-md border px-3 py-4 transition-[box-shadow,background,transform] duration-300 ${elegible ? "hover:-translate-y-0.5" : ""}`}
       style={{
         borderColor: cerrado ? "rgba(255,255,255,0.1)" : mio || listo ? COLOR_TABLERO[raza].claro : `color-mix(in srgb, ${color} 55%, transparent)`,
         background: cerrado
@@ -484,26 +595,38 @@ function AsientoCard({
           ✓
         </motion.span>
       )}
-      <button
-        onClick={() => {
-          if (!elegible) return;
-          audioManager.playSfxBoton();
-          onElegir();
-        }}
-        disabled={!elegible}
-        className="flex flex-col items-center gap-2 disabled:cursor-default"
-        aria-label={elegible ? `Jugar con ${RAZAS[raza].nombre}` : RAZAS[raza].nombre}
-      >
-        <img src={RAZAS[raza].logo} alt="" className="h-12 w-12 object-contain" />
-        <span className="font-display text-sm tracking-wide" style={{ color }}>
-          {RAZAS[raza].nombre}
+      {/* Una raza que se puede tomar: toda la tarjeta es el botón. */}
+      {elegible && (
+        <button
+          onClick={conSonido(onElegir)}
+          className="absolute inset-0 rounded-md outline-none transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-white/50"
+          aria-label={`Jugar con ${RAZAS[raza].nombre}`}
+        />
+      )}
+      <img src={RAZAS[raza].logo} alt="" className="pointer-events-none h-12 w-12 object-contain" />
+      <span className="pointer-events-none font-display text-sm tracking-wide" style={{ color }}>
+        {RAZAS[raza].nombre}
+      </span>
+      <span className="pointer-events-none max-w-full truncate rounded-full border border-white/15 px-3 py-0.5 text-[11px] text-[color:var(--color-parchment-dim)]">{etiqueta}</span>
+      {elegible && (
+        <span
+          className="pointer-events-none rounded-sm border px-4 py-1.5 font-display text-xs tracking-wide transition-colors group-hover:text-white"
+          style={{ borderColor: COLOR_TABLERO[raza].claro, color: COLOR_TABLERO[raza].claro, background: `color-mix(in srgb, ${color} 22%, transparent)` }}
+        >
+          {asiento.tipo === "ia" ? "Reemplazar bot" : "Elegir"}
         </span>
-      </button>
-      <span className="max-w-full truncate rounded-full border border-white/15 px-3 py-0.5 text-[11px] text-[color:var(--color-parchment-dim)]">{etiqueta}</span>
-      {elegible && <span className="text-[10px] text-[color:var(--color-muted)]">Toca para elegir</span>}
-      {soyAnfitrion && asiento.tipo !== "humano" && (
-        <button onClick={conSonido(onCambiar)} className={ENLACE_ASIENTO}>
-          {ETIQUETA_CAMBIO[asiento.tipo]}
+      )}
+      {soyAnfitrion && (asiento.tipo === "libre" || asiento.tipo === "ia") && (
+        <InterruptorBot raza={raza} activo={asiento.tipo === "ia"} onCambiar={(bot) => onAsiento(bot ? "ia" : "libre")} />
+      )}
+      {soyAnfitrion && asiento.tipo === "libre" && (
+        <button onClick={conSonido(() => onAsiento("nadie"))} className={ENLACE_ASIENTO}>
+          Cerrar asiento
+        </button>
+      )}
+      {soyAnfitrion && cerrado && (
+        <button onClick={conSonido(() => onAsiento("libre"))} className={ENLACE_ASIENTO}>
+          Abrir asiento
         </button>
       )}
       {mio && (
@@ -513,7 +636,7 @@ function AsientoCard({
       )}
       {asiento.tipo === "humano" && !mio && propuesta === null && (
         <button onClick={conSonido(onProponer)} className={ENLACE_ASIENTO}>
-          Proponer intercambio
+          {sinRaza ? "Pedir su lugar" : "Proponer intercambio"}
         </button>
       )}
       {propuesta === "enviada" && (
@@ -526,6 +649,49 @@ function AsientoCard({
       )}
       {propuesta === "recibida" && <span className="text-[10px] text-emerald-300">Te propone un intercambio</span>}
     </div>
+  );
+}
+
+/** Interruptor de la esquina de una raza sin jugador: pone o quita un bot en ese asiento. */
+function InterruptorBot({ raza, activo, onCambiar }: { raza: RazaId; activo: boolean; onCambiar: (bot: boolean) => void }) {
+  const color = COLOR_TABLERO[raza];
+  return (
+    <button
+      role="switch"
+      aria-checked={activo}
+      aria-label={`Bot en ${RAZAS[raza].nombre}`}
+      title={activo ? "Quitar el bot" : "Poner un bot"}
+      onClick={() => {
+        audioManager.playSfxBoton();
+        onCambiar(!activo);
+      }}
+      className="absolute right-2 top-2 z-10 flex h-7 w-12 items-center rounded-full border p-0.5 transition-colors"
+      style={{
+        borderColor: activo ? color.claro : "rgba(255,255,255,0.2)",
+        background: activo ? `color-mix(in srgb, ${color.base} 55%, rgba(0,0,0,0.4))` : "rgba(0,0,0,0.45)",
+      }}
+    >
+      <motion.span
+        className="flex h-[22px] w-[22px] items-center justify-center rounded-full"
+        style={{ background: activo ? "#f5efe0" : "rgba(255,255,255,0.18)", color: activo ? "#1a1626" : "rgba(255,255,255,0.6)" }}
+        animate={{ x: activo ? 20 : 0 }}
+        transition={{ type: "spring", stiffness: 600, damping: 32 }}
+      >
+        <IconoBot />
+      </motion.span>
+    </button>
+  );
+}
+
+function IconoBot() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="8" width="16" height="12" rx="3" />
+      <path d="M12 8V4M12 4h.01" />
+      <circle cx="9" cy="14" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="14" r="1.2" fill="currentColor" stroke="none" />
+      <path d="M2 13v3M22 13v3" />
+    </svg>
   );
 }
 

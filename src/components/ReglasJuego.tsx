@@ -175,7 +175,7 @@ function Reglas() {
         </li>
         <li>
           Otros estados que dejan los eventos sobre una ficha: <T>congelada</T> (❄ no se mueve en tu próximo turno, pero nadie puede comerla),{" "}
-          <T>marcada</T> (diana roja: quien la coma gana más premio), <T>coraza</T> (quien la coma retrocede) y <T>exiliada</T> (no puede
+          <T>marcada</T> (diana roja: quien la coma gana más premio), <T>coraza</T> (quien la coma retrocede y no gana premio) y <T>exiliada</T> (no puede
           entrar en un Refugio).
         </li>
         <li>
@@ -517,7 +517,7 @@ function Interacciones() {
         </li>
         <li>
           Quien come una ficha <T>marcada</T> gana {BONO_CAPTURA} casillas de premio más el extra de la marca. Quien come una ficha con{" "}
-          <T>coraza</T> retrocede (como un empujón de evento). Las dos cosas cuentan en cualquier captura: con los dados, al sacar ficha o
+          <T>coraza</T> retrocede (como un empujón de evento) y no gana premio, aunque estuviera marcada. Las dos cosas cuentan en cualquier captura: con los dados, al sacar ficha o
           con un evento.
         </li>
         <li>

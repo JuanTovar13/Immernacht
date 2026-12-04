@@ -28,6 +28,14 @@ const TEXTO_VICTORIA: Record<RazaId, string> = {
     "Los No-Muertos han cobrado al fin su venganza. La onda del Portal recorre el reino y apaga una a una las chispas que aún ardían, y con ellas termina la larga espera de las almas errantes. Ahora el mundo entero comparte su silencio, y por primera vez, los muertos descansan.",
 };
 
+/** En la derrota todo se ve apagado: colores sin vida y más oscuros. */
+const FILTRO_DERROTA = "saturate(0.3) brightness(0.55)";
+/** Dorado de la victoria → cobre apagado de la derrota. */
+const COBRE = "#c98b5e";
+
+/** Milisegundos de silencio, tras la canción y la narración, antes de que vuelva la música del menú. */
+const PAUSA_ANTES_DE_MUSICA = 5000;
+
 const TEXTO_VICTORIA_GENERICO =
   "Las cuatro voluntades resonaron como una sola. El umbral acepta a sus viajeros.";
 
@@ -51,17 +59,32 @@ export function FinalScreen() {
     // en la pantalla final.
     audioManager.detenerMusica();
 
-    // Reproduce el sonido de victoria (no para quien perdió).
-    if (!derrota) audioManager.playSfxVictoria();
+    // Cuando terminan la canción y la narración, tras un respiro vuelve la música del menú.
+    let vivo = true;
+    let pendientes = 2;
+    let tMusica: ReturnType<typeof setTimeout> | undefined;
+    const unoMenos = () => {
+      if (!vivo || --pendientes > 0) return;
+      tMusica = setTimeout(() => audioManager.playMusicaAmbiental("/audio/musica/intro-loop.mp3"), PAUSA_ANTES_DE_MUSICA);
+    };
 
-    // Reproduce la narración después de un pequeño retraso.
+    // La canción de victoria, o la de derrota para quien perdió en línea.
+    if (derrota) audioManager.playSfxDerrota(undefined, unoMenos);
+    else audioManager.playSfxVictoria(undefined, unoMenos);
+
+    // La narración empieza cuando se va el letrero de ¡VICTORIA!: antes, el comienzo de la
+    // canción suena solo (si no, casi toda la canción queda bajo la voz del narrador).
     const t = setTimeout(() => {
       // Con ganador conocido: narracion/victoria-<raza>.mp3
       // (ej. victoria-elfos.mp3). Sin ganador: narracion/victoria.mp3.
-      audioManager.playNarracion(ganador ? `victoria-${ganador}` : "victoria");
-    }, 900);
+      audioManager.playNarracion(ganador ? `victoria-${ganador}` : "victoria", unoMenos);
+    }, 2300);
 
-    return () => clearTimeout(t);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+      clearTimeout(tMusica);
+    };
   }, [ganador, derrota]);
 
   const origen = useGameStore((s) => s.origenFinal);
@@ -99,7 +122,9 @@ export function FinalScreen() {
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {/* Fondo de la raza ganadora (su ambiente y sus partículas, según su texto final) */}
         {ganador ? (
-          <FondoVictoria raza={ganador} sencillo={bajoRendimiento} />
+          <div className="absolute inset-0" style={derrota ? { filter: FILTRO_DERROTA } : undefined}>
+            <FondoVictoria raza={ganador} sencillo={bajoRendimiento} />
+          </div>
         ) : (
           <>
             <div
@@ -110,6 +135,13 @@ export function FinalScreen() {
           </>
         )}
         <div className="absolute inset-0" style={{ boxShadow: "inset 0 0 160px 50px rgba(0,0,0,0.75)" }} />
+        {/* Derrota: un velo frío y una viñeta más cerrada */}
+        {derrota && (
+          <div
+            className="absolute inset-0"
+            style={{ background: "radial-gradient(120% 90% at 50% 35%, rgba(18,20,30,0.25) 0%, rgba(8,8,14,0.7) 70%, rgba(4,4,8,0.9) 100%)" }}
+          />
+        )}
       </div>
 
       <div className="absolute inset-0 overflow-y-auto overflow-x-hidden">
@@ -120,7 +152,9 @@ export function FinalScreen() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.3 }}
         >
-          <OpenPortal quieto={bajoRendimiento} />
+          <div style={derrota ? { filter: FILTRO_DERROTA } : undefined}>
+            <OpenPortal quieto={bajoRendimiento} />
+          </div>
 
           {/* Primero el letrero de ¡VICTORIA!, que da paso a la tarjeta del ganador */}
           <AnimatePresence>
@@ -161,7 +195,7 @@ export function FinalScreen() {
         <div className="flex flex-col items-center gap-3">
           <h1
             className="text-center font-display text-3xl leading-tight sm:text-4xl"
-            style={{ filter: "drop-shadow(0 2px 16px rgba(232,196,104,0.5))" }}
+            style={{ filter: derrota ? "drop-shadow(0 2px 10px rgba(0,0,0,0.8))" : "drop-shadow(0 2px 16px rgba(232,196,104,0.5))" }}
           >
             {/* El degradado va en cada palabra: cada una se anima en su propia capa y
                 un degradado en el título no las pintaría (quedaban invisibles). */}
@@ -170,7 +204,9 @@ export function FinalScreen() {
               delayStart={3.1}
               stagger={0.12}
               estiloPalabra={{
-                background: "linear-gradient(180deg, #fff3d1 0%, var(--color-eclipse-gold) 55%, var(--color-eclipse-gold-soft) 100%)",
+                background: derrota
+                  ? "linear-gradient(180deg, #f1cfae 0%, #c47f4f 58%, #8a5230 100%)"
+                  : "linear-gradient(180deg, #fff3d1 0%, var(--color-eclipse-gold) 55%, var(--color-eclipse-gold-soft) 100%)",
                 WebkitBackgroundClip: "text",
                 backgroundClip: "text",
                 color: "transparent",
@@ -186,7 +222,7 @@ export function FinalScreen() {
           )}
         </div>
 
-        {hitos.length > 0 && <Hitos hitos={hitos} onVerPerfil={setPerfilAbierto} />}
+        {hitos.length > 0 && <Hitos hitos={hitos} onVerPerfil={setPerfilAbierto} derrota={derrota} />}
 
         {origen === "online" && recompensa && <PanelRecompensa r={recompensa} />}
 
@@ -195,11 +231,15 @@ export function FinalScreen() {
             <motion.button
               onClick={otraPartida.accion}
               className="rounded-sm border px-9 py-3 font-display text-sm tracking-wide"
-              style={{
-                borderColor: "color-mix(in srgb, var(--color-eclipse-gold) 65%, transparent)",
-                color: "#1a1206",
-                background: "linear-gradient(180deg, #f3d98a, var(--color-eclipse-gold))",
-              }}
+              style={
+                derrota
+                  ? { borderColor: "rgba(196,127,79,0.6)", color: "#1d1008", background: "linear-gradient(180deg, #e2ab83, #b06a3c)" }
+                  : {
+                      borderColor: "color-mix(in srgb, var(--color-eclipse-gold) 65%, transparent)",
+                      color: "#1a1206",
+                      background: "linear-gradient(180deg, #f3d98a, var(--color-eclipse-gold))",
+                    }
+              }
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ opacity: { duration: 0.6, delay: 5.6 } }}
@@ -212,9 +252,8 @@ export function FinalScreen() {
             onClick={volverAlInicio}
             className="rounded-sm border px-9 py-3 font-display text-sm tracking-wide"
             style={{
-              borderColor:
-                "color-mix(in srgb, var(--color-eclipse-gold) 65%, transparent)",
-              color: "var(--color-eclipse-gold)",
+              borderColor: derrota ? "rgba(196,127,79,0.6)" : "color-mix(in srgb, var(--color-eclipse-gold) 65%, transparent)",
+              color: derrota ? COBRE : "var(--color-eclipse-gold)",
             }}
             initial={{ opacity: 0 }}
             animate={{ opacity: otraPartida ? 1 : [0.6, 1, 0.6] }}
@@ -278,11 +317,12 @@ function PanelRecompensa({ r }: { r: Recompensa }) {
 }
 
 /** Lo que más destacó de cada jugador: una tarjeta por jugador. */
-function Hitos({ hitos, onVerPerfil }: { hitos: HitoFinal[]; onVerPerfil: (id: string) => void }) {
+function Hitos({ hitos, onVerPerfil, derrota }: { hitos: HitoFinal[]; onVerPerfil: (id: string) => void; derrota: boolean }) {
   return (
     <div className="flex w-full max-w-3xl flex-col items-center gap-3">
       <motion.p
-        className="text-[10px] uppercase tracking-[0.3em] text-[color:var(--color-eclipse-gold)]"
+        className="text-[10px] uppercase tracking-[0.3em]"
+        style={{ color: derrota ? COBRE : "var(--color-eclipse-gold)" }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.6, delay: 4.2 }}
@@ -357,9 +397,12 @@ function TarjetaHito({ hito, indice, onVerPerfil }: { hito: HitoFinal; indice: n
 function TarjetaGanador({ raza, texto, derrota }: { raza: Raza; texto: string; derrota: boolean }) {
   const [volteada, setVolteada] = useState(false);
   const cara = {
-    borderColor: `var(${raza.colorVar})`,
     background: "linear-gradient(180deg, rgba(20,16,10,0.94), rgba(8,8,16,0.96))",
-    boxShadow: `0 0 0 4px rgba(232,196,104,0.35), 0 0 38px color-mix(in srgb, var(${raza.colorVar}) 65%, transparent), 0 12px 30px rgba(0,0,0,0.6)`,
+    // Solo el borde del color de la raza (sin aro alrededor); en la derrota, su brillo más débil.
+    borderColor: `var(${raza.colorVar})`,
+    boxShadow: derrota
+      ? `0 0 28px color-mix(in srgb, var(${raza.colorVar}) 35%, transparent), 0 12px 30px rgba(0,0,0,0.7)`
+      : `0 0 38px color-mix(in srgb, var(${raza.colorVar}) 65%, transparent), 0 12px 30px rgba(0,0,0,0.6)`,
     backfaceVisibility: "hidden" as const,
     WebkitBackfaceVisibility: "hidden" as const,
   };
@@ -396,15 +439,20 @@ function TarjetaGanador({ raza, texto, derrota }: { raza: Raza; texto: string; d
               className="absolute -inset-4 rounded-full"
               style={{ background: `radial-gradient(circle, color-mix(in srgb, var(${raza.colorVar}) 45%, transparent) 0%, transparent 68%)` }}
             />
-            <img src={raza.logo} alt={`Emblema de ${raza.nombre}`} className="relative h-full w-full object-contain" />
+            <img
+              src={raza.logo}
+              alt={`Emblema de ${raza.nombre}`}
+              className="relative h-full w-full object-contain"
+              style={derrota ? { filter: "saturate(0.85)" } : undefined}
+            />
           </div>
           <p className="text-center font-display text-2xl leading-tight tracking-wide" style={{ color: `var(${raza.colorVar})` }}>
             {raza.nombre}
           </p>
           <p className="text-center text-xs text-[color:var(--color-parchment-dim)]">han abierto el Portal</p>
           <span
-            className="vic-p vic-latir mt-1 text-[10px] uppercase tracking-[0.2em] text-[color:var(--color-eclipse-gold)]"
-            style={{ position: "relative", "--dur": "2.2s" } as CSSProperties}
+            className="vic-p vic-latir mt-1 text-[10px] uppercase tracking-[0.2em]"
+            style={{ position: "relative", "--dur": "2.2s", color: derrota ? COBRE : "var(--color-eclipse-gold)" } as CSSProperties}
           >
             Toca para leer ↻
           </span>

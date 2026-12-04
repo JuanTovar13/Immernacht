@@ -16,6 +16,7 @@ import {
   fichasDe,
   jugadorActual,
   movimientosLegales,
+  movimientosBloqueados,
   premioActual,
   debeRomper,
   puedeSacar,
@@ -161,6 +162,8 @@ export function DigitalGameScreen() {
   const esIA = jugador?.tipo === "ia" || turnoTomado;
   /** ¿Este dispositivo controla el turno actual? (en local, cualquier jugador humano) */
   const esMio = !enLinea || (!!jugador && misRazas.includes(jugador.raza));
+  /** En línea sin raza: solo mira la partida. */
+  const espectador = enLinea && misRazas.length === 0;
   const puedoJugar = !esIA && esMio;
   const nombreTurno = jugador ? (nombres[jugador.raza] ?? "Jugador") : "";
   /** Giro del tablero: en línea, la raza propia queda abajo a la derecha. */
@@ -265,6 +268,7 @@ export function DigitalGameScreen() {
   const raza = jugador.raza;
   const color = COLOR_TABLERO[raza];
   const destinos = seleccion ? movs.filter((m) => m.fichaId === seleccion) : [];
+  const bloqueados = seleccion ? movimientosBloqueados(partida, seleccion) : [];
 
   const moverA = (m: Movimiento) => {
     audioManager.playSfxBoton();
@@ -374,11 +378,17 @@ export function DigitalGameScreen() {
         <IconoSalida />
       </button>
 
-      <div className="relative flex h-full w-full flex-col landscape:flex-row">
+      {espectador && (
+        <div className="pointer-events-none absolute left-1/2 top-3 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[11px] tracking-wide text-[color:var(--color-parchment-dim)] sm:top-5 sm:px-4 sm:py-1.5 sm:text-xs">
+          👁 Espectador
+        </div>
+      )}
+
+      <div className="relative flex h-full w-full flex-col ancha:flex-row">
         {/* Tablero (en vertical deja libre la franja de arriba para los botones de las esquinas;
             en horizontal, el lado izquierdo para el botón de Salir) */}
         <div
-          className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-2 portrait:pt-14 landscape:p-3 landscape:pl-14 sm:portrait:pt-[4.5rem] sm:landscape:pl-[4.5rem]"
+          className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-2 alta:pt-14 ancha:p-3 ancha:pl-14 sm:alta:pt-[4.5rem] sm:ancha:pl-[4.5rem]"
           style={{ containerType: "size" }}
         >
           <div
@@ -400,6 +410,7 @@ export function DigitalGameScreen() {
               movibles={movibles}
               seleccion={seleccion}
               destinos={destinos}
+              bloqueados={bloqueados}
               baseActiva={sacarDisponible}
               derrumbes={partida.derrumbes}
               fortalezas={fortalezasActivas(partida)}
@@ -425,7 +436,7 @@ export function DigitalGameScreen() {
         </div>
 
         {/* Panel de control */}
-        <div className="flex shrink-0 flex-col gap-3 px-4 pb-4 pt-1 landscape:w-80 landscape:justify-center landscape:pb-4 landscape:pt-16 sm:landscape:pt-20 lg:landscape:w-96">
+        <div className="flex shrink-0 flex-col gap-3 px-4 pb-4 pt-1 ancha:w-80 ancha:justify-center ancha:pb-4 ancha:pt-16 sm:ancha:pt-20 lg:ancha:w-96">
           {partida.global && <EfectoGlobalActivo efecto={partida.global} jugadores={partida.jugadores.length} />}
           <div className="flex items-center justify-between gap-2">
             <motion.div
@@ -503,7 +514,7 @@ export function DigitalGameScreen() {
           {/* Crónica */}
           <div
             ref={cronicaRef}
-            className="hidden max-h-40 flex-col overflow-y-auto rounded-sm border border-white/5 bg-black/20 px-2 py-1.5 landscape:flex sm:flex"
+            className="hidden max-h-40 flex-col overflow-y-auto rounded-sm border border-white/5 bg-black/20 px-2 py-1.5 ancha:flex sm:flex"
           >
             {partida.log.slice(-30).map((e) => (
               <p key={e.id} className="py-0.5 text-[11px] leading-snug" style={{ color: e.raza ? COLOR_TABLERO[e.raza].claro : "var(--color-muted)" }}>
@@ -534,11 +545,11 @@ export function DigitalGameScreen() {
 
 
       <InfoModal open={salirAbierto} onClose={() => setSalirAbierto(false)}>
-        <h3 className="mb-3 text-center font-display text-lg text-[color:var(--color-eclipse-gold)]">¿Abandonar la partida?</h3>
+        <h3 className="mb-3 text-center font-display text-lg text-[color:var(--color-eclipse-gold)]">{espectador ? "¿Dejar de mirar?" : "¿Abandonar la partida?"}</h3>
         <p className="text-center text-sm text-[color:var(--color-parchment-dim)]">
-          {enLinea ? "Saldrás de la sala y un bot jugará por ti." : "Se perderá el progreso de esta partida."}
+          {espectador ? "Saldrás de la sala." : enLinea ? "Saldrás de la sala y un bot jugará por ti." : "Se perderá el progreso de esta partida."}
         </p>
-        {enLinea && (
+        {enLinea && !espectador && (
           <p className="mt-2 text-center text-xs text-[color:var(--color-muted)]">
             No ganarás esquirlas ni logros de esta partida. Si abandonas 3 partidas en menos de 20 minutos, no podrás jugar en línea durante 15 minutos.
           </p>

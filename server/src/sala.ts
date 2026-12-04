@@ -14,6 +14,7 @@ import { castigoDe, recompensarPartida, registrarAbandono } from "./logros";
 import {
   SEGUNDOS_CUENTA,
   SEGUNDOS_ESPERA,
+  MAX_SALA,
   type AccionJuego,
   type Asiento,
   type CodigoError,
@@ -55,6 +56,8 @@ interface EstadoSala {
   abandonaron?: RazaId[];
   /** Desde cuándo está desconectado cada jugador. */
   desconectadoDesde: Record<string, number>;
+  /** Jugadores que el anfitrión sacó de la sala (no pueden volver a entrar). */
+  expulsados?: string[];
   actividad: number;
   /** Jugadores que marcaron "Listo" en la sala de espera. */
   listos: string[];
@@ -78,11 +81,12 @@ const ESPERA_DESCONECTADO = 10_000;
 const EVENTO_HUMANO = 30_000;
 /** Los eventos de las máquinas se cierran solos (da tiempo a leerlos). */
 const EVENTO_MAQUINA = 9_000;
+/** Si el anfitrión lleva tanto tiempo desconectado, la sala pasa a otro jugador conectado. */
+const ESPERA_ANFITRION = 30_000;
 /** Quien sigue desconectado tanto tiempo cuando termina la partida, la abandonó. */
 const AUSENCIA_ABANDONO = 60_000;
 /** Una sala sin nadie conectado se borra tras este tiempo. */
 const CADUCIDAD = 24 * 60 * 60 * 1000;
-const MAX_JUGADORES = 4;
 
 function asientosIniciales(): Record<RazaId, Asiento> {
   return { humanos: { tipo: "libre" }, elfos: { tipo: "libre" }, enanos: { tipo: "libre" }, nomuertos: { tipo: "libre" } };
@@ -150,7 +154,7 @@ export class Sala extends DurableObject<Env> {
     e.actividad = Date.now();
     const yo = (ws.deserializeAttachment() as { jugadorId?: string } | null)?.jugadorId;
 
-    if (msg.t === "hola") return this.hola(ws, msg.jugadorId, msg.nombre, msg.token);
+    if (msg.t === "hola") return this.hola(ws, msg.jugadorId, msg.nombre, msg.token, msg.espectar === true);
     if (!yo) return this.error(ws, "invalido", "Primero hay que identificarse.");
 
     switch (msg.t) {
@@ -165,7 +169,8 @@ export class Sala extends DurableObject<Env> {
       case "listo":
         if (e.partida) return;
         e.listos = e.listos.filter((id) => id !== yo);
-        if (msg.valor) e.listos.push(yo);
+        // Solo quien tiene raza juega: los demás no votan.
+        if (msg.valor && this.razaDe(yo)) e.listos.push(yo);
         return this.cambio();
       case "proponerCambio":
         return this.proponerCambio(ws, yo, msg.raza);
@@ -183,7 +188,9 @@ export class Sala extends DurableObject<Env> {
       case "volverASala":
         return this.volverASala(yo);
       case "cambiarAsiento":
-        return this.cambiarAsiento(ws, yo, msg.raza);
+        return this.cambiarAsiento(ws, yo, msg.raza, msg.a);
+      case "expulsar":
+        return this.expulsar(ws, yo, msg.jugadorId);
       case "empezar":
         return this.empezar(ws, yo);
       case "accion":
@@ -209,14 +216,14 @@ export class Sala extends DurableObject<Env> {
     this.cerrados.add(ws);
     if (!e || !yo) return;
     // Puede tener otra pestaña abierta: solo cuenta como desconectado si no queda ninguna.
-    if (!this.conectados().has(yo)) e.desconectadoDesde[yo] = Date.now();
+    if (!this.conectados().has(yo) && e.jugadores.some((j) => j.id === yo)) e.desconectadoDesde[yo] = Date.now();
     e.actividad = Date.now();
     await this.cambio();
   }
 
   /* ---------------- Sala de espera ---------------- */
 
-  private async hola(ws: WebSocket, jugadorId: string, nombreCrudo: string, token?: string) {
+  private async hola(ws: WebSocket, jugadorId: string, nombreCrudo: string, token: string | undefined, espectar: boolean) {
     const e = this.estado!;
     const nombre = String(nombreCrudo ?? "").trim().slice(0, 20);
     if (!jugadorId || typeof jugadorId !== "string" || jugadorId.length > 64 || !nombre) {
@@ -224,6 +231,7 @@ export class Sala extends DurableObject<Env> {
     }
     // Con sesión, sus partidas cuentan para el podio de sus grupos y para sus logros.
     const cuenta = this.env.DB ? await leerSesion(token, this.env.SESSION_SECRET, this.env.DB).catch(() => null) : null;
+    if (e.expulsados?.includes(jugadorId)) return this.cerrarCon(ws, "expulsado", "El anfitrión te sacó de esta sala.");
     const existente = e.jugadores.find((j) => j.id === jugadorId);
     if (!existente && this.env.DB) {
       // Quien abandonó muchas partidas seguidas no puede entrar a salas nuevas por un rato.
@@ -236,11 +244,12 @@ export class Sala extends DurableObject<Env> {
     if (existente) {
       existente.nombre = nombre;
     } else {
-      if (e.partida) return this.cerrarCon(ws, "ya-empezo", "La partida de esta sala ya empezó.");
-      if (e.jugadores.length >= MAX_JUGADORES) return this.cerrarCon(ws, "llena", "La sala está llena.");
+      if (e.jugadores.length >= MAX_SALA) return this.cerrarCon(ws, "llena", "La sala está llena.");
+      // Con una partida en curso solo se entra a mirarla (y hay que confirmarlo antes).
+      if (e.partida && e.partida.fase !== "fin" && !espectar) return this.cerrarCon(ws, "ya-empezo", "Ya hay una partida en curso en esta sala.");
       e.jugadores.push({ id: jugadorId, nombre });
-      // Se sienta solo en el primer asiento libre.
-      const libre = ORDEN_RAZAS.find((r) => e.asientos[r].tipo === "libre");
+      // Se sienta solo en el primer asiento libre (si no hay, queda sin raza y mira la partida).
+      const libre = e.partida ? undefined : ORDEN_RAZAS.find((r) => e.asientos[r].tipo === "libre");
       if (libre) e.asientos[libre] = { tipo: "humano", jugadorId };
     }
     if (!e.anfitrion) e.anfitrion = jugadorId;
@@ -342,9 +351,10 @@ export class Sala extends DurableObject<Env> {
   private revisarCuenta() {
     const e = this.estado!;
     const conectados = this.conectados();
-    const presentes = e.jugadores.filter((j) => conectados.has(j.id));
+    // Solo votan quienes tienen raza: los demás mirarán la partida.
+    const presentes = e.jugadores.filter((j) => conectados.has(j.id) && this.razaDe(j.id));
     const activos = ORDEN_RAZAS.filter((r) => e.asientos[r].tipo === "humano" || e.asientos[r].tipo === "ia");
-    const valida = !e.partida && activos.length >= 2 && presentes.some((j) => this.razaDe(j.id));
+    const valida = !e.partida && activos.length >= 2 && presentes.length > 0;
     const listos = presentes.filter((j) => e.listos.includes(j.id)).length;
     const ahora = Date.now();
     const arrancar = (segundos: number, corta: boolean) => {
@@ -374,14 +384,50 @@ export class Sala extends DurableObject<Env> {
     return (e.cuentaFin ?? e.cuentaDesde + SEGUNDOS_CUENTA * 1000) + MARGEN_CUENTA;
   }
 
-  private async cambiarAsiento(ws: WebSocket, yo: string, raza: RazaId) {
+  /** El anfitrión saca a un jugador de la sala de espera (p. ej. alguien que se fue y ocupa un lugar). */
+  private async expulsar(ws: WebSocket, yo: string, otro: string) {
+    const e = this.estado!;
+    if (e.anfitrion !== yo) return this.error(ws, "no-permitido", "Solo el anfitrión puede sacar jugadores.");
+    if (e.partida) return this.error(ws, "no-permitido", "No se puede sacar a nadie durante la partida.");
+    if (otro === yo || !e.jugadores.some((j) => j.id === otro)) return;
+    this.soltar(otro);
+    this.olvidarPropuestas(otro);
+    this.desmarcar(otro);
+    e.jugadores = e.jugadores.filter((j) => j.id !== otro);
+    if (e.cuentas) delete e.cuentas[otro];
+    delete e.desconectadoDesde[otro];
+    e.expulsados = [...(e.expulsados ?? []), otro];
+    // Si tiene la sala abierta, se le avisa y se cierra su conexión.
+    for (const s of this.ctx.getWebSockets()) {
+      if ((s.deserializeAttachment() as { jugadorId?: string } | null)?.jugadorId !== otro) continue;
+      this.cerrados.add(s);
+      this.cerrarCon(s, "expulsado", "El anfitrión te sacó de esta sala.");
+    }
+    await this.cambio();
+  }
+
+  /** Si el anfitrión se fue (desconectado hace rato), la sala pasa al primer jugador conectado. */
+  private revisarAnfitrion() {
+    const e = this.estado!;
+    const conectados = this.conectados();
+    if (e.anfitrion && conectados.has(e.anfitrion)) return;
+    const desde = e.anfitrion ? e.desconectadoDesde[e.anfitrion] : undefined;
+    const sigueEnSala = !!e.anfitrion && e.jugadores.some((j) => j.id === e.anfitrion);
+    if (sigueEnSala && (desde === undefined || Date.now() - desde < ESPERA_ANFITRION)) return;
+    const nuevo = e.jugadores.find((j) => conectados.has(j.id));
+    if (nuevo) e.anfitrion = nuevo.id;
+  }
+
+  private async cambiarAsiento(ws: WebSocket, yo: string, raza: RazaId, destino?: "libre" | "ia" | "nadie") {
     const e = this.estado!;
     if (e.partida) return;
     if (e.anfitrion !== yo) return this.error(ws, "no-permitido", "Solo el anfitrión puede cambiar los asientos.");
     const a = e.asientos[raza];
     if (!a || a.tipo === "humano") return;
-    const siguiente: Record<"libre" | "ia" | "nadie", Asiento> = { libre: { tipo: "ia" }, ia: { tipo: "nadie" }, nadie: { tipo: "libre" } };
-    e.asientos[raza] = siguiente[a.tipo];
+    const siguiente: Record<"libre" | "ia" | "nadie", "libre" | "ia" | "nadie"> = { libre: "ia", ia: "nadie", nadie: "libre" };
+    const tipo = destino === "libre" || destino === "ia" || destino === "nadie" ? destino : siguiente[a.tipo];
+    if (tipo === a.tipo) return;
+    e.asientos[raza] = { tipo };
     // Cambió la mesa: si había cuenta regresiva, vuelve a empezar.
     this.cancelarCuenta();
     await this.cambio();
@@ -535,6 +581,12 @@ export class Sala extends DurableObject<Env> {
         return;
       }
     }
+    const anfitrion = e.anfitrion;
+    this.revisarAnfitrion();
+    if (e.anfitrion !== anfitrion) {
+      await this.cambio();
+      return;
+    }
     const auto = this.automatica();
     if (auto && auto.cuando <= ahora + 20) {
       const nueva = aplicar(e.partida!, auto.accion);
@@ -554,7 +606,10 @@ export class Sala extends DurableObject<Env> {
     if (!e) return;
     const auto = this.automatica();
     const caduca = e.actividad + CADUCIDAD;
-    const proxima = Math.min(auto?.cuando ?? caduca, this.finCuenta() ?? caduca, caduca);
+    // Si el anfitrión está desconectado, revisar cuando se cumpla su espera (para pasar la sala a otro).
+    const desdeAnfitrion = e.anfitrion && !this.conectados().has(e.anfitrion) ? e.desconectadoDesde[e.anfitrion] : undefined;
+    const pasoAnfitrion = desdeAnfitrion !== undefined ? desdeAnfitrion + ESPERA_ANFITRION + 50 : caduca;
+    const proxima = Math.min(auto?.cuando ?? caduca, this.finCuenta() ?? caduca, caduca, pasoAnfitrion);
     await this.ctx.storage.setAlarm(Math.max(Date.now() + 10, proxima));
   }
 
@@ -590,7 +645,10 @@ export class Sala extends DurableObject<Env> {
 
   /** Guarda, avisa a todos y programa lo siguiente. */
   private async cambio() {
-    if (this.estado) this.revisarCuenta();
+    if (this.estado) {
+      this.revisarAnfitrion();
+      this.revisarCuenta();
+    }
     await this.cargarPerfiles();
     await this.registrarSiTermino();
     await this.guardar();

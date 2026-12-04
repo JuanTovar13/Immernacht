@@ -7,6 +7,7 @@ import { useDigitalStore } from "../game/digital/store";
 import { COLOR_TABLERO } from "../game/digital/board";
 import type { TipoJugador } from "../game/digital/engine";
 import { audioManager } from "../audio/audioManager";
+import { BotonVolverEsquina } from "../components/cuenta/piezas";
 
 type Asiento = TipoJugador | "nadie";
 
@@ -52,7 +53,7 @@ export function DigitalSetupScreen() {
       <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 140px 40px rgba(0,0,0,0.75)" }} />
 
       <div className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-none">
-        <div className="relative mx-auto flex min-h-full w-full max-w-lg flex-col items-center justify-center gap-7 px-5 py-10">
+        <div className="relative mx-auto flex min-h-full w-full max-w-lg flex-col items-center justify-center gap-7 px-5 pb-10 pt-20">
           <div className="text-center">
             <h2 className="font-display text-xl tracking-wide text-[color:var(--color-parchment)]">Versión digital</h2>
             <p className="mx-auto mt-2 max-w-xs text-xs text-[color:var(--color-muted)] sm:text-sm">
@@ -116,18 +117,16 @@ export function DigitalSetupScreen() {
             >
               Abrir el Portal
             </motion.button>
-            <button
-              onClick={() => {
-                audioManager.playSfxBoton();
-                irA("preparacion");
-              }}
-              className="py-2 text-xs text-[color:var(--color-muted)]"
-            >
-              Volver
-            </button>
           </div>
         </div>
       </div>
+
+      <BotonVolverEsquina
+        onClick={() => {
+          audioManager.playSfxBoton();
+          irA("preparacion");
+        }}
+      />
     </div>
   );
 }

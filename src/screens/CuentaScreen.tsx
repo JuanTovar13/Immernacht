@@ -9,7 +9,6 @@ import {
   Avatar,
   BOTON_PRINCIPAL,
   BOTON_SECUNDARIO,
-  BotonFoto,
   BotonVolverEsquina,
   CAMPO,
   ESTILO_PRINCIPAL,
@@ -226,38 +225,43 @@ function BotonGoogle() {
 
 /* ---------------- Con sesión ---------------- */
 
-/** Tu foto (tócala para cambiarla), tu nombre y el enlace a tu perfil. */
+/** Tu foto, tu nombre y los enlaces a tu perfil y tus logros. */
 function MiTarjeta() {
   const usuario = useCuenta((s) => s.usuario);
   const irA = useGameStore((s) => s.irA);
   if (!usuario) return null;
   return (
     <div className="flex items-center gap-3 rounded-md border border-white/10 bg-black/25 px-4 py-3">
-      <BotonFoto foto={usuario.foto} nombre={usuario.nombre} tam={52} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-display text-base text-[color:var(--color-parchment)]">{usuario.nombre}</p>
-        {usuario.lema && <p className="truncate text-[11px] italic text-[color:var(--color-parchment-dim)]">“{usuario.lema}”</p>}
+      <Avatar foto={usuario.foto} nombre={usuario.nombre} tam={56} borde="color-mix(in srgb, var(--color-eclipse-gold) 60%, transparent)" />
+      {/* El nombre arriba y los botones debajo: así el nombre no se queda sin espacio en pantallas estrechas. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-display text-base text-[color:var(--color-parchment)]">{usuario.nombre}</p>
+          {usuario.lema && <p className="truncate text-[11px] italic text-[color:var(--color-parchment-dim)]">“{usuario.lema}”</p>}
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => {
+              audioManager.playSfxBoton();
+              irA("perfil");
+            }}
+            className={`${BOTON_SECUNDARIO} flex-1 px-3 py-1.5`}
+            style={ESTILO_SECUNDARIO}
+          >
+            Perfil
+          </button>
+          <button
+            onClick={() => {
+              audioManager.playSfxBoton();
+              irA("logros");
+            }}
+            className={`${BOTON_SECUNDARIO} flex-1 px-3 py-1.5`}
+            style={ESTILO_SECUNDARIO}
+          >
+            Logros
+          </button>
+        </div>
       </div>
-      <button
-        onClick={() => {
-          audioManager.playSfxBoton();
-          irA("perfil");
-        }}
-        className={`${BOTON_SECUNDARIO} shrink-0 px-3 py-2`}
-        style={ESTILO_SECUNDARIO}
-      >
-        Perfil
-      </button>
-      <button
-        onClick={() => {
-          audioManager.playSfxBoton();
-          irA("logros");
-        }}
-        className={`${BOTON_SECUNDARIO} shrink-0 px-3 py-2`}
-        style={ESTILO_SECUNDARIO}
-      >
-        Logros
-      </button>
     </div>
   );
 }

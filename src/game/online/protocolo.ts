@@ -50,6 +50,8 @@ export interface PropuestaCambio {
 export const SEGUNDOS_CUENTA = 3;
 /** Segundos de espera cuando alguien está listo (con más de un jugador en la sala). */
 export const SEGUNDOS_ESPERA = 30;
+/** Personas en una sala: 4 juegan (una por raza) y el resto mira la partida. */
+export const MAX_SALA = 8;
 
 /** Acciones de juego (las mismas del modo local). */
 export type AccionJuego =
@@ -60,19 +62,27 @@ export type AccionJuego =
 
 /** Del jugador al servidor. */
 export type MensajeCliente =
-  /** `token`: sesión de la cuenta de Google, si la hay (para el podio). */
-  | { t: "hola"; jugadorId: string; nombre: string; token?: string }
+  /**
+   * `token`: sesión de la cuenta, si la hay (para el podio).
+   * `espectar`: entra aunque haya una partida en curso, para mirarla (sin él, el servidor responde "ya-empezo").
+   */
+  | { t: "hola"; jugadorId: string; nombre: string; token?: string; espectar?: boolean }
   | { t: "elegirRaza"; raza: RazaId }
   | { t: "soltarRaza" }
-  /** Solo el anfitrión: cambia un asiento sin jugador (libre → máquina → cerrado). */
-  | { t: "cambiarAsiento"; raza: RazaId }
+  /**
+   * Solo el anfitrión: cambia un asiento sin jugador a `a` (libre, bot o cerrado).
+   * Sin `a` (versiones anteriores de la app) va al siguiente: libre → bot → cerrado → libre.
+   */
+  | { t: "cambiarAsiento"; raza: RazaId; a?: "libre" | "ia" | "nadie" }
   | { t: "empezar" }
-  /** Marca o desmarca "Listo". Si todos lo están, empieza la cuenta regresiva. */
+  /** Marca o desmarca "Listo" (solo quien tiene raza). Si todos lo están, empieza la cuenta regresiva. */
   | { t: "listo"; valor: boolean }
   /** Propone intercambiar razas con quien ocupa ese asiento. */
   | { t: "proponerCambio"; raza: RazaId }
   | { t: "responderCambio"; de: string; aceptar: boolean }
   | { t: "cancelarCambio" }
+  /** Solo el anfitrión, antes de empezar: saca a un jugador de la sala (no puede volver a entrar en ella). */
+  | { t: "expulsar"; jugadorId: string }
   /** Tras la victoria: la sala vuelve a la selección de razas. */
   | { t: "volverASala" }
   | { t: "accion"; accion: AccionJuego }
@@ -85,8 +95,11 @@ export type MensajeServidor =
   /** Solo a quien la ganó: esquirlas y logros de la partida que terminó. */
   | { t: "recompensa"; recompensa: Recompensa };
 
-/** "castigo": abandonó demasiadas partidas seguidas y no puede entrar a salas por un rato. */
-export type CodigoError = "no-existe" | "llena" | "ya-empezo" | "invalido" | "no-permitido" | "castigo";
+/**
+ * "ya-empezo": hay una partida en curso (se puede volver a entrar como espectador).
+ * "castigo": abandonó demasiadas partidas seguidas y no puede entrar a salas por un rato.
+ */
+export type CodigoError = "no-existe" | "llena" | "ya-empezo" | "invalido" | "no-permitido" | "castigo" | "expulsado";
 
 /** Letras sin las que se confunden (sin I, O, 0, 1). */
 export const ALFABETO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -111,7 +124,7 @@ export interface Usuario extends PerfilBreve {
   raza: RazaId | null;
   /** Nombre de usuario con el que entra (solo las cuentas con contraseña). */
   usuario: string | null;
-  /** La foto es una subida desde la app (se puede quitar). */
+  /** Siempre false: ya no se suben fotos desde la app (queda por compatibilidad). */
   fotoPropia: boolean;
   /** Esquirlas Lunares. */
   esquirlas: number;
@@ -172,7 +185,5 @@ export const MIN_CLAVE = 8;
 export const MAX_CLAVE = 128;
 export const MAX_LEMA = 60;
 export const MAX_AMIGOS = 200;
-/** Tamaño máximo de una foto de perfil ya reducida (bytes). */
-export const MAX_FOTO = 200_000;
 /** Texto que hay que escribir para borrar la cuenta. */
 export const FRASE_BORRAR = "BORRAR MI CUENTA";

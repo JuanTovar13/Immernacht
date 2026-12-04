@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { createContext, memo, useContext, useState, type CSSProperties } from "react";
+import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { RAZAS, type RazaId } from "../../game/types";
 import { useAjustes } from "../../game/ajustes";
 import { COLOR_DEBILITADO } from "./IconoDebilitado";
@@ -43,6 +43,8 @@ interface BoardProps {
   movibles: Set<string>;
   seleccion: string | null;
   destinos: Movimiento[];
+  /** Casillas a las que la ficha seleccionada llegaría con un dado pero no puede ir: se marcan en rojo. */
+  bloqueados?: { valor: number; destino: number }[];
   baseActiva: boolean;
   derrumbes: Derrumbe[];
   fortalezas: Fortaleza[];
@@ -82,14 +84,15 @@ const ID_BRILLO_SEL = "brillo-sel";
 const idBrillo = (raza: RazaId) => `brillo-${raza}`;
 
 export function Board(props: BoardProps) {
-  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null } = props;
+  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, bloqueados = [], baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null } = props;
   const bajoRendimiento = useAjustes((s) => s.bajoRendimiento);
   const lugares = useLugares(fichas);
   const fichaSel = fichas.find((f) => f.id === seleccion);
 
   return (
     <GiroVista.Provider value={giro}>
-      <div className="relative h-full w-full select-none" role="img" aria-label="Tablero de Immernacht">
+      {/* containerType: la ventanita de movimientos se mide en proporción al tablero (cqw) */}
+      <div className="relative h-full w-full select-none" style={{ containerType: "size" }} role="img" aria-label="Tablero de Immernacht">
         {/* Capa fija: se pinta una vez (solo cambia si cambian las razas en juego o el giro) */}
         <TableroFijo activas={razasEnJuego.join(",")} giro={giro} sinRefugios={sinRefugios} alLado={dadosEnBases} />
 
@@ -147,6 +150,58 @@ export function Board(props: BoardProps) {
             {/* Base clicable para sacar ficha (encima de las fichas para que sea fácil de tocar) */}
             {baseActiva && <BaseActiva raza={turno} onClick={onBase} alBorde={dadosEnBases} />}
 
+            {/* Casillas a las que no puede ir con algún dado: en rojo, tachadas (no se pueden tocar) */}
+            {fichaSel &&
+              bloqueados.map((b) => {
+                const poly = poligonoCasilla(fichaSel.raza, b.destino);
+                const c = puntoFicha(fichaSel.raza, b.destino, fichaSel.n);
+                return (
+                  <g key={`bloq-${b.destino}`} style={{ pointerEvents: "none" }}>
+                    <motion.polygon
+                      points={pts(poly)}
+                      fill="#e0313d"
+                      stroke="#ff6b6b"
+                      strokeWidth={3}
+                      strokeDasharray="7 5"
+                      strokeLinejoin="round"
+                      initial={{ fillOpacity: 0 }}
+                      animate={{ fillOpacity: [0.18, 0.38, 0.18] }}
+                      transition={{ duration: 1.2, repeat: Infinity }}
+                    />
+                    {/* Una X grande sobre la casilla, y encima el número del dado que no sirve */}
+                    <g transform={`rotate(${-giro} ${c.x} ${c.y})`}>
+                      {[
+                        ["#1a1426", 10],
+                        ["#ff4d4d", 6],
+                      ].map(([color, ancho]) => (
+                        <path
+                          key={color}
+                          d={`M${c.x - 17} ${c.y - 17}L${c.x + 17} ${c.y + 17}M${c.x + 17} ${c.y - 17}L${c.x - 17} ${c.y + 17}`}
+                          stroke={color as string}
+                          strokeWidth={ancho as number}
+                          strokeLinecap="round"
+                        />
+                      ))}
+                      <text
+                        x={c.x}
+                        y={c.y}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontFamily="Cinzel, serif"
+                        fontWeight={700}
+                        fontSize={15}
+                        fill="#fff"
+                        stroke="#1a1426"
+                        strokeWidth={3.5}
+                        paintOrder="stroke"
+                      >
+                        {b.valor}
+                      </text>
+                    </g>
+                  </g>
+                );
+              })}
+
             {/* Casillas a las que puede ir la ficha seleccionada: se ilumina la casilla entera */}
             {fichaSel &&
               destinos.map((m) => {
@@ -186,8 +241,152 @@ export function Board(props: BoardProps) {
               })}
           </g>
         </svg>
+
+        {/* Junto a la ficha elegida, sus jugadas posibles en botones grandes (más fácil que atinarle a la casilla en el móvil) */}
+        <AnimatePresence>
+          {fichaSel && destinos.length > 0 && (
+            <MenuMovimientos
+              key={fichaSel.id}
+              punto={sumar(puntoFicha(fichaSel.raza, fichaSel.rel, fichaSel.n), lugares.get(fichaSel.id) ?? { x: 0, y: 0 })}
+              casillas={[...destinos, ...bloqueados].map((m) => poligonoCasilla(fichaSel.raza, m.destino))}
+              giro={giro}
+              destinos={destinos}
+              onDestino={onDestino}
+            />
+          )}
+        </AnimatePresence>
       </div>
     </GiroVista.Provider>
+  );
+}
+
+const sumar = (a: Punto, b: Punto): Punto => ({ x: a.x + b.x, y: a.y + b.y });
+
+/** Debajo del número solo se aclara lo que no se ve en los dados: el avance de premio y si come. */
+const notaJugada = (m: Movimiento) => (m.capturas ? "⚔ come" : m.opcion === "bono" ? "premio" : null);
+
+interface Caja {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const solape = (a: Caja, b: Caja) =>
+  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+/**
+ * Ventanita junto a la ficha seleccionada con una opción por casilla de destino
+ * (dados iguales llevan al mismo lugar: se muestra una sola). Las casillas siguen
+ * marcadas en el tablero: la ventanita se pone arriba, abajo o a un lado de la
+ * ficha, donde tape menos casillas iluminadas.
+ */
+function MenuMovimientos({
+  punto,
+  casillas,
+  giro,
+  destinos,
+  onDestino,
+}: {
+  punto: Punto;
+  /** Polígonos de las casillas de destino (en coordenadas del tablero, sin girar). */
+  casillas: Punto[][];
+  giro: number;
+  destinos: Movimiento[];
+  onDestino: (m: Movimiento) => void;
+}) {
+  const caja = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; origen: string } | null>(null);
+  const unicas = [...new Map(destinos.map((m) => [m.destino, m])).values()].sort((p, q) => p.valor - q.valor);
+  const clave = `${punto.x},${punto.y},${giro},${unicas.map((m) => m.destino).join()}`;
+
+  useLayoutEffect(() => {
+    const el = caja.current;
+    const tablero = el?.parentElement;
+    if (!el || !tablero) return;
+    // Del sistema del tablero (girado como se ve) a píxeles dentro de su caja.
+    const W = tablero.clientWidth;
+    const H = tablero.clientHeight;
+    const escala = W / (TAM + 20);
+    const ang = (giro * Math.PI) / 180;
+    const c = TAM / 2;
+    const aPx = (p: Punto) => ({
+      x: (c + (p.x - c) * Math.cos(ang) - (p.y - c) * Math.sin(ang) + 10) * escala,
+      y: (c + (p.x - c) * Math.sin(ang) + (p.y - c) * Math.cos(ang) + 10) * escala,
+    });
+    const ficha = aPx(punto);
+    const marcas: Caja[] = casillas.map((poly) => {
+      const ps = poly.map(aPx);
+      const xs = ps.map((p) => p.x);
+      const ys = ps.map((p) => p.y);
+      // Con un margen: el borde iluminado de la casilla tampoco se tapa.
+      return { x: Math.min(...xs) - 4, y: Math.min(...ys) - 4, w: Math.max(...xs) - Math.min(...xs) + 8, h: Math.max(...ys) - Math.min(...ys) + 8 };
+    });
+    // La ficha misma tampoco se tapa (para poder tocarla otra vez y cerrar).
+    const radio = 24 * escala;
+    marcas.push({ x: ficha.x - radio, y: ficha.y - radio, w: 2 * radio, h: 2 * radio });
+
+    // Medidas sin transformaciones (la caja crece al aparecer).
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const sep = radio + 6;
+    const dentro = (x: number, y: number) => ({ x: Math.min(W - 4 - w, Math.max(4, x)), y: Math.min(H - 4 - h, Math.max(4, y)) });
+    // Arriba, abajo y a los lados; luego en diagonal; y si todo está ocupado, un poco más lejos.
+    const opciones = [0, 24, 48].flatMap((extra) => {
+      const d = sep + extra;
+      return [
+        { ...dentro(ficha.x - w / 2, ficha.y - d - h), origen: "bottom" },
+        { ...dentro(ficha.x - w / 2, ficha.y + d), origen: "top" },
+        { ...dentro(ficha.x + d, ficha.y - h / 2), origen: "left" },
+        { ...dentro(ficha.x - d - w, ficha.y - h / 2), origen: "right" },
+        { ...dentro(ficha.x + d * 0.7, ficha.y - d * 0.7 - h), origen: "bottom left" },
+        { ...dentro(ficha.x - d * 0.7 - w, ficha.y - d * 0.7 - h), origen: "bottom right" },
+        { ...dentro(ficha.x + d * 0.7, ficha.y + d * 0.7), origen: "top left" },
+        { ...dentro(ficha.x - d * 0.7 - w, ficha.y + d * 0.7), origen: "top right" },
+      ];
+    });
+    // La que menos tape; a igualdad, la más cercana a la ficha (y en el orden de arriba).
+    let mejor = opciones[0];
+    let menor = Infinity;
+    for (const o of opciones) {
+      const r = { x: o.x, y: o.y, w, h };
+      const tapa = marcas.reduce((t, m) => t + solape(r, m), 0);
+      const lejos = Math.hypot(o.x + w / 2 - ficha.x, o.y + h / 2 - ficha.y);
+      const puntos = tapa * 1000 + lejos;
+      if (puntos < menor - 0.5) {
+        menor = puntos;
+        mejor = o;
+      }
+    }
+    setPos({ left: mejor.x, top: mejor.y, origen: mejor.origen });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave]);
+
+  return (
+    <motion.div
+      ref={caja}
+      className="pointer-events-auto absolute z-20 flex items-stretch gap-[clamp(3px,1.2cqw,6px)] rounded-lg border border-[#fff3c4]/60 bg-[#141020]/90 p-[clamp(3px,1.2cqw,6px)] shadow-[0_6px_20px_rgba(0,0,0,0.6)] backdrop-blur-sm"
+      style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden", transformOrigin: pos?.origen ?? "center" }}
+      initial={{ opacity: 0, scale: 0.8 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.8 }}
+      transition={{ duration: 0.15 }}
+      role="menu"
+      aria-label="Movimientos posibles"
+    >
+      {unicas.map((m) => (
+        <button
+          key={m.destino}
+          role="menuitem"
+          onClick={() => onDestino(m)}
+          className="flex min-h-[clamp(28px,12cqw,44px)] min-w-[clamp(28px,12cqw,44px)] flex-col items-center justify-center rounded-md border border-[#fff3c4]/40 bg-[#ffe9a8]/15 px-[clamp(4px,1.6cqw,8px)] py-0.5 leading-none text-white transition-colors hover:bg-[#ffe9a8]/30 active:bg-[#ffe9a8]/40"
+          aria-label={`Mover ${m.valor} ${m.valor === 1 ? "casilla" : "casillas"}${m.capturas ? " y comer" : ""}`}
+        >
+          <span className="font-display text-[clamp(13px,4.8cqw,18px)] font-bold">{m.valor}</span>
+          {notaJugada(m) && <span className="mt-0.5 text-[9px] uppercase tracking-wider text-[#fff3c4]/80">{notaJugada(m)}</span>}
+        </button>
+      ))}
+    </motion.div>
   );
 }
 
@@ -803,13 +1002,10 @@ function PortalAgitado({ quieto }: { quieto: boolean }) {
         transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
       />
       {!quieto && [0, 1, 2].map((i) => (
-        <motion.div
+        <div
           key={i}
-          className="absolute inset-0 rounded-full border-[3px]"
-          style={{ borderColor: "#eedcff", boxShadow: "0 0 12px #b27fe8, inset 0 0 12px #b27fe8" }}
-          initial={{ scale: 0.2, opacity: 0 }}
-          animate={{ scale: [0.2, 1], opacity: [1, 0] }}
-          transition={{ duration: 1.5, repeat: Infinity, delay: i * 0.5, ease: "easeOut" }}
+          className="onda onda-caja absolute inset-0 rounded-full border-[3px]"
+          style={{ borderColor: "#eedcff", boxShadow: "0 0 12px #b27fe8, inset 0 0 12px #b27fe8", "--dur": "1.5s", "--delay": `${i * 0.5}s` } as CSSProperties}
         />
       ))}
     </motion.div>
@@ -955,6 +1151,7 @@ function FichaToken({
   const ys = camino.map((p) => p.y);
   const pasos = camino.length;
   const enMeta = ficha.rel !== null && ficha.rel >= REL_META_INI;
+  const quieta = useAjustes((s) => s.bajoRendimiento);
 
   return (
     <motion.g
@@ -975,6 +1172,9 @@ function FichaToken({
           transition={{ duration: 1.1, repeat: Infinity }}
         />
       )}
+      {/* Se puede mover: un aro claro (igual para todas las razas, para que no se confunda con
+          su brillo) y una onda que sale de él, como un "tócame". */}
+      {movible && !seleccionada && <MarcaMovible quieta={quieta} />}
       {/* El dibujo de la ficha (y su sombra) siempre derecho, aunque la vista esté girada */}
       <g transform={`rotate(${-giro})`}>
       <motion.g animate={{ scale: seleccionada ? 1.18 : 1 }} transition={{ type: "spring", stiffness: 300, damping: 18 }}>
@@ -1006,6 +1206,31 @@ function FichaToken({
       </g>
      </motion.g>
     </motion.g>
+  );
+}
+
+/** Marca de ficha que se puede mover: aro claro con borde oscuro y una onda que se expande (sin onda en bajo rendimiento). */
+function MarcaMovible({ quieta }: { quieta: boolean }) {
+  return (
+    <g style={{ pointerEvents: "none" }}>
+      {/* La onda con animaciones del propio SVG: tamaño y opacidad comparten un solo reloj, así
+          al reiniciar vuelve chica y opaca a la vez (con framer-motion se alcanzaba a ver grande un instante). */}
+      {!quieta && (
+        <circle r={22} fill="none" stroke="#fff3c4" strokeWidth={3} opacity={0}>
+          <animate attributeName="r" values="22;34" dur="1.3s" repeatCount="indefinite" calcMode="spline" keySplines="0.2 0.6 0.4 1" />
+          <animate attributeName="opacity" values="0.9;0" dur="1.3s" repeatCount="indefinite" calcMode="spline" keySplines="0.2 0.6 0.4 1" />
+        </circle>
+      )}
+      <circle r={22} fill="none" stroke="#1a1426" strokeWidth={5} opacity={0.7} />
+      <motion.circle
+        r={22}
+        fill="none"
+        stroke="#fff3c4"
+        strokeWidth={2.5}
+        animate={quieta ? undefined : { opacity: [1, 0.55, 1] }}
+        transition={{ duration: 1.3, repeat: Infinity }}
+      />
+    </g>
   );
 }
 

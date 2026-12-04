@@ -5,9 +5,9 @@ import { MAX_CLAVE, MAX_LEMA, MIN_CLAVE, type PerfilPublico } from "../game/onli
 import { ORDEN_RAZAS, RAZAS, type RazaId } from "../game/types";
 import { audioManager } from "../audio/audioManager";
 import {
+  Avatar,
   BOTON_PRINCIPAL,
   BOTON_SECUNDARIO,
-  BotonFoto,
   BotonVolverEsquina,
   CAMPO,
   ESTILO_PRINCIPAL,
@@ -21,7 +21,7 @@ import { Esquirlas, Vitrina } from "../components/cuenta/Insignias";
 /** Tu perfil: foto, nombre, lema, raza favorita, contraseña y cerrar sesión. */
 export function PerfilScreen() {
   const irA = useGameStore((s) => s.irA);
-  const { usuario, guardarPerfil, quitarFoto, cerrarSesion, perfil, cargarLogros } = useCuenta();
+  const { usuario, guardarPerfil, cerrarSesion, perfil, cargarLogros } = useCuenta();
   const [nombre, setNombre] = useState(usuario?.nombre ?? "");
   const [lema, setLema] = useState(usuario?.lema ?? "");
   const [raza, setRaza] = useState<RazaId | null>(usuario?.raza ?? null);
@@ -80,21 +80,8 @@ export function PerfilScreen() {
       <ErrorCuenta />
 
       <div className="flex w-full flex-col items-center gap-2">
-        <BotonFoto foto={usuario.foto} nombre={usuario.nombre} tam={104} />
-        <div className="flex gap-3 text-[11px] text-[color:var(--color-muted)]">
-          <span>Toca la foto para cambiarla</span>
-          {usuario.fotoPropia && (
-            <button
-              onClick={() => {
-                audioManager.playSfxBoton();
-                void quitarFoto();
-              }}
-              className="underline-offset-2 hover:underline"
-            >
-              Quitar foto
-            </button>
-          )}
-        </div>
+        <Avatar foto={usuario.foto} nombre={usuario.nombre} tam={104} borde="color-mix(in srgb, var(--color-eclipse-gold) 60%, transparent)" />
+        <p className="max-w-xs text-center text-[11px] text-[color:var(--color-muted)]">Pronto podrás conseguir otras fotos de perfil con tus Esquirlas Lunares.</p>
         {usuario.usuario && <p className="text-[11px] text-[color:var(--color-muted)]">Usuario: @{usuario.usuario}</p>}
       </div>
 

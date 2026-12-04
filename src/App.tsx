@@ -11,6 +11,7 @@ import { OnlineScreen, leerCodigoDelEnlace } from "./screens/OnlineScreen";
 import { CuentaScreen } from "./screens/CuentaScreen";
 import { PerfilScreen } from "./screens/PerfilScreen";
 import { LogrosScreen } from "./screens/LogrosScreen";
+import { DeslizadorLogros } from "./components/DeslizadorLogros";
 import { leerGrupoDelEnlace, useCuenta } from "./game/cuenta";
 import { ControlesFlotantes, PanelAjustes } from "./components/ControlesAjustes";
 import { PanelReglas } from "./components/ReglasJuego";
@@ -38,7 +39,11 @@ function App() {
           transition={{ duration: 0.45, ease: "easeInOut" }}
         >
           {estado === "inicio" && <IntroScreen />}
-          {estado === "preparacion" && <PreparationScreen />}
+          {estado === "preparacion" && (
+            <DeslizadorLogros>
+              <PreparationScreen />
+            </DeslizadorLogros>
+          )}
           {estado === "partida" && <GameScreen />}
           {estado === "evento" && <EventRevealScreen />}
           {estado === "final" && <FinalScreen />}

@@ -19,32 +19,14 @@ import { audioManager } from "../audio/audioManager";
 import { BotonVolverEsquina, ErrorCuenta, FondoCuenta } from "../components/cuenta/piezas";
 import { Esquirlas, IconoEsquirla, Insignia, colorLogro } from "../components/cuenta/Insignias";
 
-/** Todos los logros: los ganados, lo que falta para el siguiente nivel y cómo conseguir el resto. */
+/** Pantalla de logros (desde el perfil y Grupos y Amigos). */
 export function LogrosScreen() {
   const irA = useGameStore((s) => s.irA);
-  const { usuario, logros, cargarLogros, guardarVitrina, marcarLogrosVistos } = useCuenta();
-  /** Los que eran nuevos al abrir la pantalla (se siguen marcando aunque ya se avisó al servidor). */
-  const [nuevos, setNuevos] = useState<Set<string> | null>(null);
+  const usuario = useCuenta((s) => s.usuario);
 
   useEffect(() => {
     audioManager.playMusicaAmbiental("/audio/musica/intro-loop.mp3");
-    void cargarLogros();
-  }, [cargarLogros]);
-
-  useEffect(() => {
-    if (!logros || nuevos) return;
-    setNuevos(new Set(logros.logros.filter((l) => !l.visto).map((l) => l.id)));
-    void marcarLogrosVistos();
-  }, [logros, nuevos, marcarLogrosVistos]);
-
-  const ganados = useMemo(() => new Map<string, LogroGanado>((logros?.logros ?? []).map((l) => [l.id, l])), [logros]);
-  const vitrina = logros?.vitrina ?? [];
-
-  const fijar = (id: string) => {
-    audioManager.playSfxBoton();
-    const siguiente = vitrina.includes(id) ? vitrina.filter((x) => x !== id) : vitrina.length < MAX_VITRINA ? [...vitrina, id] : null;
-    if (siguiente) void guardarVitrina(siguiente);
-  };
+  }, []);
 
   const volver = (
     <BotonVolverEsquina
@@ -58,7 +40,47 @@ export function LogrosScreen() {
   );
 
   return (
-    <FondoCuenta esquina={volver}>
+    <FondoCuenta esquina={volver} ancho>
+      <ContenidoLogros activo />
+    </FondoCuenta>
+  );
+}
+
+/**
+ * Todos los logros: los ganados, lo que falta para el siguiente nivel y cómo conseguir el resto.
+ * Solo con `activo` se cargan del servidor y se marcan como vistos (el panel deslizable del
+ * menú lo monta antes de que se abra).
+ */
+export function ContenidoLogros({ activo }: { activo: boolean }) {
+  const { usuario, logros, cargarLogros, guardarVitrina, marcarLogrosVistos } = useCuenta();
+  /** Los que eran nuevos al abrir la lista (se siguen marcando aunque ya se avisó al servidor). */
+  const [nuevos, setNuevos] = useState<Set<string> | null>(null);
+  const [pedidos, setPedidos] = useState(false);
+
+  useEffect(() => {
+    if (!activo) return;
+    setNuevos(null);
+    setPedidos(false);
+    void cargarLogros().then(() => setPedidos(true));
+  }, [activo, cargarLogros]);
+
+  useEffect(() => {
+    if (!activo || !pedidos || !logros || nuevos) return;
+    setNuevos(new Set(logros.logros.filter((l) => !l.visto).map((l) => l.id)));
+    void marcarLogrosVistos();
+  }, [activo, pedidos, logros, nuevos, marcarLogrosVistos]);
+
+  const ganados = useMemo(() => new Map<string, LogroGanado>((logros?.logros ?? []).map((l) => [l.id, l])), [logros]);
+  const vitrina = logros?.vitrina ?? [];
+
+  const fijar = (id: string) => {
+    audioManager.playSfxBoton();
+    const siguiente = vitrina.includes(id) ? vitrina.filter((x) => x !== id) : vitrina.length < MAX_VITRINA ? [...vitrina, id] : null;
+    if (siguiente) void guardarVitrina(siguiente);
+  };
+
+  return (
+    <>
       <h2 className="mb-1 text-center font-display text-xl tracking-wide text-[color:var(--color-eclipse-gold)]">Logros</h2>
       <ErrorCuenta />
 
@@ -73,7 +95,7 @@ export function LogrosScreen() {
         <p className="mb-3 text-center text-xs text-[color:var(--color-parchment-dim)]">Inicia sesión para ganar logros y Esquirlas Lunares.</p>
       )}
 
-      <div className="mb-4 w-full rounded-md border border-white/10 bg-black/25 px-3 py-2.5 text-[11px] leading-relaxed text-[color:var(--color-parchment-dim)]">
+      <div className="mb-4 w-full max-w-md rounded-md border border-white/10 bg-black/25 px-3 py-2.5 text-[11px] leading-relaxed text-[color:var(--color-parchment-dim)]">
         Se ganan en partidas <b>en línea</b> con al menos otra persona, jugadas hasta el final. Cada día, la primera partida da{" "}
         <b>{BONO_DIARIO}</b> esquirlas y las primeras {PARTIDAS_PAGADAS_DIA} dan <b>{PAGO_PARTIDA}</b> ({PAGO_VICTORIA} si ganas).
         {usuario && <> Toca la estrella de un logro para mostrarlo en tu perfil (hasta {MAX_VITRINA}).</>}
@@ -84,8 +106,8 @@ export function LogrosScreen() {
       ) : (
         <div className="flex w-full flex-col gap-5">
           {CATEGORIAS.map((c) => (
-            <section key={c.id} className="flex flex-col gap-2">
-              <h3 className="text-[10px] uppercase tracking-[0.25em] text-[color:var(--color-eclipse-gold)]">{c.nombre}</h3>
+            <section key={c.id} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <h3 className="text-[10px] uppercase tracking-[0.25em] text-[color:var(--color-eclipse-gold)] sm:col-span-2">{c.nombre}</h3>
               {LOGROS.filter((l) => l.categoria === c.id).map((l) => (
                 <TarjetaLogro
                   key={l.id}
@@ -96,13 +118,14 @@ export function LogrosScreen() {
                   enVitrina={vitrina.includes(l.id)}
                   puedeFijar={!!usuario && (vitrina.includes(l.id) || vitrina.length < MAX_VITRINA)}
                   onFijar={() => fijar(l.id)}
+                  conDatos={!!logros}
                 />
               ))}
             </section>
           ))}
         </div>
       )}
-    </FondoCuenta>
+    </>
   );
 }
 
@@ -114,7 +137,9 @@ function TarjetaLogro({
   enVitrina,
   puedeFijar,
   onFijar,
+  conDatos,
 }: {
+  conDatos: boolean;
   logro: DefLogro;
   ganado?: LogroGanado;
   progreso?: number;
@@ -129,15 +154,18 @@ function TarjetaLogro({
   const color = colorLogro(l);
 
   // Incremental: lo que lleva desde el nivel actual hacia el siguiente.
+  // De una sola vez: de 0 a la meta (ganado = completo). Sin sesión no hay progreso que mostrar.
   let barra: { desde: number; hasta: number; valor: number } | null = null;
   if (incremental && progreso !== undefined) {
     barra = { desde: umbral(l.base!, nivel), hasta: umbral(l.base!, nivel + 1), valor: progreso };
+  } else if (!incremental && l.meta && !oculto && (progreso !== undefined || ganado || conDatos)) {
+    barra = { desde: 0, hasta: l.meta, valor: ganado ? l.meta : Math.min(progreso ?? 0, l.meta) };
   }
   const premio = incremental ? esquirlasNivel(nivel + 1) : ESQUIRLAS_DIFICULTAD[l.dificultad ?? "facil"];
 
   return (
     <div
-      className="flex items-center gap-3 rounded-md border px-3 py-2.5"
+      className="flex min-w-0 items-center gap-3 rounded-md border px-3 py-2.5"
       style={{
         borderColor: ganado ? `color-mix(in srgb, ${color} 45%, transparent)` : "rgba(255,255,255,0.08)",
         background: ganado ? `linear-gradient(90deg, color-mix(in srgb, ${color} 10%, rgba(10,10,18,0.85)), rgba(8,8,16,0.85))` : "rgba(0,0,0,0.25)",
@@ -160,7 +188,9 @@ function TarjetaLogro({
               />
             </div>
             <span className="shrink-0 text-[10px] tabular-nums text-[color:var(--color-parchment-dim)]">
-              {barra.valor} / {barra.hasta} {l.unidad}
+              {l.record && !ganado ? "Mejor: " : ""}
+              {barra.valor} / {barra.hasta}
+              {l.unidad ? ` ${l.unidad}` : ""}
             </span>
           </div>
         )}

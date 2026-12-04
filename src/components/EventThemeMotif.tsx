@@ -68,13 +68,10 @@ function CelestialMotif() {
 
       {/* Ondas expansivas, como un pulso divino repetido */}
       {[0, 1, 2].map((i) => (
-        <motion.div
+        <div
           key={`ring${i}`}
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border"
-          style={{ borderColor: "var(--celestial-bright)" }}
-          initial={{ width: 20, height: 20, opacity: 0.6 }}
-          animate={{ width: "160vw", height: "160vw", opacity: 0 }}
-          transition={{ duration: 3, delay: i * 1, repeat: Infinity, ease: "easeOut" }}
+          className="onda onda-centro absolute left-1/2 top-1/2 rounded-full border"
+          style={{ width: "160vw", height: "160vw", borderColor: "var(--celestial-bright)", "--dur": "3s", "--delay": `${i}s` } as CSSProperties}
         />
       ))}
 
@@ -296,12 +293,10 @@ function ArcanoMotif() {
 
       {/* Ondas de distorsión repetidas */}
       {[0, 1, 2].map((i) => (
-        <motion.div
+        <div
           key={`ripple${i}`}
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{ width: 10, height: 10, border: "1px solid var(--arcano-glow)" }}
-          animate={{ scale: [1, 22], opacity: [0.6, 0] }}
-          transition={{ duration: 2.8, delay: i * 0.9, repeat: Infinity, ease: "easeOut" }}
+          className="onda onda-centro absolute left-1/2 top-1/2 rounded-full"
+          style={{ width: 220, height: 220, border: "1px solid var(--arcano-glow)", "--dur": "2.8s", "--delay": `${i * 0.9}s` } as CSSProperties}
         />
       ))}
 

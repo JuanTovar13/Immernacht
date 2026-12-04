@@ -657,9 +657,10 @@ function devolverABase(f: Ficha) {
 /**
  * Come a la ficha `v` (vuelve a su base). Devuelve el premio para quien la comió
  * (más si estaba marcada) y lo que retrocede por sus espinas (0 si no tenía).
+ * Comerse una ficha con coraza no da premio (aunque estuviera marcada): solo el castigo.
  */
 function comer(p: Partida, v: Ficha): { premio: number; espinas: number } {
-  const premio = BONO_CAPTURA + (v.marca?.extra ?? 0);
+  const premio = v.espinas ? 0 : BONO_CAPTURA + (v.marca?.extra ?? 0);
   // El botín del Portal se cobra una sola vez: comida una, las demás quedan libres.
   if (v.marca?.botin) for (const f of fichasDe(p, v.raza)) if (f.marca?.botin) f.marca = null;
   const espinas = v.espinas?.n ?? 0;
@@ -673,16 +674,24 @@ function herirConEspinas(p: Partida, autor: Ficha | undefined, n: number) {
   if (!autor || n <= 0) return;
   const antes = autor.rel;
   desplazar(p, autor, -n);
-  if (autor.rel !== antes) registrar(p, `¡La coraza de hierro hiere a la ficha de los ${nombre(autor.raza)}, que retrocede ${casillas(n)}!`, autor.raza);
+  registrar(
+    p,
+    autor.rel !== antes
+      ? `¡La coraza de hierro hiere a la ficha de los ${nombre(autor.raza)}, que retrocede ${casillas(n)} y se queda sin premio!`
+      : `La coraza de hierro deja a los ${nombre(autor.raza)} sin premio.`,
+    autor.raza
+  );
 }
 
 /**
  * Ataca a las fichas rivales que haya en la casilla `idx` (nunca en Salidas ni Refugios).
- * `autor` es la ficha que ataca (recibe las espinas). Devuelve cuántas comió y el premio de cada una.
+ * `autor` es la ficha que ataca (recibe las espinas). Devuelve cuántas comió y los premios
+ * que ganó (las fichas con coraza no dan premio: puede haber menos premios que comidas).
  */
 function atacar(p: Partida, atacante: RazaId, idx: number, autor?: Ficha): { n: number; premios: number[] } {
   if (sinCapturas(p, idx)) return { n: 0, premios: [] };
   const premios: number[] = [];
+  let n = 0;
   let espinas = 0;
   for (const f of ocupantes(p, idx)) {
     if (f.raza === atacante) continue;
@@ -693,10 +702,10 @@ function atacar(p: Partida, atacante: RazaId, idx: number, autor?: Ficha): { n: 
     }
     if (f.marca?.botin) contar(p, atacante, "botinesComidos");
     const c = comer(p, f);
-    premios.push(c.premio);
+    n += 1;
+    if (c.premio > 0) premios.push(c.premio);
     espinas = Math.max(espinas, c.espinas);
   }
-  const n = premios.length;
   est(p, atacante).comidas += n;
   if (n >= 2) contar(p, atacante, "dobleCosecha");
   if (n > 0) {
@@ -837,6 +846,30 @@ function movimientosSinObligacion(p: Partida): Movimiento[] {
     }
   }
   return res;
+}
+
+/**
+ * Casillas a las que la ficha llegaría con un dado (o la suma) pero no puede ir
+ * (fortaleza, derrumbe, casilla llena…). Solo las que existen en el tablero y no
+ * coinciden con un destino válido: se marcan en rojo para que se entienda qué dado no sirve.
+ */
+export function movimientosBloqueados(p: Partida, fichaId: string): { valor: number; destino: number }[] {
+  if (p.fase !== "mover" || !p.dados) return [];
+  const f = p.fichas.find((x) => x.id === fichaId);
+  if (!f || f.rel === null || inmovil(p, f)) return [];
+  const [d0, d1] = p.dados;
+  const valores: number[] = [];
+  if (!p.usados[0] && d0 > 0) valores.push(d0);
+  if (!p.usados[1] && d1 > 0) valores.push(d1);
+  if (!p.usados[0] && !p.usados[1] && d0 > 0 && d1 > 0) valores.push(d0 + d1);
+  const validos = new Set(movimientosLegales(p).filter((m) => m.fichaId === fichaId).map((m) => m.destino));
+  const res = new Map<number, { valor: number; destino: number }>();
+  for (const valor of valores) {
+    const destino = f.rel + valor;
+    if (destino > REL_MAX || validos.has(destino)) continue;
+    res.set(destino, { valor, destino });
+  }
+  return [...res.values()];
 }
 
 function hayAcciones(p: Partida) {
@@ -1013,8 +1046,10 @@ export function sacarFicha(prev: Partida): Partida {
     registrar(p, `¡Al salir, los ${nombre(j.raza)} se comen una ficha de los ${nombre(victima.raza)}!`, j.raza);
     herirConEspinas(p, ficha, c.espinas);
     sincronizarFortalezas(p);
-    p.bonos.push({ valor: c.premio, motivo: "captura" });
-    return entrarBono(p, "continuar");
+    if (c.premio > 0) {
+      p.bonos.push({ valor: c.premio, motivo: "captura" });
+      return entrarBono(p, "continuar");
+    }
   }
   return continuar(p);
 }
@@ -1603,7 +1638,7 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
       if (comidas) {
         for (const valor of premios) p.bonos.push({ valor, motivo: "captura" });
         const total = premios.reduce((a, b) => a + b, 0);
-        detalle.push(`Al caer se come ${comidas === 1 ? "1 ficha" : `${comidas} fichas`}: premio de ${total} casillas.`);
+        detalle.push(`Al caer se come ${comidas === 1 ? "1 ficha" : `${comidas} fichas`}: ${total ? `premio de ${total} casillas` : "sin premio, por la coraza de hierro"}.`);
       }
       return {
         resumen: `La ficha de ${los(raza)} retrocede ${casillas(Math.abs(n))}${comidas ? " y se come lo que hay donde cae" : ""}.`,
@@ -1646,8 +1681,8 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
         const c = comer(p, victima);
         est(p, raza).comidas += 1;
         herirConEspinas(p, enBase, c.espinas);
-        p.bonos.push({ valor: c.premio, motivo: "captura" });
-        detalle.push(`Al salir se come una ficha de ${los(victima.raza)}: premio de ${c.premio} casillas.`);
+        if (c.premio > 0) p.bonos.push({ valor: c.premio, motivo: "captura" });
+        detalle.push(`Al salir se come una ficha de ${los(victima.raza)}: ${c.premio ? `premio de ${c.premio} casillas` : "sin premio, por la coraza de hierro"}.`);
       }
       if (mod > 0) {
         desplazar(p, objetivo, 1);
@@ -1673,7 +1708,7 @@ function resolverEvento(p: Partida, evento: EventoDef, j: Jugador): Resolucion {
       objetivo.espinas = { turnos: 2, n };
       if (efectoPropio !== "neutral") detalle.push(`Las espinas hacen retroceder ${casillas(n)}${MAS[efectoPropio]}.`);
       efectoEn("espinas");
-      return { resumen: `Durante 2 turnos, quien se coma la ficha de ${los(raza)} retrocede ${casillas(n)}.`, detalle };
+      return { resumen: `Durante 2 turnos, quien se coma la ficha de ${los(raza)} retrocede ${casillas(n)} y no gana premio.`, detalle };
     }
     case "destierro-arcano":
     case "tierra-hostil": {
@@ -1783,7 +1818,7 @@ export function textoEvento(evento: EventoDef, e: EfectoMatriz, extremos?: { ade
         ? [S("Tu ficha queda marcada 2 turnos: quien se la coma gana 10 casillas más de premio.")]
         : [S("Tu ficha "), N(m > 0 ? "avanza 1 casilla" : "retrocede 1 casilla", e), S(" y queda marcada 2 turnos: quien se la coma gana 10 casillas más de premio.")];
     case "coraza-de-hierro":
-      return [S("Durante 2 turnos, quien se coma tu ficha retrocede "), N(casillas(5 + m), e), S(".")];
+      return [S("Durante 2 turnos, quien se coma tu ficha retrocede "), N(casillas(5 + m), e), S(" y no gana premio.")];
     case "destierro-arcano":
     case "tierra-hostil":
       if (m > 0) return [S("Tu ficha no puede entrar en un Refugio durante tu próximo turno; si está en uno, "), N("sale 1 casilla hacia delante", e), S(".")];

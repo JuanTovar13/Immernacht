@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import type { CSSProperties } from "react";
 
 export function VictoryBurst() {
   return (
@@ -14,13 +15,10 @@ export function VictoryBurst() {
 
       {/* Ondas expansivas doradas repetidas */}
       {[0, 1, 2, 3].map((i) => (
-        <motion.div
+        <div
           key={i}
-          className="pointer-events-none absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 rounded-full border"
-          style={{ borderColor: "var(--color-eclipse-gold)" }}
-          initial={{ width: 20, height: 20, opacity: 0.7 }}
-          animate={{ width: "180vw", height: "180vw", opacity: 0 }}
-          transition={{ duration: 3.2, delay: i * 0.9, repeat: Infinity, ease: "easeOut" }}
+          className="onda onda-centro absolute left-1/2 top-[38%] rounded-full border"
+          style={{ width: "180vw", height: "180vw", borderColor: "var(--color-eclipse-gold)", "--dur": "3.2s", "--delay": `${i * 0.9}s` } as CSSProperties}
         />
       ))}
 

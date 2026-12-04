@@ -59,7 +59,7 @@ export function EstadosFicha({ ficha }: { ficha: Ficha }) {
     {/* Espinas: un anillo de púas de hierro alrededor de la ficha */}
       {ficha.espinas && (
         <g>
-          <title>{`coraza de hierro: quien la coma retrocede ${ficha.espinas.n}`}</title>
+          <title>{`coraza de hierro: quien la coma retrocede ${ficha.espinas.n} y no gana premio`}</title>
           {Array.from({ length: 12 }, (_, i) => {
             const a = (i * Math.PI) / 6;
             const r1 = 19;

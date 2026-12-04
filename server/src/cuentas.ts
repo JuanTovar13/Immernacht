@@ -15,9 +15,9 @@
    GET  /api/cuenta               → { usuario, grupos }
    POST /api/cuenta/nombre        { nombre }       → { usuario }
    POST /api/cuenta/perfil        { nombre?, lema?, raza? } → { usuario }
-   POST /api/cuenta/foto          { imagen (data URL) } → { usuario }
-   POST /api/cuenta/foto/quitar                    → { usuario }
-   GET  /api/fotos/:id            → la imagen (ver servirFoto)
+   POST /api/cuenta/foto          → 403 (ya no se suben fotos: se conseguirán con esquirlas)
+   POST /api/cuenta/foto/quitar                    → { usuario } (borra la que se hubiera subido antes)
+   GET  /api/fotos/:id            → 404 (las fotos subidas ya no se muestran)
    GET  /api/perfil/:id           → PerfilPublico
    GET  /api/amigos               → ListaAmigos
    POST /api/amigos/solicitar     { id }           → { relacion }
@@ -35,7 +35,6 @@ import {
   FRASE_BORRAR,
   MAX_AMIGOS,
   MAX_CLAVE,
-  MAX_FOTO,
   MAX_GRUPOS_POR_USUARIO,
   MAX_LEMA,
   MAX_NOMBRE_GRUPO,
@@ -215,19 +214,21 @@ function validarClave(clave: unknown): string {
 
 /* ---------------- Base de datos ---------------- */
 
-/** La foto que se muestra: la subida desde la app (si hay) o la de Google. */
-const FOTO_SQL = (u: string) => `CASE WHEN ${u}.foto_version IS NOT NULL THEN '/api/fotos/' || ${u}.id || '?v=' || ${u}.foto_version ELSE ${u}.foto END`;
-const BREVE_SQL = (u: string) => `${u}.id AS id, ${u}.nombre AS nombre, ${FOTO_SQL(u)} AS foto`;
+/**
+ * Todos tienen la foto predeterminada (la dibuja la app cuando `foto` es null): ni la de Google
+ * ni una subida desde la galería. Las demás fotos de perfil se conseguirán canjeando esquirlas.
+ */
+const BREVE_SQL = (u: string) => `${u}.id AS id, ${u}.nombre AS nombre, NULL AS foto`;
 
 const razaValida = (r: unknown): RazaId | null => (ORDEN_RAZAS as readonly unknown[]).includes(r) ? (r as RazaId) : null;
 
 async function usuarioPorId(db: D1Database, id: string): Promise<Usuario | null> {
   const f = await db
-    .prepare(`SELECT ${BREVE_SQL("u")}, u.lema AS lema, u.raza AS raza, u.usuario AS usuario, u.foto_version AS v, u.esquirlas AS esquirlas FROM usuarios u WHERE u.id = ?`)
+    .prepare(`SELECT ${BREVE_SQL("u")}, u.lema AS lema, u.raza AS raza, u.usuario AS usuario, u.esquirlas AS esquirlas FROM usuarios u WHERE u.id = ?`)
     .bind(id)
-    .first<PerfilBreve & { lema: string | null; raza: string | null; usuario: string | null; v: number | null; esquirlas: number }>();
+    .first<PerfilBreve & { lema: string | null; raza: string | null; usuario: string | null; esquirlas: number }>();
   if (!f) return null;
-  return { id: f.id, nombre: f.nombre, foto: f.foto, lema: f.lema, raza: razaValida(f.raza), usuario: f.usuario, fotoPropia: f.v != null, esquirlas: f.esquirlas ?? 0 };
+  return { id: f.id, nombre: f.nombre, foto: f.foto, lema: f.lema, raza: razaValida(f.raza), usuario: f.usuario, fotoPropia: false, esquirlas: f.esquirlas ?? 0 };
 }
 
 async function relacion(db: D1Database, yo: string | null, otro: string): Promise<RelacionAmistad> {
@@ -271,40 +272,6 @@ export async function perfilesDe(db: D1Database, ids: string[]): Promise<PerfilB
     .bind(...ids)
     .all<PerfilBreve>();
   return results;
-}
-
-/** Las fotos de perfil subidas desde la app. La URL lleva la versión, así que se guardan en caché para siempre. */
-export async function servirFoto(db: D1Database, id: string, cabeceras: Record<string, string>): Promise<Response> {
-  const f = await db.prepare("SELECT tipo, datos FROM fotos WHERE usuario_id = ?").bind(id).first<{ tipo: string; datos: ArrayBuffer }>();
-  if (!f) return new Response("No encontrado", { status: 404, headers: cabeceras });
-  return new Response(new Uint8Array(f.datos), {
-    headers: {
-      ...cabeceras,
-      "Content-Type": f.tipo,
-      "Cache-Control": "public, max-age=31536000, immutable",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
-}
-
-/** Comprueba que la imagen sea de verdad un JPEG, PNG o WebP (por sus primeros bytes). */
-function leerImagen(dataUrl: unknown): { tipo: string; datos: Uint8Array } {
-  const m = typeof dataUrl === "string" ? /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl) : null;
-  if (!m) throw new ErrorApi(400, "La imagen no es válida.");
-  let datos: Uint8Array;
-  try {
-    datos = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
-  } catch {
-    throw new ErrorApi(400, "La imagen no es válida.");
-  }
-  if (datos.length > MAX_FOTO) throw new ErrorApi(413, "La imagen es demasiado grande.");
-  const empieza = (...b: number[]) => b.every((x, i) => datos[i] === x);
-  const ok =
-    (m[1] === "image/jpeg" && empieza(0xff, 0xd8, 0xff)) ||
-    (m[1] === "image/png" && empieza(0x89, 0x50, 0x4e, 0x47)) ||
-    (m[1] === "image/webp" && empieza(0x52, 0x49, 0x46, 0x46) && datos[8] === 0x57 && datos[9] === 0x45);
-  if (!ok) throw new ErrorApi(400, "La imagen no es válida.");
-  return { tipo: m[1], datos };
 }
 
 async function gruposDe(db: D1Database, usuarioId: string): Promise<GrupoResumen[]> {
@@ -392,9 +359,10 @@ export async function apiCuentas(req: Request, env: EnvCuentas, ruta: string): P
       throw e instanceof ErrorApi ? e : new ErrorApi(401, "Credencial no válida.");
     });
     // La primera vez se crea con el nombre de Google; después se respeta el que haya elegido.
+    // La foto de Google no se usa ni se guarda (se borra la que se hubiera guardado antes).
     await db
-      .prepare("INSERT INTO usuarios (id, nombre, foto, creado) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET foto = excluded.foto")
-      .bind(g.sub, g.nombre, g.foto, Date.now())
+      .prepare("INSERT INTO usuarios (id, nombre, foto, creado) VALUES (?, ?, NULL, ?) ON CONFLICT(id) DO UPDATE SET foto = NULL")
+      .bind(g.sub, g.nombre, Date.now())
       .run();
     return entrar(db, g.sub, env.SESSION_SECRET);
   }
@@ -537,13 +505,8 @@ export async function apiCuentas(req: Request, env: EnvCuentas, ruta: string): P
   }
 
   if (ruta === "/api/cuenta/foto" && req.method === "POST") {
-    const yo = await exigirSesion(req, env);
-    const { tipo, datos } = leerImagen((await cuerpo<{ imagen: string }>(req)).imagen);
-    await db.batch([
-      db.prepare("INSERT INTO fotos (usuario_id, tipo, datos) VALUES (?, ?, ?) ON CONFLICT(usuario_id) DO UPDATE SET tipo = excluded.tipo, datos = excluded.datos").bind(yo, tipo, datos),
-      db.prepare("UPDATE usuarios SET foto_version = ? WHERE id = ?").bind(Date.now(), yo),
-    ]);
-    return { usuario: await usuarioPorId(db, yo) };
+    await exigirSesion(req, env);
+    throw new ErrorApi(403, "Ya no se pueden subir fotos de perfil: pronto podrás conseguirlas con Esquirlas Lunares.");
   }
 
   if (ruta === "/api/cuenta/foto/quitar" && req.method === "POST") {

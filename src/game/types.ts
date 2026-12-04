@@ -87,7 +87,7 @@ export const EVENTOS: EventoDef[] = [
   { id: "runa-de-la-fortuna", nombre: "Runa de la Fortuna", tipo: "arcano", descripcion: "Las runas favorecen tus próximas tiradas.", efecto: "Durante tus próximos 2 turnos, los dados que saquen 1 o 2 cuentan como 3." },
   // Terrenal
   { id: "tierra-hostil", nombre: "Tierra Hostil", tipo: "terrenal", descripcion: "La tierra tiembla bajo los refugios y te niega su amparo.", efecto: "Tu ficha no puede entrar en un Refugio durante tu próximo turno; si está en uno, sale 1 casilla hacia atrás." },
-  { id: "coraza-de-hierro", nombre: "Coraza de Hierro", tipo: "terrenal", descripcion: "Placas de hierro afilado cubren tu ficha.", efecto: "Durante 2 turnos, quien se coma tu ficha retrocede 5 casillas." },
+  { id: "coraza-de-hierro", nombre: "Coraza de Hierro", tipo: "terrenal", descripcion: "Placas de hierro afilado cubren tu ficha.", efecto: "Durante 2 turnos, quien se coma tu ficha retrocede 5 casillas y no gana premio." },
   { id: "muralla-de-piedra", nombre: "Muralla de Piedra", tipo: "terrenal", descripcion: "Un muro de roca brota del suelo.", efecto: "En tu casilla se alza una muralla que nadie puede cruzar hasta el final de tu próximo turno." },
 ];
 

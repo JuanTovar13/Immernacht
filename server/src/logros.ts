@@ -26,6 +26,7 @@ import {
   diaDe,
   esquirlasNivel,
   hazanasDePartida,
+  marcasDePartida,
   nivelPara,
   type EstadoLogros,
   type LogroGanado,
@@ -52,7 +53,8 @@ async function revisar(db: D1Database, uid: string): Promise<Revision> {
     db.prepare("SELECT clave, valor FROM contadores WHERE usuario_id = ?").bind(uid),
     db.prepare("SELECT raza FROM usuarios WHERE id = ?").bind(uid),
     db.prepare("SELECT COUNT(*) AS n FROM amistades WHERE a = ?").bind(uid),
-    db.prepare("SELECT COUNT(*) AS n FROM grupos g WHERE g.creador = ?1 AND (SELECT COUNT(*) FROM miembros m WHERE m.grupo_id = g.id) >= 4").bind(uid),
+    // El grupo más grande que creó.
+    db.prepare("SELECT COALESCE(MAX((SELECT COUNT(*) FROM miembros m WHERE m.grupo_id = g.id)), 0) AS n FROM grupos g WHERE g.creador = ?").bind(uid),
     // Partidas válidas con cada amigo; la más alta.
     db
       .prepare(
@@ -105,6 +107,13 @@ async function revisar(db: D1Database, uid: string): Promise<Revision> {
     fiel: favorita ? Number(razas.find((x) => x.raza === favorita)?.n ?? 0) : 0,
     companeros: Number((amigos.results[0] as { n: number }).n),
     rivales: Number((rivales.results[0] as { n: number }).n),
+    "primer-paso": partidas,
+    victoria: victorias,
+    concilio: Number((concilio.results[0] as { n: number }).n),
+    // Mejor marca en una sola partida.
+    masacre: cont["mejor:masacre"] ?? 0,
+    favorito: cont["mejor:favorito"] ?? 0,
+    serpiente: cont["mejor:serpiente"] ?? 0,
   };
   for (const r of ORDEN_RAZAS) progreso[`campeon-${r}`] = victoriasCon(r);
 
@@ -116,7 +125,7 @@ async function revisar(db: D1Database, uid: string): Promise<Revision> {
     cuatro: una(progreso.cuatro >= 4),
     fiel: una(progreso.fiel >= 20),
     companeros: una(progreso.companeros >= 1),
-    concilio: una(Number((concilio.results[0] as { n: number }).n) > 0),
+    concilio: una(progreso.concilio >= 4),
     rivales: una(progreso.rivales >= 10),
     podio: una(primero),
   };
@@ -225,6 +234,11 @@ export async function recompensarPartida(db: D1Database, uid: string, p: Partida
       db.prepare("INSERT INTO contadores (usuario_id, clave, valor) VALUES (?1, ?2, ?3) ON CONFLICT(usuario_id, clave) DO UPDATE SET valor = valor + excluded.valor").bind(uid, clave, v),
     ),
     db.prepare("UPDATE usuarios SET esquirlas = esquirlas + ?1, dia_pago = ?2, pagadas_dia = ?3 WHERE id = ?4").bind(pago, hoy, pagadas + 1, uid),
+    ...Object.entries(marcasDePartida(p, raza))
+      .filter(([, v]) => v > 0)
+      .map(([id, v]) =>
+        db.prepare("INSERT INTO contadores (usuario_id, clave, valor) VALUES (?1, ?2, ?3) ON CONFLICT(usuario_id, clave) DO UPDATE SET valor = MAX(valor, excluded.valor)").bind(uid, `mejor:${id}`, v),
+      ),
   ]);
 
   const { nuevos } = await otorgar(db, uid, [...hazanasDePartida(p, raza), ...extras]);

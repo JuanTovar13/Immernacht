@@ -1,6 +1,6 @@
 /* Botones de la esquina superior derecha: notificaciones y foto de perfil. */
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCuenta } from "../../game/cuenta";
 import { useNovedades } from "../../game/novedades";
 import { useGameStore } from "../../game/store";
@@ -36,6 +36,19 @@ export function BotonNotificaciones() {
   const [abierto, setAbierto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const total = recibidas.length + (nueva ? 1 : 0);
+  /** Cuánto correr la lista a la derecha para que su borde quede pegado al de la pantalla (la campana no es el último botón). */
+  const [corrimiento, setCorrimiento] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!abierto) return;
+    const medir = () => {
+      const r = ref.current?.getBoundingClientRect();
+      if (r) setCorrimiento(Math.max(0, window.innerWidth - 12 - r.right));
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [abierto]);
 
   // Se cierra al tocar fuera.
   useEffect(() => {
@@ -72,8 +85,8 @@ export function BotonNotificaciones() {
           <motion.div
             role="dialog"
             aria-label="Notificaciones"
-            className="absolute right-0 top-full mt-2 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-md border p-3 shadow-2xl"
-            style={{ background: "rgba(9,11,22,0.97)", borderColor: "color-mix(in srgb, var(--color-eclipse-gold) 35%, transparent)" }}
+            className="absolute top-full mt-2 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-md border p-3 shadow-2xl"
+            style={{ right: -corrimiento, background: "rgba(9,11,22,0.97)", borderColor: "color-mix(in srgb, var(--color-eclipse-gold) 35%, transparent)" }}
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4 }}
