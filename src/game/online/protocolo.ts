@@ -36,6 +36,8 @@ export interface VistaSala {
   cuentaRestante?: number | null;
   /** Raza cuyo turno juega un bot porque a su jugador se le acabó el tiempo (hasta que pase el turno). */
   botPor?: RazaId | null;
+  /** Milisegundos que le quedan al jugador de turno para su jugada antes de que un bot la haga (null si no hay límite). */
+  jugadaRestante?: number | null;
   /** Cuentas que juegan la partida en curso, por raza (para los hitos y las solicitudes de amistad). */
   perfiles?: Partial<Record<RazaId, PerfilBreve>>;
 }

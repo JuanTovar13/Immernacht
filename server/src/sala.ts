@@ -628,6 +628,7 @@ export class Sala extends DurableObject<Env> {
   private vista(): VistaSala {
     const e = this.estado!;
     const conectados = this.conectados();
+    const auto = this.automatica();
     return {
       codigo: e.codigo,
       anfitrion: e.anfitrion,
@@ -639,6 +640,7 @@ export class Sala extends DurableObject<Env> {
       cuenta: e.cuentaDesde,
       cuentaRestante: e.cuentaDesde == null ? null : Math.max(0, (this.finCuenta() ?? 0) - MARGEN_CUENTA - Date.now()),
       botPor: e.botPor ?? null,
+      jugadaRestante: auto?.tomar ? Math.max(0, auto.cuando - Date.now()) : null,
       perfiles: e.partida ? (e.perfilesPartida ?? undefined) : undefined,
     };
   }

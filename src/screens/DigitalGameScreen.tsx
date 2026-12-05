@@ -157,6 +157,9 @@ export function DigitalGameScreen() {
    */
   const botOnline = useOnline((s) => s.sala?.botPor ?? null);
   const botPor = enLinea ? botOnline : null;
+  /** En línea: lo que le queda al jugador de turno para su jugada (lo manda el servidor con cada estado). */
+  const salaOnline = useOnline((s) => s.sala);
+  const jugadaRestante = enLinea ? (salaOnline?.jugadaRestante ?? null) : null;
   /** Un bot juega este turno en lugar del jugador. */
   const turnoTomado = !!jugador && jugador.tipo === "humano" && botPor === jugador.raza;
   const esIA = jugador?.tipo === "ia" || turnoTomado;
@@ -467,6 +470,7 @@ export function DigitalGameScreen() {
                 </p>
               </div>
             </motion.div>
+            <RelojTurno restante={jugadaRestante} desde={salaOnline} color={color.claro} />
             <OrdenTurnos razas={partida.jugadores.map((j) => j.raza)} activa={raza} giro={giro} />
           </div>
 
@@ -561,6 +565,42 @@ export function DigitalGameScreen() {
           Sí, salir al inicio
         </button>
       </InfoModal>
+    </div>
+  );
+}
+
+/** Segundos desde los que el reloj del turno se pone rojo. */
+const SEGUNDOS_APURO = 5;
+
+/**
+ * En línea: segundos que le quedan al jugador de turno antes de que un bot juegue por él.
+ * `desde` es el estado del servidor que trajo `restante`: con cada uno se vuelve a contar.
+ */
+function RelojTurno({ restante, desde, color }: { restante: number | null; desde: unknown; color: string }) {
+  const [seg, setSeg] = useState<number | null>(null);
+  useEffect(() => {
+    if (restante === null) {
+      setSeg(null);
+      return;
+    }
+    const fin = Date.now() + restante;
+    const tick = () => setSeg(Math.max(0, Math.ceil((fin - Date.now()) / 1000)));
+    tick();
+    const id = setInterval(tick, 200);
+    return () => clearInterval(id);
+  }, [restante, desde]);
+  if (seg === null) return null;
+  const apuro = seg <= SEGUNDOS_APURO;
+  const tono = apuro ? "#ff6b6b" : color;
+  return (
+    <div
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 font-display text-lg tabular-nums leading-none"
+      style={{ borderColor: tono, color: tono, background: "rgba(10,12,24,0.6)", boxShadow: apuro ? "0 0 12px rgba(255,80,80,0.55)" : undefined }}
+      title="Segundos para jugar antes de que un bot juegue este turno"
+      role="timer"
+      aria-label={`${seg} segundos`}
+    >
+      {seg}
     </div>
   );
 }
