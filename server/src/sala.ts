@@ -56,6 +56,11 @@ interface EstadoSala {
   abandonaron?: RazaId[];
   /** Desde cuándo está desconectado cada jugador. */
   desconectadoDesde: Record<string, number>;
+  /**
+   * Desde cuándo no queda nadie conectado con la partida a medias (la partida está en pausa).
+   * Vuelve a null al anotar el abandono de todos o al volver alguien.
+   */
+  vaciaDesde?: number | null;
   /** Jugadores que el anfitrión sacó de la sala (no pueden volver a entrar). */
   expulsados?: string[];
   actividad: number;
@@ -85,6 +90,8 @@ const EVENTO_MAQUINA = 9_000;
 const ESPERA_ANFITRION = 30_000;
 /** Quien sigue desconectado tanto tiempo cuando termina la partida, la abandonó. */
 const AUSENCIA_ABANDONO = 60_000;
+/** Con la partida en pausa (nadie conectado) tanto tiempo, todos los jugadores la abandonaron. */
+const PAUSA_ABANDONO = 5 * 60_000;
 /** Si una alarma no pudo hacer lo que ya había vencido, se reintenta tras este tiempo. */
 const REINTENTO_ALARMA = 5_000;
 /** Una sala sin nadie conectado se borra tras este tiempo. */
@@ -219,6 +226,8 @@ export class Sala extends DurableObject<Env> {
     if (!e || !yo) return;
     // Puede tener otra pestaña abierta: solo cuenta como desconectado si no queda ninguna.
     if (!this.conectados().has(yo) && e.jugadores.some((j) => j.id === yo)) e.desconectadoDesde[yo] = Date.now();
+    // Se fue el último: la partida queda en pausa (sin jugadas automáticas que nadie vería).
+    if (this.conectados().size === 0 && e.partida && e.partida.fase !== "fin") e.vaciaDesde ??= Date.now();
     e.actividad = Date.now();
     await this.cambio();
   }
@@ -227,6 +236,7 @@ export class Sala extends DurableObject<Env> {
 
   private async hola(ws: WebSocket, jugadorId: string, nombreCrudo: string, token: string | undefined, espectar: boolean) {
     const e = this.estado!;
+    const estabaVacia = this.conectados().size === 0;
     const nombre = String(nombreCrudo ?? "").trim().slice(0, 20);
     if (!jugadorId || typeof jugadorId !== "string" || jugadorId.length > 64 || !nombre) {
       return this.error(ws, "invalido", "Falta tu nombre.");
@@ -260,6 +270,12 @@ export class Sala extends DurableObject<Env> {
     else delete e.cuentas[jugadorId];
     delete e.desconectadoDesde[jugadorId];
     ws.serializeAttachment({ jugadorId });
+    if (estabaVacia && e.partida && e.partida.fase !== "fin") {
+      // La partida estaba en pausa: se reanuda con el tiempo de la jugada (o del evento) completo.
+      e.ultimoCambio = Date.now();
+      if (e.eventoDesde !== null) e.eventoDesde = Date.now();
+    }
+    e.vaciaDesde = null;
     await this.cambio();
   }
 
@@ -540,6 +556,8 @@ export class Sala extends DurableObject<Env> {
     const e = this.estado!;
     const p = e.partida;
     if (!p || p.fase === "fin") return null;
+    // Sin nadie conectado, la partida está en pausa: nadie vería las jugadas (y cada una cuesta una petición).
+    if (this.conectados().size === 0) return null;
     const quien = this.controlador(p);
     const ausente = quien !== null && !this.conectados().has(quien);
     const desdeAusencia = quien ? (e.desconectadoDesde[quien] ?? e.ultimoCambio) : e.ultimoCambio;
@@ -583,6 +601,18 @@ export class Sala extends DurableObject<Env> {
         return;
       }
     }
+    if (e.vaciaDesde != null && e.vaciaDesde + PAUSA_ABANDONO <= ahora + 20) {
+      // Nadie volvió a la partida en pausa: todos la abandonaron.
+      e.vaciaDesde = null;
+      if (e.partida && e.partida.fase !== "fin") {
+        for (const j of e.partida.jugadores) {
+          const a = e.asientos[j.raza];
+          if (a.tipo === "humano") await this.abandono(a.jugadorId, j.raza);
+        }
+      }
+      await this.cambio();
+      return;
+    }
     const anfitrion = e.anfitrion;
     this.revisarAnfitrion();
     if (e.anfitrion !== anfitrion) {
@@ -619,7 +649,8 @@ export class Sala extends DurableObject<Env> {
     const desdeAnfitrion = e.anfitrion && !conectados.has(e.anfitrion) ? e.desconectadoDesde[e.anfitrion] : undefined;
     const hayRelevo = e.jugadores.some((j) => j.id !== e.anfitrion && conectados.has(j.id));
     const pasoAnfitrion = desdeAnfitrion !== undefined && hayRelevo ? desdeAnfitrion + ESPERA_ANFITRION + 50 : caduca;
-    const proxima = Math.min(auto?.cuando ?? caduca, this.finCuenta() ?? caduca, caduca, pasoAnfitrion);
+    const finPausa = e.vaciaDesde != null ? e.vaciaDesde + PAUSA_ABANDONO : caduca;
+    const proxima = Math.min(auto?.cuando ?? caduca, this.finCuenta() ?? caduca, caduca, pasoAnfitrion, finPausa);
     const ahora = Date.now();
     const cuando = trasAlarmaVacia && proxima <= ahora + 20 ? ahora + REINTENTO_ALARMA : Math.max(ahora + 10, proxima);
     await this.ctx.storage.setAlarm(cuando);
