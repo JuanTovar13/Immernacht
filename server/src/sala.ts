@@ -85,6 +85,8 @@ const EVENTO_MAQUINA = 9_000;
 const ESPERA_ANFITRION = 30_000;
 /** Quien sigue desconectado tanto tiempo cuando termina la partida, la abandonó. */
 const AUSENCIA_ABANDONO = 60_000;
+/** Si una alarma no pudo hacer lo que ya había vencido, se reintenta tras este tiempo. */
+const REINTENTO_ALARMA = 5_000;
 /** Una sala sin nadie conectado se borra tras este tiempo. */
 const CADUCIDAD = 24 * 60 * 60 * 1000;
 
@@ -597,20 +599,30 @@ export class Sala extends DurableObject<Env> {
         return;
       }
     }
-    await this.programar();
+    // Esta alarma no cambió nada: si lo pendiente ya venció, no volver a despertar enseguida.
+    await this.programar(true);
   }
 
-  /** Deja programada la próxima alarma (jugada automática o limpieza). */
-  private async programar() {
+  /**
+   * Programa la próxima alarma. `trasAlarmaVacia`: la alarma actual no pudo hacer nada, así que lo
+   * que ya venció se reintenta en un rato y no a los pocos milisegundos (cada alarma cuenta como una
+   * petición en Cloudflare, y un bucle así agotaba el límite diario).
+   */
+  private async programar(trasAlarmaVacia = false) {
     const e = this.estado;
     if (!e) return;
     const auto = this.automatica();
     const caduca = e.actividad + CADUCIDAD;
+    const conectados = this.conectados();
     // Si el anfitrión está desconectado, revisar cuando se cumpla su espera (para pasar la sala a otro).
-    const desdeAnfitrion = e.anfitrion && !this.conectados().has(e.anfitrion) ? e.desconectadoDesde[e.anfitrion] : undefined;
-    const pasoAnfitrion = desdeAnfitrion !== undefined ? desdeAnfitrion + ESPERA_ANFITRION + 50 : caduca;
+    // Sin nadie más conectado no hay a quién pasarla: se revisa cuando alguien se conecte.
+    const desdeAnfitrion = e.anfitrion && !conectados.has(e.anfitrion) ? e.desconectadoDesde[e.anfitrion] : undefined;
+    const hayRelevo = e.jugadores.some((j) => j.id !== e.anfitrion && conectados.has(j.id));
+    const pasoAnfitrion = desdeAnfitrion !== undefined && hayRelevo ? desdeAnfitrion + ESPERA_ANFITRION + 50 : caduca;
     const proxima = Math.min(auto?.cuando ?? caduca, this.finCuenta() ?? caduca, caduca, pasoAnfitrion);
-    await this.ctx.storage.setAlarm(Math.max(Date.now() + 10, proxima));
+    const ahora = Date.now();
+    const cuando = trasAlarmaVacia && proxima <= ahora + 20 ? ahora + REINTENTO_ALARMA : Math.max(ahora + 10, proxima);
+    await this.ctx.storage.setAlarm(cuando);
   }
 
   /* ---------------- Envío ---------------- */
