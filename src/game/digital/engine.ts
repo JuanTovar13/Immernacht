@@ -42,6 +42,71 @@ export const EVENTOS_QUE_FRENAN = [
 /** Turnos de descanso, después de que termina el efecto, antes de poder recibir otro. */
 export const TURNOS_RESPIRO = 2;
 
+/**
+ * Piedad: ayuda oculta contra las rachas de mala suerte. Cada golpe (le comen una ficha, un
+ * evento en su contra, la magia negra, tiros bajos o sin poder mover) suma a su "mala suerte",
+ * que se desvanece poco a poco. Si pasa del umbral y no va ganando con ventaja, durante
+ * `turnos` turnos propios sus dados tienden a salir bien para su situación y el Portal le
+ * manda eventos a favor. Luego no puede volver a activarse en `espera` turnos.
+ * Es un objeto para poder probar variantes en las simulaciones.
+ */
+export const PIEDAD = {
+  activo: true,
+  /** Mala suerte acumulada que activa la piedad. */
+  umbral: 12,
+  /** Al final de cada turno propio, la mala suerte se multiplica por este factor. */
+  decaimiento: 0.85,
+  /** Turnos propios que dura la piedad. */
+  turnos: 2,
+  /** Turnos propios, al terminar, en los que no puede volver a activarse (ni acumula). */
+  espera: 6,
+  /** Probabilidad de que cada tirada con piedad sea la mejor para su situación. */
+  probDados: 0.65,
+  /** Quien va primero con al menos esta ventaja de progreso no recibe piedad. */
+  margenLider: 15,
+  /** Con piedad, probabilidad de evento al terminar su turno. */
+  probEvento: 0.45,
+  /** Con piedad, los eventos a favor pesan esto más y los desfavorables esto menos. */
+  pesoFavor: 3,
+  pesoContra: 0.25,
+  /**
+   * Peso de comer al elegir la tirada con piedad (bajo: va en último lugar). Solo cuenta si se
+   * come una ficha de la raza que va ganando (nunca a otro que también va atrás).
+   */
+  pesoComer: 8,
+  /** Solo medir (para el simulador): acumula y se activa, pero sin efecto en dados ni eventos. */
+  soloMedir: false,
+};
+
+/** Eventos que solo ayudan a quien los recibe (los que busca la piedad). */
+export const EVENTOS_FAVORABLES = [
+  "escudo-de-luz",
+  "simbiosis-de-enredaderas",
+  "tormenta-de-arena",
+  "runa-guardiana",
+  "himno-de-los-angeles",
+  "rafaga-huracanada",
+  "faro-de-la-aurora",
+  "brote-del-bosque",
+  "bendicion-estelar",
+  "runa-de-la-fortuna",
+  "coraza-de-hierro",
+  "muralla-de-piedra",
+];
+/** Eventos que perjudican a quien los recibe (cuentan como mala suerte). */
+export const EVENTOS_DESFAVORABLES = [
+  "maldicion-de-polimorfia",
+  "pantano-de-lianas",
+  "ataque-de-bestia",
+  "estallido-runico",
+  "cadenas-sagradas",
+  "derrumbe-de-rocas",
+  "rastro-de-sangre",
+  "sello-del-cazador",
+  "destierro-arcano",
+  "tierra-hostil",
+];
+
 /** Valor que hay que sacar (en un dado o en la suma) para sacar una ficha de la base. */
 export const VALOR_SALIDA = 5;
 /** Casillas que avanza el premio por comer una ficha. */
@@ -80,6 +145,8 @@ export interface Jugador {
   respiro?: number;
   /** Runa de la Fortuna: turnos propios en los que los dados que sacan 1 o 2 cuentan como 3. */
   fortuna?: number;
+  /** Piedad (oculta): mala suerte acumulada, turnos con piedad y turnos de espera (ver PIEDAD). */
+  suerte?: { mala: number; piedad: number; espera: number };
 }
 
 export interface Ficha {
@@ -204,6 +271,10 @@ export interface Estadisticas {
   maxEnJuego?: number;
   /** 1 si fue el último en avance mientras un rival ya tenía 2 fichas en el carril final. */
   fueUltimo?: number;
+  /** Veces que se le activó la piedad (no se muestra: solo para las simulaciones). */
+  piedades?: number;
+  /** Turnos que jugó con piedad (solo para las simulaciones). */
+  turnosPiedad?: number;
 }
 
 const estadisticasVacias = (): Estadisticas => ({
@@ -256,6 +327,61 @@ function marcarUltimo(p: Partida) {
   if (!avanzado) return;
   const valores = razas.map((r) => ({ r, v: avance(p, r) })).sort((a, b) => a.v - b.v);
   if (valores[0].v < valores[1].v) est(p, valores[0].r).fueUltimo = 1;
+}
+
+/* ---------------- Piedad (oculta) ---------------- */
+
+/** Progreso de una raza: cada ficha suma lo que avanzó desde la base (0 en la base, ~80 en la meta). */
+export function progreso(p: Partida, raza: RazaId): number {
+  return fichasDe(p, raza).reduce((s, f) => s + (f.rel === null ? 0 : f.rel + 5), 0);
+}
+
+/** ¿Va ganando con ventaja clara? (primero en progreso, con al menos PIEDAD.margenLider sobre el segundo) */
+function lider(p: Partida, raza: RazaId): boolean {
+  const otros = p.jugadores.filter((j) => j.raza !== raza).map((j) => progreso(p, j.raza));
+  if (!otros.length) return true;
+  return progreso(p, raza) - Math.max(...otros) >= PIEDAD.margenLider;
+}
+
+function suerteDe(j: Jugador) {
+  return (j.suerte ??= { mala: 0, piedad: 0, espera: 0 });
+}
+
+/** Un golpe de mala suerte para esa raza (no cuenta mientras tiene piedad o está en espera). */
+function malaSuerte(p: Partida, raza: RazaId, n: number) {
+  if (!PIEDAD.activo) return;
+  const j = p.jugadores.find((x) => x.raza === raza);
+  if (!j) return;
+  const s = suerteDe(j);
+  if (s.piedad > 0 || s.espera > 0) return;
+  s.mala += n;
+}
+
+/** ¿Este jugador juega ahora con piedad (con efecto)? */
+function conPiedad(j: Jugador): boolean {
+  return PIEDAD.activo && !PIEDAD.soloMedir && (j.suerte?.piedad ?? 0) > 0;
+}
+
+/** Al terminar su turno: la piedad gasta un turno, la espera también, o la mala suerte se desvanece y puede activarla. */
+function revisarPiedad(p: Partida, j: Jugador) {
+  if (!PIEDAD.activo || p.jugadores.length < 2) return;
+  const s = suerteDe(j);
+  if (s.piedad > 0) {
+    est(p, j.raza).turnosPiedad = (est(p, j.raza).turnosPiedad ?? 0) + 1;
+    s.piedad -= 1;
+    if (s.piedad === 0) s.espera = PIEDAD.espera;
+    return;
+  }
+  if (s.espera > 0) {
+    s.espera -= 1;
+    return;
+  }
+  s.mala *= PIEDAD.decaimiento;
+  if (s.mala >= PIEDAD.umbral && !lider(p, j.raza)) {
+    s.mala = 0;
+    s.piedad = PIEDAD.turnos;
+    est(p, j.raza).piedades = (est(p, j.raza).piedades ?? 0) + 1;
+  }
 }
 
 function copiarEstadisticas(e: Partida["estadisticas"]): Partida["estadisticas"] {
@@ -391,10 +517,13 @@ export interface Movimiento {
 const nombre = (r: RazaId) => RAZAS[r].nombre;
 const RAZAS_IDS = Object.keys(RAZAS) as RazaId[];
 
+/** Copia de un jugador (su suerte también, para no compartirla entre estados). */
+const copiarJugador = (j: Jugador): Jugador => ({ ...j, suerte: j.suerte && { ...j.suerte } });
+
 function clonar(p: Partida): Partida {
   return {
     ...p,
-    jugadores: p.jugadores.map((j) => ({ ...j })),
+    jugadores: p.jugadores.map(copiarJugador),
     fichas: p.fichas.map((f) => ({ ...f })),
     usados: [...p.usados] as [boolean, boolean],
     derrumbes: p.derrumbes.map((d) => ({ ...d })),
@@ -665,6 +794,8 @@ function comer(p: Partida, v: Ficha): { premio: number; espinas: number } {
   if (v.marca?.botin) for (const f of fichasDe(p, v.raza)) if (f.marca?.botin) f.marca = null;
   const espinas = v.espinas?.n ?? 0;
   est(p, v.raza).caidas += 1;
+  // Perder una ficha duele más cuanto más había avanzado.
+  malaSuerte(p, v.raza, 2 + Math.max(0, v.rel ?? 0) / 24);
   devolverABase(v);
   return { premio, espinas };
 }
@@ -887,16 +1018,61 @@ function intentosIniciales(p: Partida, raza: RazaId): number {
 
 /* ---------------- Acciones ---------------- */
 
+/** Lo que valen los dados para mover: con la Runa de la Fortuna un 1 o 2 cuenta como 3; ralentizado, a la mitad. */
+function efectivosDe(j: Jugador, orig: [number, number]): [number, number] {
+  const valor = (v: number) => ((j.fortuna ?? 0) > 0 && v <= 2 ? 3 : v);
+  // Dados a la mitad redondeando hacia arriba (un 1 sigue valiendo 1).
+  return j.maldicion > 0 ? [Math.ceil(valor(orig[0]) / 2), Math.ceil(valor(orig[1]) / 2)] : [valor(orig[0]), valor(orig[1])];
+}
+
+/**
+ * Piedad: la tirada (sin pares) que mejor le viene ahora. Por orden: sacar una ficha si no
+ * tiene ninguna en juego, llevar una ficha al carril final o a un Refugio, avanzar mucho y,
+ * en último lugar, comer una ficha de la raza que va ganando (sin pares, a 11 casillas o menos).
+ */
+function mejorTirada(p: Partida, j: Jugador): [number, number] {
+  let mejor: [number, number] = [tirarDado(), tirarDado()];
+  let mejorPuntaje = -Infinity;
+  const enBase = fichasDe(p, j.raza).some((f) => f.rel === null);
+  const sinJuego = !tieneEnRecorrido(p, j.raza);
+  // La raza (o razas, si empatan) que más ha avanzado: la única a la que la piedad busca comer.
+  const rivales = p.jugadores.filter((x) => x.raza !== j.raza).map((x) => ({ raza: x.raza, v: progreso(p, x.raza) }));
+  const maximo = Math.max(...rivales.map((r) => r.v));
+  const lideres = new Set(rivales.filter((r) => r.v === maximo).map((r) => r.raza));
+  const comeAlLider = (q: Partida, destino: number) =>
+    destino <= REL_ENTRADA && ocupantes(q, loopIndex(j.raza, destino)).some((o) => o.raza !== j.raza && lideres.has(o.raza));
+  for (let a = 1; a <= 6; a++) {
+    for (let b = 1; b <= 6; b++) {
+      if (a === b) continue;
+      const orig: [number, number] = [a, b];
+      const q: Partida = { ...p, dadosOriginales: orig, dados: efectivosDe(j, orig), usados: [false, false], fase: "mover", esPar: false };
+      let puntaje = -100;
+      if (enBase && puedeSacar(q)) puntaje = sinJuego ? 100 : 30;
+      for (const m of movimientosLegales(q)) {
+        const f = q.fichas.find((x) => x.id === m.fichaId)!;
+        let v = m.valor + (m.capturas > 0 && comeAlLider(q, m.destino) ? PIEDAD.pesoComer : 0);
+        if (m.destino >= REL_META_INI) {
+          if (f.rel === null || f.rel < REL_META_INI) v += 25;
+        } else if (casillaSegura(q, loopIndex(j.raza, m.destino)) && !(f.rel !== null && casillaSegura(q, loopIndex(j.raza, f.rel)))) v += 20;
+        puntaje = Math.max(puntaje, v);
+      }
+      puntaje += Math.random() * 0.5;
+      if (puntaje > mejorPuntaje) {
+        mejorPuntaje = puntaje;
+        mejor = orig;
+      }
+    }
+  }
+  return mejor;
+}
+
 export function tirar(prev: Partida): Partida {
   if (prev.fase !== "tirar") return prev;
   const p = clonar(prev);
   const j = jugadorActual(p);
-  const orig: [number, number] = [tirarDado(), tirarDado()];
-  // Runa de la Fortuna: un 1 o un 2 cuenta como 3 para mover (los pares y el 5 de salida usan lo que salió).
-  const valor = (v: number) => ((j.fortuna ?? 0) > 0 && v <= 2 ? 3 : v);
-  const efectivos: [number, number] =
-    // Dados a la mitad redondeando hacia arriba (un 1 sigue valiendo 1).
-    j.maldicion > 0 ? [Math.ceil(valor(orig[0]) / 2), Math.ceil(valor(orig[1]) / 2)] : [valor(orig[0]), valor(orig[1])];
+  // Con piedad, la tirada suele ser la que más le conviene (sin que se note: no hay aviso).
+  const orig: [number, number] = conPiedad(j) && Math.random() < PIEDAD.probDados ? mejorTirada(p, j) : [tirarDado(), tirarDado()];
+  const efectivos = efectivosDe(j, orig);
   p.dadosOriginales = orig;
   p.dados = efectivos;
   p.usados = [false, false];
@@ -911,6 +1087,7 @@ export function tirar(prev: Partida): Partida {
   e.sumaDados += orig[0] + orig[1];
   if (orig[0] === orig[1]) e.pares += 1;
   if (orig[0] === 1 && orig[1] === 1) contar(p, j.raza, "serpiente");
+  if (orig[0] + orig[1] <= 4) malaSuerte(p, j.raza, 1);
 
   const maldito = j.maldicion > 0 ? ` (ralentizados: ${efectivos[0]} y ${efectivos[1]})` : "";
   registrar(p, `${nombre(j.raza)} lanzan ${orig[0]} y ${orig[1]}${p.esPar ? " — ¡pares!" : ""}${maldito}`, j.raza);
@@ -935,6 +1112,7 @@ export function tirar(prev: Partida): Partida {
 
   if (p.esPar) {
     sinPoderMover(e);
+    malaSuerte(p, j.raza, 1);
     avisar(p, "No hay movimientos posibles.");
     return finTirada(p);
   }
@@ -947,6 +1125,7 @@ export function tirar(prev: Partida): Partida {
     return terminarTurno(p);
   }
   sinPoderMover(e);
+  malaSuerte(p, j.raza, 1);
   avisar(p, "No hay movimientos posibles.");
   return terminarTurno(p);
 }
@@ -968,6 +1147,7 @@ function magiaNegra(p: Partida): Partida {
   const raza = nombre(j.raza);
   const ficha = p.fichas.find((f) => f.id === j.ultimaFicha);
   est(p, j.raza).magia += 1;
+  malaSuerte(p, j.raza, 3);
   p.esPar = false;
   p.usados = [true, true];
   p.paresSeguidos = 0;
@@ -1153,6 +1333,10 @@ function finTirada(p: Partida): Partida {
 function terminarTurno(p: Partida): Partida {
   const j = jugadorActual(p);
   marcarUltimo(p);
+  // Todas sus fichas siguen en la base tras sus tiros de salida: un turno perdido.
+  if (!tieneEnRecorrido(p, j.raza) && fichasDe(p, j.raza).some((f) => f.rel === null) && !fichasDe(p, j.raza).some((f) => f.rel !== null))
+    malaSuerte(p, j.raza, 1);
+  revisarPiedad(p, j);
   // Mientras está ralentizado, atrapado o descansando de un efecto así, no recibe otro.
   const protegido = (j.respiro ?? 0) > 0 || j.maldicion > 0 || fichasDe(p, j.raza).some((f) => inmovil(p, f));
   if ((j.respiro ?? 0) > 0) j.respiro = j.respiro! - 1;
@@ -1208,14 +1392,16 @@ function terminarTurno(p: Partida): Partida {
   // Hay evento posible mientras tenga alguna ficha en el recorrido. Las del carril final
   // están a salvo, pero no impiden que el Portal actúe sobre las demás.
   const puedeHaberEvento = tieneEnRecorrido(p, j.raza);
-  if (puedeHaberEvento && Math.random() < PROB_EVENTO) {
-    const evento = elegirEvento(p, protegido);
+  const favor = conPiedad(j);
+  if (puedeHaberEvento && Math.random() < (favor ? PIEDAD.probEvento : PROB_EVENTO)) {
+    const evento = elegirEvento(p, protegido, favor);
     p.pesosEvento = actualizarPesos(p.pesosEvento, evento.id);
     const e = est(p, j.raza);
     const efecto = MATRIZ_EFECTOS[j.raza][evento.tipo];
     e.eventos += 1;
     if (efecto === "negativo") e.eventosContra += 1;
     if (efecto === "positivo") e.eventosFavor += 1;
+    if (EVENTOS_DESFAVORABLES.includes(evento.id)) malaSuerte(p, j.raza, 2 + (efecto === "negativo" ? 1 : 0));
     registrar(p, `Evento del Portal: ${evento.nombre}.`, j.raza);
     // El efecto se calcula ahora, pero se aplica al pulsar "Continuar" para que se vea.
     const q = clonar(p);
@@ -1243,7 +1429,7 @@ export function cerrarEvento(prev: Partida): Partida {
   const p = clonar(prev);
   const res = prev.eventoActual.pendiente;
   p.fichas = res.fichas.map((f) => ({ ...f }));
-  p.jugadores = res.jugadores.map((j) => ({ ...j }));
+  p.jugadores = res.jugadores.map(copiarJugador);
   p.derrumbes = res.derrumbes.map((d) => ({ ...d }));
   p.log = [...res.log];
   if (res.global !== undefined) p.global = res.global;
@@ -1311,8 +1497,10 @@ function darRespiro(antes: Partida, despues: Partida) {
   }
 }
 
-function elegirEvento(p: Partida, protegido = false): EventoDef {
-  const pesos = EVENTOS.map((e) => (protegido && EVENTOS_QUE_FRENAN.includes(e.id) ? 0 : pesoEvento(p, e.id)));
+function elegirEvento(p: Partida, protegido = false, favor = false): EventoDef {
+  // Con piedad, el Portal tiende a mandar eventos que ayudan.
+  const ajuste = (id: string) => (!favor ? 1 : EVENTOS_FAVORABLES.includes(id) ? PIEDAD.pesoFavor : EVENTOS_DESFAVORABLES.includes(id) ? PIEDAD.pesoContra : 1);
+  const pesos = EVENTOS.map((e) => (protegido && EVENTOS_QUE_FRENAN.includes(e.id) ? 0 : pesoEvento(p, e.id) * ajuste(e.id)));
   const total = pesos.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
   for (let i = 0; i < EVENTOS.length; i++) {
