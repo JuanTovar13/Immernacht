@@ -66,9 +66,11 @@ export type AccionJuego =
 export type MensajeCliente =
   /**
    * `token`: sesión de la cuenta, si la hay (para el podio).
+   * `vincular`: si su cuenta ya está en la sala desde otro dispositivo, entra como ese jugador
+   *   (el servidor responde con "identidad" y el id con el que juega).
    * `espectar`: entra aunque haya una partida en curso, para mirarla (sin él, el servidor responde "ya-empezo").
    */
-  | { t: "hola"; jugadorId: string; nombre: string; token?: string; espectar?: boolean }
+  | { t: "hola"; jugadorId: string; nombre: string; token?: string; espectar?: boolean; vincular?: boolean }
   | { t: "elegirRaza"; raza: RazaId }
   | { t: "soltarRaza" }
   /**
@@ -94,6 +96,8 @@ export type MensajeCliente =
 export type MensajeServidor =
   | { t: "sala"; sala: VistaSala }
   | { t: "error"; codigo: CodigoError; mensaje: string }
+  /** Con qué id juega en esta sala (otro si su cuenta ya estaba en ella desde otro dispositivo). */
+  | { t: "identidad"; jugadorId: string }
   /** Solo a quien la ganó: esquirlas y logros de la partida que terminó. */
   | { t: "recompensa"; recompensa: Recompensa };
 
@@ -101,7 +105,7 @@ export type MensajeServidor =
  * "ya-empezo": hay una partida en curso (se puede volver a entrar como espectador).
  * "castigo": abandonó demasiadas partidas seguidas y no puede entrar a salas por un rato.
  */
-export type CodigoError = "no-existe" | "llena" | "ya-empezo" | "invalido" | "no-permitido" | "castigo" | "expulsado";
+export type CodigoError = "no-existe" | "llena" | "ya-empezo" | "invalido" | "no-permitido" | "castigo" | "expulsado" | "salio";
 
 /** Letras sin las que se confunden (sin I, O, 0, 1). */
 export const ALFABETO_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ";

@@ -163,7 +163,7 @@ export class Sala extends DurableObject<Env> {
     e.actividad = Date.now();
     const yo = (ws.deserializeAttachment() as { jugadorId?: string } | null)?.jugadorId;
 
-    if (msg.t === "hola") return this.hola(ws, msg.jugadorId, msg.nombre, msg.token, msg.espectar === true);
+    if (msg.t === "hola") return this.hola(ws, msg.jugadorId, msg.nombre, msg.token, msg.espectar === true, msg.vincular === true);
     if (!yo) return this.error(ws, "invalido", "Primero hay que identificarse.");
 
     switch (msg.t) {
@@ -207,6 +207,12 @@ export class Sala extends DurableObject<Env> {
       case "salir":
         await this.salir(yo);
         ws.close(1000, "salió");
+        // Si tenía la sala abierta en otro dispositivo con la misma cuenta, también sale de ahí.
+        for (const s of this.ctx.getWebSockets()) {
+          if (s === ws || (s.deserializeAttachment() as { jugadorId?: string } | null)?.jugadorId !== yo) continue;
+          this.cerrados.add(s);
+          this.cerrarCon(s, "salio", "Saliste de la sala desde otro dispositivo.");
+        }
         return;
     }
   }
@@ -234,7 +240,7 @@ export class Sala extends DurableObject<Env> {
 
   /* ---------------- Sala de espera ---------------- */
 
-  private async hola(ws: WebSocket, jugadorId: string, nombreCrudo: string, token: string | undefined, espectar: boolean) {
+  private async hola(ws: WebSocket, jugadorId: string, nombreCrudo: string, token: string | undefined, espectar: boolean, vincular: boolean) {
     const e = this.estado!;
     const estabaVacia = this.conectados().size === 0;
     const nombre = String(nombreCrudo ?? "").trim().slice(0, 20);
@@ -243,7 +249,13 @@ export class Sala extends DurableObject<Env> {
     }
     // Con sesión, sus partidas cuentan para el podio de sus grupos y para sus logros.
     const cuenta = this.env.DB ? await leerSesion(token, this.env.SESSION_SECRET, this.env.DB).catch(() => null) : null;
-    if (e.expulsados?.includes(jugadorId)) return this.cerrarCon(ws, "expulsado", "El anfitrión te sacó de esta sala.");
+    if (e.expulsados?.includes(jugadorId) || (cuenta && e.expulsados?.includes(`c:${cuenta}`))) return this.cerrarCon(ws, "expulsado", "El anfitrión te sacó de esta sala.");
+    // La misma cuenta ya está en la sala desde otro dispositivo: este entra como ese mismo jugador
+    // (su asiento, su raza y sus turnos), en lugar de como alguien nuevo.
+    if (cuenta && vincular && !e.jugadores.some((j) => j.id === jugadorId)) {
+      const mismo = e.jugadores.find((j) => e.cuentas?.[j.id] === cuenta);
+      if (mismo) jugadorId = mismo.id;
+    }
     const existente = e.jugadores.find((j) => j.id === jugadorId);
     if (!existente && this.env.DB) {
       // Quien abandonó muchas partidas seguidas no puede entrar a salas nuevas por un rato.
@@ -270,6 +282,7 @@ export class Sala extends DurableObject<Env> {
     else delete e.cuentas[jugadorId];
     delete e.desconectadoDesde[jugadorId];
     ws.serializeAttachment({ jugadorId });
+    this.enviar(ws, { t: "identidad", jugadorId });
     if (estabaVacia && e.partida && e.partida.fase !== "fin") {
       // La partida estaba en pausa: se reanuda con el tiempo de la jugada (o del evento) completo.
       e.ultimoCambio = Date.now();
@@ -412,9 +425,11 @@ export class Sala extends DurableObject<Env> {
     this.olvidarPropuestas(otro);
     this.desmarcar(otro);
     e.jugadores = e.jugadores.filter((j) => j.id !== otro);
+    const cuentaOtro = e.cuentas?.[otro];
     if (e.cuentas) delete e.cuentas[otro];
     delete e.desconectadoDesde[otro];
-    e.expulsados = [...(e.expulsados ?? []), otro];
+    // También su cuenta: no puede volver a entrar desde otro dispositivo.
+    e.expulsados = [...(e.expulsados ?? []), otro, ...(cuentaOtro ? [`c:${cuentaOtro}`] : [])];
     // Si tiene la sala abierta, se le avisa y se cierra su conexión.
     for (const s of this.ctx.getWebSockets()) {
       if ((s.deserializeAttachment() as { jugadorId?: string } | null)?.jugadorId !== otro) continue;

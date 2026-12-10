@@ -51,6 +51,7 @@ interface OnlineState {
   conexion: EstadoConexion;
   sala: VistaSala | null;
   error: string | null;
+  /** Con qué id juega en la sala: el de este dispositivo, o el de su otro dispositivo si su cuenta ya estaba dentro. */
   jugadorId: string;
   nombre: string;
   /** Sala a la que volver tras recargar la página. */
@@ -86,21 +87,26 @@ export const useOnline = create<OnlineState>((set, get) => {
     ws = socket;
 
     socket.onopen = () => {
+      if (ws !== socket) return;
       intentos = 0;
       set({ conexion: "conectado" });
       escribir(CLAVE_SALA, codigo);
       set({ salaGuardada: codigo });
-      enviarCrudo({ t: "hola", jugadorId: get().jugadorId, nombre: get().nombre || "Jugador", token: tokenSesion() ?? undefined, espectar: espectar || undefined });
+      enviarCrudo({ t: "hola", jugadorId: miId(), nombre: get().nombre || "Jugador", token: tokenSesion() ?? undefined, espectar: espectar || undefined, vincular: true });
     };
 
     socket.onmessage = (ev) => {
+      // Una conexión que ya se dejó (p. ej. al salir de la sala) no puede volver a meterte en ella.
+      if (ws !== socket) return;
       let msg: MensajeServidor;
       try {
         msg = JSON.parse(ev.data);
       } catch {
         return;
       }
-      if (msg.t === "sala") {
+      if (msg.t === "identidad") {
+        set({ jugadorId: msg.jugadorId });
+      } else if (msg.t === "sala") {
         // Empezó una partida nueva mientras este jugador seguía en la pantalla de victoria.
         const app = useGameStore.getState();
         if (msg.sala.partida && msg.sala.partida.fase !== "fin" && (get().sala?.partida?.fase ?? "fin") === "fin" && app.estado === "final" && app.origenFinal === "online") {
@@ -117,10 +123,11 @@ export const useOnline = create<OnlineState>((set, get) => {
       } else if (msg.t === "error") {
         set({ error: msg.mensaje });
         // Errores que impiden entrar: no seguir intentando.
-        if (msg.codigo === "no-existe" || msg.codigo === "llena" || msg.codigo === "ya-empezo" || msg.codigo === "castigo" || msg.codigo === "expulsado") {
+        if (msg.codigo === "no-existe" || msg.codigo === "llena" || msg.codigo === "ya-empezo" || msg.codigo === "castigo" || msg.codigo === "expulsado" || msg.codigo === "salio") {
           quiereConexion = false;
           escribir(CLAVE_SALA, null);
-          set({ salaGuardada: null, sala: null });
+          set({ salaGuardada: null, sala: null, jugadorId: miId() });
+          if (msg.codigo === "salio") useDigitalStore.getState().salirDeOnline();
           // Hay una partida en curso: se le ofrece entrar a mirarla.
           if (msg.codigo === "ya-empezo") set({ partidaEnCurso: codigo, error: null });
         }
@@ -187,7 +194,7 @@ export const useOnline = create<OnlineState>((set, get) => {
       // Deja que el mensaje salga antes de cerrar.
       setTimeout(() => s?.close(), 150);
       escribir(CLAVE_SALA, null);
-      set({ sala: null, conexion: "desconectado", salaGuardada: null });
+      set({ sala: null, conexion: "desconectado", salaGuardada: null, jugadorId: miId() });
       useDigitalStore.getState().salirDeOnline();
     },
     limpiarError: () => set({ error: null }),

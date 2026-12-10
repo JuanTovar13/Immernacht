@@ -58,7 +58,7 @@ export function OnlineScreen() {
 
   const volver = () => {
     audioManager.playSfxBoton();
-    if (sala) salir();
+    if (sala || conexion !== "desconectado") salir();
     irA("preparacion");
   };
 
