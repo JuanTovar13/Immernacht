@@ -1365,7 +1365,7 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
     f.invisible = AJUSTE_HABILIDADES.turnosInvisible + 1;
     const texto = `¡Agilidad Élfica! La ficha de los ${nombre(j.raza)} atraviesa el obstáculo y se vuelve invisible.`;
     registrar(p, texto, j.raza);
-    avisar(p, texto);
+    avisar(p, "¡Agilidad Élfica!");
   }
   const esBono = opcion === "bono";
   if (esBono) p.bonos.shift();
@@ -2325,7 +2325,7 @@ export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): 
       p.efectoTablero = { id: ++p.contador, clase: "escudos", raza: j.raza, idx: centro, otras: cubiertas.map((x) => loopIndex(x.raza, x.rel!)) };
       const texto = `¡Formación de Escudos! ${cubiertas.length === 1 ? "Una ficha" : `${cubiertas.length} fichas`} de los ${raza} quedan con escudo hasta su próximo turno.`;
       registrar(p, texto, j.raza);
-      avisar(p, texto);
+      avisar(p, "¡Formación de Escudos!");
       break;
     }
     case "raices-atrapantes": {
@@ -2333,12 +2333,12 @@ export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): 
       if (f.proteccion && !lunaSangrienta(p)) {
         f.proteccion = false;
         registrar(p, `Las raíces de los ${raza} brotan, pero la protección de la ficha de los ${nombre(f.raza)} la libra.`, j.raza);
-        avisar(p, `La protección de la ficha de los ${nombre(f.raza)} detiene las raíces.`);
+        avisar(p, "¡Raíces Atrapantes! Sin efecto");
       } else {
         f.raices = AJUSTE_HABILIDADES.turnosRaices;
         const turnos = f.raices === 1 ? "1 turno" : `${f.raices} turnos`;
         registrar(p, `¡Raíces Atrapantes! Una ficha de los ${nombre(f.raza)} queda atrapada ${turnos}.`, j.raza);
-        avisar(p, `¡Raíces Atrapantes! La ficha de los ${nombre(f.raza)} no podrá moverse durante ${turnos}.`);
+        avisar(p, "¡Raíces Atrapantes!");
       }
       break;
     }
@@ -2355,7 +2355,7 @@ export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): 
       if (rival && turnos > 0) rival.maldicion = Math.max(rival.maldicion, turnos);
       const extra = rival && turnos > 0 ? ` Los ${nombre(rival.raza)} quedan ralentizados ${turnos === 1 ? "su próximo turno" : `${turnos} turnos`}.` : "";
       registrar(p, `¡Túnel! Una ficha de los ${raza} cambia de lugar con ${conQuien}.${extra}`, j.raza);
-      avisar(p, `¡Túnel! La ficha de los ${raza} cambia de lugar con ${conQuien}.${extra}`);
+      avisar(p, "¡Túnel!");
       break;
     }
     case "guadana-espectral": {
@@ -2368,7 +2368,7 @@ export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): 
       f.rel = f.rel! + d;
       est(p, j.raza).comidas += 1;
       registrar(p, `¡Guadaña Espectral! Los ${raza} siegan una ficha de los ${nombre(o!.raza)}, sin premio.`, j.raza);
-      avisar(p, `¡Guadaña Espectral! Los ${raza} se comen una ficha de los ${nombre(o!.raza)}.`);
+      avisar(p, "¡Guadaña Espectral!");
       if (p.golpe?.tipo === "captura") p.golpe = { id: p.golpe.id, tipo: "guadana" };
       p.efectoTablero = { id: ++p.contador, clase: "guadana", raza: j.raza, idx: hacia, otras: [desde] };
       herirConEspinas(p, f, c.espinas);

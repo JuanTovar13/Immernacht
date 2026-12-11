@@ -66,6 +66,16 @@ export function MuroPiedra({ idx, turnos }: { idx: number; turnos: number }) {
 }
 
 /** Estados de una ficha que dejan los eventos nuevos (se dibujan sobre la ficha, sin girar). */
+/** Aro de raíz ondulado (radio 21 ± 2) para las fichas atrapadas por Raíces Atrapantes. */
+const RAIZ_ARO = (() => {
+  const puntos = Array.from({ length: 49 }, (_, i) => {
+    const a = (i / 48) * Math.PI * 2;
+    const r = 21 + 2 * Math.sin(a * 7);
+    return `${(Math.cos(a) * r).toFixed(2)} ${(Math.sin(a) * r).toFixed(2)}`;
+  });
+  return `M ${puntos.join(" L ")} Z`;
+})();
+
 export function EstadosFicha({ ficha }: { ficha: Ficha }) {
   if (ficha.rel === null) return null;
   const invisible = (ficha.invisible ?? 0) > 0;
@@ -115,6 +125,32 @@ export function EstadosFicha({ ficha }: { ficha: Ficha }) {
             {[0, 60, 120].map((g) => (
               <line key={g} x1={-5} y1={0} x2={5} y2={0} stroke="#e6f6ff" strokeWidth={1.4} strokeLinecap="round" transform={`rotate(${g})`} />
             ))}
+          </g>
+        </g>
+      )}
+      {/* Raíces Atrapantes: raíces que envuelven la ficha y los turnos que le quedan */}
+      {(ficha.raices ?? 0) > 0 && (
+        <g>
+          <title>{`atrapada por raíces: no se mueve durante ${ficha.raices === 1 ? "1 turno más" : `${ficha.raices} turnos más`}`}</title>
+          <motion.g animate={{ rotate: [0, 4, 0, -4, 0] }} transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}>
+            {/* Una raíz ondulada alrededor y dos que cruzan por delante de la ficha */}
+            <path d={RAIZ_ARO} fill="none" stroke="#2f5a22" strokeWidth={4.6} strokeLinejoin="round" />
+            <path d={RAIZ_ARO} fill="none" stroke="#5c9a40" strokeWidth={2.8} strokeLinejoin="round" />
+            {["M -20 3 C -10 -4 -2 12 8 4 S 18 0 21 6", "M -18 13 C -8 7 2 19 11 11 S 18 10 19 15"].map((d) => (
+              <g key={d}>
+                <path d={d} fill="none" stroke="#2f5a22" strokeWidth={4.2} strokeLinecap="round" />
+                <path d={d} fill="none" stroke="#6aab48" strokeWidth={2.4} strokeLinecap="round" />
+              </g>
+            ))}
+            {[0, 120, 240].map((g) => (
+              <g key={`h${g}`} transform={`rotate(${g + 55}) translate(21 0)`}>
+                <path d="M 0 0 C 3 -4 7 -4 8 -1 C 6 2 2 2 0 0 Z" fill="#7cc35a" stroke="#2f5a22" strokeWidth={0.6} />
+              </g>
+            ))}
+          </motion.g>
+          <g transform="translate(-13 11)">
+            <circle r={8} fill="#24401b" stroke="#7cc35a" strokeWidth={1.4} />
+            <text y={3.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="#e4f7d8">{ficha.raices}</text>
           </g>
         </g>
       )}
