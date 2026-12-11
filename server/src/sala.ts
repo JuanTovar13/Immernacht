@@ -9,6 +9,7 @@ import * as motor from "../../src/game/digital/engine";
 import { elegirAccion } from "../../src/game/digital/bot";
 import { tiempoDeJugada } from "../../src/game/digital/tiempo";
 import { ORDEN_RAZAS, type RazaId } from "../../src/game/types";
+import { habilidadesDe, habilidadValida, type HabilidadId } from "../../src/game/habilidades";
 import { leerSesion, perfilesDe, registrarPartida, type EnvCuentas } from "./cuentas";
 import { castigoDe, recompensarPartida, registrarAbandono } from "./logros";
 import {
@@ -32,6 +33,8 @@ export interface Env extends EnvCuentas {
 
 interface EstadoSala {
   codigo: string;
+  /** Jugar con habilidades (lo decide el anfitrión; sin definir = sí). */
+  conHabilidades?: boolean;
   anfitrion: string | null;
   jugadores: { id: string; nombre: string }[];
   asientos: Record<RazaId, Asiento>;
@@ -96,6 +99,14 @@ const PAUSA_ABANDONO = 5 * 60_000;
 const REINTENTO_ALARMA = 5_000;
 /** Una sala sin nadie conectado se borra tras este tiempo. */
 const CADUCIDAD = 24 * 60 * 60 * 1000;
+
+/** La habilidad con la que juega un asiento: la elegida; si no, la pasiva (jugadores) o una al azar (bots). */
+function habilidadDeAsiento(raza: RazaId, a: Asiento): HabilidadId {
+  const elegida = a.tipo === "humano" || a.tipo === "ia" ? a.habilidad : undefined;
+  if (habilidadValida(raza, elegida)) return elegida;
+  const { pasiva, activa } = habilidadesDe(raza);
+  return a.tipo === "ia" && Math.random() < 0.5 ? activa.id : pasiva.id;
+}
 
 function asientosIniciales(): Record<RazaId, Asiento> {
   return { humanos: { tipo: "libre" }, elfos: { tipo: "libre" }, enanos: { tipo: "libre" }, nomuertos: { tipo: "libre" } };
@@ -169,6 +180,10 @@ export class Sala extends DurableObject<Env> {
     switch (msg.t) {
       case "elegirRaza":
         return this.elegirRaza(ws, yo, msg.raza);
+      case "elegirHabilidad":
+        return this.elegirHabilidad(yo, msg.raza, msg.habilidad);
+      case "conHabilidades":
+        return this.ponerHabilidades(yo, msg.activo === true);
       case "soltarRaza":
         if (e.partida) return;
         this.soltar(yo);
@@ -316,6 +331,33 @@ export class Sala extends DurableObject<Env> {
     e.asientos[raza] = { tipo: "humano", jugadorId: yo };
     this.olvidarPropuestas(yo);
     this.desmarcar(yo);
+    await this.cambio();
+  }
+
+  /** La habilidad de un asiento: la de su raza para quien lo ocupa, o la de un bot para el anfitrión. */
+  private async elegirHabilidad(yo: string, raza: RazaId, habilidad: HabilidadId | null) {
+    const e = this.estado!;
+    if (e.partida || !ORDEN_RAZAS.includes(raza)) return;
+    const a = e.asientos[raza];
+    // Sin habilidad: solo un bot, que la sortea al empezar.
+    if (habilidad == null) {
+      if (a.tipo !== "ia" || e.anfitrion !== yo || a.habilidad === undefined) return;
+      e.asientos[raza] = { tipo: "ia" };
+      return this.cambio();
+    }
+    if (!habilidadValida(raza, habilidad)) return;
+    if (a.tipo === "humano" && a.jugadorId === yo) e.asientos[raza] = { ...a, habilidad };
+    else if (a.tipo === "ia" && e.anfitrion === yo) e.asientos[raza] = { ...a, habilidad };
+    else return;
+    await this.cambio();
+  }
+
+  /** El anfitrión elige jugar con o sin habilidades (no durante la cuenta atrás: cambiaría las reglas a quien ya está listo). */
+  private async ponerHabilidades(yo: string, activo: boolean) {
+    const e = this.estado!;
+    if (e.partida || e.anfitrion !== yo || e.cuentaDesde != null) return;
+    if ((e.conHabilidades ?? true) === activo) return;
+    e.conHabilidades = activo;
     await this.cambio();
   }
 
@@ -481,7 +523,7 @@ export class Sala extends DurableObject<Env> {
     if (activos.length < 2) return false;
     // Los asientos que nadie tomó no juegan.
     for (const r of ORDEN_RAZAS) if (e.asientos[r].tipo === "libre") e.asientos[r] = { tipo: "nadie" };
-    e.partida = motor.crearPartida(activos.map((r) => ({ raza: r, tipo: e.asientos[r].tipo === "humano" ? "humano" : "ia" })));
+    e.partida = motor.crearPartida(activos.map((r) => ({ raza: r, tipo: e.asientos[r].tipo === "humano" ? "humano" : "ia", habilidad: (e.conHabilidades ?? true) ? habilidadDeAsiento(r, e.asientos[r]) : undefined })));
     e.cuentasPartida = {};
     for (const r of activos) {
       const a = e.asientos[r];
@@ -700,6 +742,7 @@ export class Sala extends DurableObject<Env> {
       botPor: e.botPor ?? null,
       jugadaRestante: auto?.tomar ? Math.max(0, auto.cuando - Date.now()) : null,
       perfiles: e.partida ? (e.perfilesPartida ?? undefined) : undefined,
+      conHabilidades: e.conHabilidades ?? true,
     };
   }
 
@@ -829,6 +872,8 @@ function aplicar(p: Partida, a: AccionJuego): Partida {
       return motor.sacarFicha(p);
     case "mover":
       return motor.mover(p, a.fichaId, a.opcion);
+    case "habilidad":
+      return motor.usarHabilidad(p, a.fichaId, a.otraId);
     case "cerrarEvento":
       return motor.cerrarEvento(p);
   }

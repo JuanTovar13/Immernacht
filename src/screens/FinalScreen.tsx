@@ -226,11 +226,11 @@ export function FinalScreen() {
 
         {origen === "online" && recompensa && <PanelRecompensa r={recompensa} />}
 
-        <div className="flex flex-col items-center gap-3 sm:flex-row">
+        <div className={`grid w-full max-w-xs gap-3 ${otraPartida ? "sm:max-w-md sm:grid-cols-2" : ""}`}>
           {otraPartida && (
             <motion.button
               onClick={otraPartida.accion}
-              className="rounded-sm border px-9 py-3 font-display text-sm tracking-wide"
+              className="w-full rounded-sm border px-6 py-3 font-display text-sm tracking-wide"
               style={
                 derrota
                   ? { borderColor: "rgba(196,127,79,0.6)", color: "#1d1008", background: "linear-gradient(180deg, #e2ab83, #b06a3c)" }
@@ -250,7 +250,7 @@ export function FinalScreen() {
           )}
           <motion.button
             onClick={volverAlInicio}
-            className="rounded-sm border px-9 py-3 font-display text-sm tracking-wide"
+            className="w-full rounded-sm border px-6 py-3 font-display text-sm tracking-wide"
             style={{
               borderColor: derrota ? "rgba(196,127,79,0.6)" : "color-mix(in srgb, var(--color-eclipse-gold) 65%, transparent)",
               color: derrota ? COBRE : "var(--color-eclipse-gold)",
@@ -268,7 +268,7 @@ export function FinalScreen() {
             }}
             whileTap={{ scale: 0.95 }}
           >
-            Volver al Santuario
+            Salir
           </motion.button>
         </div>
       </div>

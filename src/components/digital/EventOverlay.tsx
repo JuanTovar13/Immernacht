@@ -9,6 +9,7 @@ import { audioManager } from "../../audio/audioManager";
 import { useModoEvento } from "../../game/useModoEvento";
 import { useTeclaContinuar } from "../../game/useTeclaContinuar";
 import { useAjustes } from "../../game/ajustes";
+import { IconoEvento } from "../Iconos";
 
 /** Revelación de un evento del Portal dentro de la partida digital. */
 export function EventOverlay({ resultado, onContinuar }: { resultado: ResultadoEvento; onContinuar: () => void }) {
@@ -84,7 +85,7 @@ export function EventOverlay({ resultado, onContinuar }: { resultado: ResultadoE
                 background: `color-mix(in srgb, var(${info.deepVar}) 70%, transparent)`,
               }}
             >
-              <span>{info.icono}</span>
+              <span style={{ color: `var(${info.brightVar})` }}><IconoEvento id={info.id} /></span>
               <span className="font-display text-xs tracking-wide" style={{ color: `var(${info.brightVar})` }}>
                 {esGlobal ? "Evento global" : info.nombre}
               </span>

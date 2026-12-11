@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { EVENTOS, EVENTOS_GLOBALES, INFO_GLOBAL, MATRIZ_EFECTOS, RAZAS, TIPOS_EVENTO, type EfectoMatriz, type EventoDef, type RazaId, type TipoEvento } from "../game/types";
+import { AnimatePresence, motion } from "framer-motion";
+import { EVENTOS, EVENTOS_GLOBALES, MATRIZ_EFECTOS, RAZAS, TIPOS_EVENTO, type EfectoMatriz, type EventoDef, type RazaId, type TipoEvento } from "../game/types";
 import { EFECTO_INFO } from "../game/lore";
 import {
   BONO_CAPTURA,
@@ -18,13 +19,32 @@ import {
 import { useAjustes } from "../game/ajustes";
 import { audioManager } from "../audio/audioManager";
 import { InfoModal } from "./InfoModal";
+import {
+  IconoEvento,
+  IcBandera,
+  IcCadena,
+  IcCasa,
+  IcCastillo,
+  IcCiclo,
+  IcDado,
+  IcDiana,
+  IcEscudo,
+  IcEspadas,
+  IcFlechaAbajo,
+  IcFlechas,
+  IcMuro,
+  IcPergamino,
+  IcPortal,
+  IcPuerta,
+  IcTrofeo,
+} from "./Iconos";
 
 type Pestana = "reglas" | "matriz" | "eventos";
 
-const PESTANAS: { id: Pestana; icono: string; nombre: string }[] = [
-  { id: "reglas", icono: "📜", nombre: "Reglas" },
-  { id: "matriz", icono: "🔮", nombre: "Matriz de eventos" },
-  { id: "eventos", icono: "🌀", nombre: "Eventos" },
+const PESTANAS: { id: Pestana; icono: ReactNode; nombre: string }[] = [
+  { id: "reglas", icono: <IcPergamino tam={20} />, nombre: "Reglas" },
+  { id: "matriz", icono: <IconoEvento id="arcano" tam={20} />, nombre: "Matriz de eventos" },
+  { id: "eventos", icono: <IcPortal tam={20} />, nombre: "Eventos" },
 ];
 
 const SIMBOLO: Record<EfectoMatriz, string> = { positivo: "+1", negativo: "−1", neutral: "—" };
@@ -54,7 +74,7 @@ export function ReglasJuego() {
                 color: activa ? "var(--color-eclipse-gold)" : "var(--color-muted)",
               }}
             >
-              <span className="text-lg leading-none">{t.icono}</span>
+              <span className="leading-none">{t.icono}</span>
               {t.nombre}
             </button>
           );
@@ -71,15 +91,65 @@ function Titulo({ children }: { children: ReactNode }) {
   return <h3 className="mb-3 font-display text-lg text-[color:var(--color-eclipse-gold)]">{children}</h3>;
 }
 
-function Seccion({ icono, titulo, children }: { icono: string; titulo: string; children: ReactNode }) {
+/** Categoría plegable: se abre y se cierra tocando su título. */
+function Desplegable({
+  icono,
+  titulo,
+  color,
+  abierta: inicial = false,
+  children,
+}: {
+  icono: ReactNode;
+  titulo: ReactNode;
+  color?: string;
+  abierta?: boolean;
+  children: ReactNode;
+}) {
+  const [abierta, setAbierta] = useState(inicial);
   return (
-    <section className="mb-4 last:mb-0">
-      <h4 className="mb-1.5 flex items-center gap-2 border-b border-white/10 pb-1 font-display text-[13px] tracking-wide text-[color:var(--color-parchment)]">
-        <span aria-hidden>{icono}</span>
-        {titulo}
+    <section className="mb-2 rounded-sm border border-white/10 bg-black/10 last:mb-0">
+      <h4>
+        <button
+          type="button"
+          aria-expanded={abierta}
+          onClick={() => {
+            audioManager.playSfxBoton();
+            setAbierta((a) => !a);
+          }}
+          className="flex w-full items-center gap-2.5 px-3 py-2 text-left font-display text-[13px] tracking-wide transition-colors hover:bg-white/[0.04]"
+          style={{ color: color ?? "var(--color-parchment)" }}
+        >
+          <span className="text-base leading-none" style={{ color: color ?? "var(--color-eclipse-gold)" }}>
+            {icono}
+          </span>
+          <span className="flex-1">{titulo}</span>
+          <motion.span animate={{ rotate: abierta ? 180 : 0 }} transition={{ duration: 0.2 }} className="text-[color:var(--color-muted)]">
+            <IcFlechaAbajo />
+          </motion.span>
+        </button>
       </h4>
-      <ul className="list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-[color:var(--color-parchment-dim)]">{children}</ul>
+      <AnimatePresence initial={false}>
+        {abierta && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="overflow-hidden"
+          >
+            <div className="border-t border-white/10 px-3 pb-3 pt-2">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
+  );
+}
+
+function Seccion({ icono, titulo, abierta, children }: { icono: ReactNode; titulo: string; abierta?: boolean; children: ReactNode }) {
+  return (
+    <Desplegable icono={icono} titulo={titulo} abierta={abierta}>
+      <ul className="list-disc space-y-1.5 pl-4 text-[13px] leading-snug text-[color:var(--color-parchment-dim)]">{children}</ul>
+    </Desplegable>
   );
 }
 
@@ -93,13 +163,13 @@ function Reglas() {
     <>
       <Titulo>Cómo jugar</Titulo>
 
-      <Seccion icono="🏆" titulo="Objetivo">
+      <Seccion icono={<IcTrofeo />} titulo="Objetivo" abierta>
         <li>
           Gana quien ubique sus 4 fichas en las 4 casillas de su <T>carril final</T>.
         </li>
       </Seccion>
 
-      <Seccion icono="🎲" titulo="Turnos y dados">
+      <Seccion icono={<IcDado />} titulo="Turnos y dados">
         <li>Los turnos van en sentido antihorario alrededor del tablero.</li>
         <li>Mueve una ficha con la suma de los dados, o dos fichas con un dado cada una.</li>
         <li>
@@ -117,7 +187,7 @@ function Reglas() {
         </li>
       </Seccion>
 
-      <Seccion icono="🚪" titulo="Sacar fichas">
+      <Seccion icono={<IcPuerta />} titulo="Sacar fichas">
         <li>
           Para sacar una ficha de la <T>base</T> necesitas un 5: en un dado o sumando los dos. Con <T>doble 5</T> sacas dos fichas.
         </li>
@@ -130,7 +200,7 @@ function Reglas() {
         </li>
       </Seccion>
 
-      <Seccion icono="⚔️" titulo="Casillas y capturas">
+      <Seccion icono={<IcEspadas />} titulo="Casillas y capturas">
         <li>Máximo 2 fichas por casilla.</li>
         <li>
           Si caes donde hay fichas rivales, las atacas y vuelven a su <T>base</T>, salvo en una <T>Salida</T> o un <T>Refugio</T>.
@@ -150,7 +220,7 @@ function Reglas() {
         )}
       </Seccion>
 
-      <Seccion icono="🏁" titulo="Carril final">
+      <Seccion icono={<IcBandera />} titulo="Carril final">
         <li>
           Las fichas del <T>carril final</T> están a salvo de ataques y eventos.
         </li>
@@ -158,9 +228,13 @@ function Reglas() {
           La primera vez que una ficha llega a una de las 4 casillas de su <T>carril final</T> ganas un <T>premio de {BONO_META} casillas</T>. No
           cuenta la <T>casilla de seguro</T> de la entrada ni moverse dentro del carril.
         </li>
+        <li>
+          Los <T>movimientos adicionales</T> (como la casilla extra de una habilidad) nunca hacen entrar una ficha al <T>carril final</T>: como
+          mucho la dejan en la entrada. Los <T>premios</T> no son movimientos adicionales, porque los juegas tú: con ellos sí puedes entrar.
+        </li>
       </Seccion>
 
-      <Seccion icono="🌀" titulo="Eventos del Portal">
+      <Seccion icono={<IcPortal />} titulo="Eventos del Portal">
         <li>
           Al terminar tu turno puede ocurrir un <T>evento del Portal</T> sobre tu última ficha movida (si ya llegó al <T>carril final</T>, sobre
           tu ficha más adelantada del <T>recorrido</T>). No hay eventos si no tienes fichas en el <T>recorrido</T>.
@@ -211,7 +285,9 @@ function Matriz() {
               <th />
               {tipos.map((t) => (
                 <th key={t} className="px-1 pb-1.5 text-center font-normal text-[color:var(--color-muted)]">
-                  <div className="text-base leading-none">{TIPOS_EVENTO[t].icono}</div>
+                  <div className="flex justify-center text-base leading-none" style={{ color: `var(${TIPOS_EVENTO[t].brightVar})` }}>
+                    <IconoEvento id={t} />
+                  </div>
                   <div className="mt-1 text-[9px] tracking-wide">{TIPOS_EVENTO[t].nombre}</div>
                 </th>
               ))}
@@ -244,7 +320,9 @@ function Matriz() {
       <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px] text-[color:var(--color-parchment-dim)]">
         {tipos.map((t) => (
           <li key={t} className="flex items-center gap-2">
-            <span className="text-base leading-none">{TIPOS_EVENTO[t].icono}</span>
+            <span className="text-base leading-none" style={{ color: `var(${TIPOS_EVENTO[t].brightVar})` }}>
+              <IconoEvento id={t} />
+            </span>
             {TIPOS_EVENTO[t].nombre}
           </li>
         ))}
@@ -268,24 +346,6 @@ function Matriz() {
         ajustados y en color.
       </p>
 
-      <h4 className="mb-2 mt-5 border-b border-white/10 pb-1 font-display text-[13px] tracking-wide">
-        <span className="mr-1.5">{INFO_GLOBAL.icono}</span>Eventos globales
-      </h4>
-      <p className="text-[12px] leading-snug text-[color:var(--color-parchment-dim)]">
-        De vez en cuando, el Portal altera aún más el flujo de las leyes naturales y afecta a <T>todos los jugadores</T> a la vez. Nadie sabe
-        cuándo ocurrirá, y puede que en toda una partida no ocurra nunca. Durante estos eventos no hay efectos <T>a favor</T> ni{" "}
-        <T>en contra</T>: la matriz no se aplica y todos los sufren por igual.
-      </p>
-      <ul className="mt-2.5 space-y-1.5 text-[12px] leading-snug text-[color:var(--color-parchment-dim)]">
-        {EVENTOS_GLOBALES.map((e) => (
-          <li key={e.id}>
-            <span className="font-semibold" style={{ color: "var(--global-bright)" }}>
-              {e.nombre}:
-            </span>{" "}
-            {e.efecto}
-          </li>
-        ))}
-      </ul>
     </>
   );
 }
@@ -410,11 +470,7 @@ function ListaEventos() {
       {tipos.map((t) => {
         const info = TIPOS_EVENTO[t];
         return (
-          <section key={t} className="mb-5">
-            <h4 className="mb-1 flex items-center gap-2 border-b border-white/10 pb-1 font-display text-[13px] tracking-wide">
-              <span aria-hidden>{info.icono}</span>
-              <span style={{ color: `var(${info.brightVar})` }}>{info.nombre}</span>
-            </h4>
+          <Desplegable key={t} icono={<IconoEvento id={t} />} titulo={info.nombre} color={`var(${info.brightVar})`}>
             <p className="mb-2 text-[11px] text-[color:var(--color-muted)]">
               <span style={{ color: EFECTO_INFO.positivo.color }}>A favor:</span> {razasCon(t, "positivo").join(", ")} ·{" "}
               <span style={{ color: EFECTO_INFO.negativo.color }}>En contra:</span> {razasCon(t, "negativo").join(", ")}
@@ -424,17 +480,15 @@ function ListaEventos() {
                 <TarjetaEvento key={e.id} evento={e} />
               ))}
             </ul>
-          </section>
+          </Desplegable>
         );
       })}
 
-      <section>
-        <h4 className="mb-1 flex items-center gap-2 border-b border-white/10 pb-1 font-display text-[13px] tracking-wide">
-          <span aria-hidden>{INFO_GLOBAL.icono}</span>
-          <span style={{ color: "var(--global-bright)" }}>Eventos globales</span>
-        </h4>
-        <p className="mb-2 text-[11px] leading-snug text-[color:var(--color-muted)]">
-          Muy raros. Afectan a todos por igual y la matriz no se aplica.
+      <Desplegable icono={<IconoEvento id="global" />} titulo="Eventos globales" color="var(--global-bright)">
+        <p className="mb-2.5 text-[12px] leading-snug text-[color:var(--color-parchment-dim)]">
+          De vez en cuando, el Portal altera aún más el flujo de las leyes naturales y afecta a <T>todos los jugadores</T> a la vez. Nadie sabe
+          cuándo ocurrirá, y puede que en toda una partida no ocurra nunca. Durante estos eventos no hay efectos <T>a favor</T> ni{" "}
+          <T>en contra</T>: la matriz no se aplica y todos los sufren por igual.
         </p>
         <ul className="space-y-2">
           {EVENTOS_GLOBALES.map((e) => (
@@ -447,7 +501,7 @@ function ListaEventos() {
             </li>
           ))}
         </ul>
-      </section>
+      </Desplegable>
     </>
   );
 }
@@ -456,7 +510,7 @@ function Interacciones() {
   const frenan = EVENTOS.filter((e) => EVENTOS_QUE_FRENAN.includes(e.id)).map((e) => e.nombre);
   return (
     <>
-      <Seccion icono="🎯" titulo="Cuándo y sobre qué ficha">
+      <Seccion icono={<IcDiana />} titulo="Cuándo y sobre qué ficha">
         <li>
           Al terminar tu turno hay un {Math.round(PROB_EVENTO * 100)} % de probabilidad de evento, si tienes alguna ficha en el{" "}
           <T>recorrido</T>.
@@ -479,7 +533,7 @@ function Interacciones() {
         </li>
       </Seccion>
 
-      <Seccion icono="↔️" titulo="Cómo mueven los eventos">
+      <Seccion icono={<IcFlechas />} titulo="Cómo mueven los eventos">
         <li>
           Los eventos mueven la ficha sin dados, así que <T>saltan fortalezas y murallas</T>: pueden cruzarlas y dejar la ficha en la casilla de
           una muralla.
@@ -500,7 +554,7 @@ function Interacciones() {
         </li>
       </Seccion>
 
-      <Seccion icono="🛡️" titulo="Escudos, protección y capturas">
+      <Seccion icono={<IcEscudo />} titulo="Escudos, protección y capturas">
         <li>
           <T>Escudo de Luz</T> y <T>Tormenta de Arena</T>: nadie puede comer la ficha hasta el inicio de tu próximo turno. No frenan los eventos
           que la empujan.
@@ -526,7 +580,7 @@ function Interacciones() {
       </Seccion>
 
       {FORTALEZAS.activo && (
-        <Seccion icono="🏰" titulo="Fortalezas">
+        <Seccion icono={<IcCastillo />} titulo="Fortalezas">
           <li>
             Con los dados nadie puede caer en una <T>fortaleza</T> ni cruzarla{FORTALEZAS.bloqueaPropia ? ", tampoco tus propias fichas" : ""}.
             Los eventos sí la cruzan, aunque no pueden caer en ella porque ya tiene {MAX_POR_CASILLA} fichas.
@@ -541,7 +595,7 @@ function Interacciones() {
         </Seccion>
       )}
 
-      <Seccion icono="🧱" titulo="Murallas">
+      <Seccion icono={<IcMuro />} titulo="Murallas">
         <li>
           Con los dados nadie puede cruzar una <T>Muralla de Piedra</T> ni caer en ella, ni siquiera las fichas de su raza.
         </li>
@@ -555,7 +609,7 @@ function Interacciones() {
         </li>
       </Seccion>
 
-      <Seccion icono="⛓️" titulo="Barreras: Derrumbe de Rocas y Cadenas Sagradas">
+      <Seccion icono={<IcCadena />} titulo="Barreras: Derrumbe de Rocas y Cadenas Sagradas">
         <li>
           Tapan la casilla de la ficha y la siguiente durante 2 turnos de quien las provocó. Atrapan a todas las fichas que estén ahí, de
           cualquier raza; cada una usa la matriz de su raza (a favor sale en 1 turno).
@@ -576,7 +630,7 @@ function Interacciones() {
         </li>
       </Seccion>
 
-      <Seccion icono="🔄" titulo="Intercambios">
+      <Seccion icono={<IcCiclo />} titulo="Intercambios">
         <li>
           <T>Intercambio Dimensional</T> y <T>Tromba de Agua</T> cambian tu ficha con la más cercana a 5 casillas o menos, hacia delante o hacia
           atrás. A igual distancia, antes una rival que una tuya.
@@ -593,7 +647,7 @@ function Interacciones() {
         </li>
       </Seccion>
 
-      <Seccion icono="🏠" titulo="Refugios, Salidas y exilio">
+      <Seccion icono={<IcCasa />} titulo="Refugios, Salidas y exilio">
         <li>
           En las <T>Salidas</T> y los <T>Refugios</T> nadie puede comer: tampoco Ataque de Bestia o Estallido Rúnico al caer en ellos. Al sacar
           ficha (también con Faro de la Aurora o Brote del Bosque) sí te comes una ficha rival que esté en tu Salida.
@@ -605,7 +659,7 @@ function Interacciones() {
         <li>Un evento que la empuje sí puede dejarla en un Refugio.</li>
       </Seccion>
 
-      <Seccion icono="🎲" titulo="Ralentizado y fortuna">
+      <Seccion icono={<IcDado />} titulo="Ralentizado y fortuna">
         <li>
           <T>Ralentizado</T>: cada dado vale la mitad, redondeando hacia arriba. Un 5 sigue sirviendo para sacar ficha y los pares siguen
           contando.
@@ -616,7 +670,7 @@ function Interacciones() {
         </li>
       </Seccion>
 
-      <Seccion icono="🌑" titulo="Eventos globales">
+      <Seccion icono={<IconoEvento id="global" />} titulo="Eventos globales">
         <li>
           <T>Luna Sangrienta</T>: durante 2 rondas no sirven escudos, protecciones, fortalezas, murallas ni Refugios, y una ficha congelada
           sigue sin moverse pero sí puede ser comida. Solo las Salidas siguen protegiendo, y el exilio deja de importar.
@@ -633,7 +687,7 @@ function Interacciones() {
         </li>
       </Seccion>
 
-      <Seccion icono="🏁" titulo="Carril final">
+      <Seccion icono={<IcBandera />} titulo="Carril final">
         <li>
           Las fichas del <T>carril final</T> están a salvo de todos los eventos, también de los globales.
         </li>

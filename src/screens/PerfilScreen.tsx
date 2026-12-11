@@ -17,6 +17,7 @@ import {
 } from "../components/cuenta/piezas";
 import { BotonBorrarCuenta } from "../components/cuenta/BorrarCuenta";
 import { Esquirlas, Vitrina } from "../components/cuenta/Insignias";
+import { PestanaHabilidades } from "../components/habilidades/PestanaHabilidades";
 
 /** Tu perfil: foto, nombre, lema, raza favorita, contraseña y cerrar sesión. */
 export function PerfilScreen() {
@@ -27,6 +28,7 @@ export function PerfilScreen() {
   const [raza, setRaza] = useState<RazaId | null>(usuario?.raza ?? null);
   const [guardado, setGuardado] = useState(false);
   const [numeros, setNumeros] = useState<PerfilPublico | null>(null);
+  const [pestana, setPestana] = useState<"perfil" | "habilidades">("perfil");
 
   useEffect(() => {
     audioManager.playMusicaAmbiental("/audio/musica/intro-loop.mp3");
@@ -76,7 +78,32 @@ export function PerfilScreen() {
 
   return (
     <FondoCuenta esquina={volver}>
-      <h2 className="mb-5 text-center font-display text-xl tracking-wide text-[color:var(--color-eclipse-gold)]">Tu perfil</h2>
+      <h2 className="mb-4 text-center font-display text-xl tracking-wide text-[color:var(--color-eclipse-gold)]">Tu perfil</h2>
+      <div className="mb-5 grid w-full grid-cols-2 gap-1 rounded-sm border border-white/10 bg-black/30 p-1" role="tablist">
+        {(["perfil", "habilidades"] as const).map((t) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={pestana === t}
+            onClick={() => {
+              audioManager.playSfxBoton();
+              setPestana(t);
+            }}
+            className="rounded-sm py-1.5 font-display text-xs tracking-wide transition-colors"
+            style={
+              pestana === t
+                ? { background: "rgba(232,196,104,0.16)", color: "var(--color-eclipse-gold)" }
+                : { color: "var(--color-parchment-dim)" }
+            }
+          >
+            {t === "perfil" ? "Perfil" : "Habilidades"}
+          </button>
+        ))}
+      </div>
+      {pestana === "habilidades" ? (
+        <PestanaHabilidades />
+      ) : (
+      <>
       <ErrorCuenta />
 
       <div className="flex w-full flex-col items-center gap-2">
@@ -189,6 +216,8 @@ export function PerfilScreen() {
       </button>
 
       <BotonBorrarCuenta />
+      </>
+      )}
     </FondoCuenta>
   );
 }

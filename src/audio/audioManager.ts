@@ -15,6 +15,7 @@ import { EVENTOS_GLOBALES, type TipoEvento } from "../game/types";
  *   sfx/derrota.mp3              → pantalla final (en línea, quien perdió; si falta, no suena nada)
  *   sfx/nada-ocurre.mp3          → la mayoría de las veces que "no pasa nada"
  *   sfx/notificacion-de-turno.mp3 → en línea, cuando le toca a este jugador
+ *   sfx/sala-lista.mp3           → en línea, cuando las 4 razas de la sala quedan ocupadas
  *
  *   sfx/tipos/celestial-reveal.mp3   → whoosh de revelación SEGÚN EL TIPO (4 archivos)
  *   sfx/tipos/natural-reveal.mp3
@@ -166,6 +167,11 @@ export const audioManager = {
   /** Click genérico — llamar en el onClick de CUALQUIER botón de la app. */
   playSfxBoton() {
     playSafe("/audio/sfx/boton.mp3", 0.5);
+  },
+
+  /** En línea: las 4 razas de la sala ya tienen jugador o bot (lista para empezar). */
+  playSfxSalaLista() {
+    playSafe("/audio/sfx/sala-lista.mp3", 0.7);
   },
 
   /** En línea: avisa a este jugador de que le toca. */

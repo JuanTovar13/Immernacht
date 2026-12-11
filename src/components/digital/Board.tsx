@@ -65,6 +65,8 @@ interface BoardProps {
   muros?: Muro[];
   /** Último efecto de evento: se anima un momento en su casilla. */
   efecto?: EfectoTablero | null;
+  /** Eligiendo objetivo de una habilidad: fichas que no sirven (llevan una X y se pueden tocar para saber por qué). */
+  tachadas?: Set<string>;
 }
 
 /** Giro de la vista: los textos, emblemas y fichas lo deshacen para verse siempre derechos. */
@@ -84,7 +86,7 @@ const ID_BRILLO_SEL = "brillo-sel";
 const idBrillo = (raza: RazaId) => `brillo-${raza}`;
 
 export function Board(props: BoardProps) {
-  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, bloqueados = [], baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null } = props;
+  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, bloqueados = [], baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null, tachadas } = props;
   const bajoRendimiento = useAjustes((s) => s.bajoRendimiento);
   const lugares = useLugares(fichas);
   const fichaSel = fichas.find((f) => f.id === seleccion);
@@ -140,6 +142,7 @@ export function Board(props: BoardProps) {
                 movible={movibles.has(f.id)}
                 seleccionada={seleccion === f.id}
                 ralentizado={f.rel !== null ? (ralentizados[f.raza] ?? 0) : 0}
+                tachada={!!tachadas?.has(f.id)}
                 onClick={() => onFicha(f.id)}
               />
             ))}
@@ -1084,6 +1087,8 @@ const COLOR_AURA = {
   arena: "#d39a55", // Tormenta de Arena (color arena)
   enredaderas: "#a6d67a", // Simbiosis de Enredaderas
   runa: "#b98cf0", // Runa Guardiana (violeta)
+  guadana: "#c9a2e0", // Guadaña Espectral (sombra violeta)
+  formacion: "#9fc8ee", // Formación de Escudos de los Humanos (acero azulado)
 } as const;
 
 function AuraProteccion({ color, r }: { color: string; r: number }) {
@@ -1127,6 +1132,7 @@ function FichaToken({
   movible,
   seleccionada,
   ralentizado,
+  tachada = false,
   onClick,
 }: {
   ficha: Ficha;
@@ -1135,6 +1141,8 @@ function FichaToken({
   seleccionada: boolean;
   /** Turnos que le quedan ralentizada a su raza (0 = no lo está). */
   ralentizado: number;
+  /** No sirve como objetivo de la habilidad: X roja encima. */
+  tachada?: boolean;
   onClick: () => void;
 }) {
   const giro = useContext(GiroVista);
@@ -1159,7 +1167,7 @@ function FichaToken({
       animate={{ x: pasos > 1 ? xs : xs[0], y: pasos > 1 ? ys : ys[0] }}
       transition={{ duration: pasos > 1 ? Math.min(0.13 * pasos, 2.2) : 0.45, ease: pasos > 1 ? "linear" : "easeInOut" }}
       onClick={onClick}
-      className={movible ? "ficha-movible cursor-pointer" : undefined}
+      className={movible ? "ficha-movible cursor-pointer" : tachada ? "cursor-not-allowed" : undefined}
     >
      <motion.g initial={false} animate={{ x: offset.x, y: offset.y }} transition={{ duration: 0.3, ease: "easeOut" }}>
       {/* Zona de toque más grande que la ficha */}
@@ -1202,6 +1210,7 @@ function FichaToken({
         {ralentizado > 0 && <MarcaRalentizado turnos={ralentizado} />}
         <EstadosFicha ficha={ficha} />
         {enMeta && <circle r={19} fill="none" stroke="#ffe9a8" strokeWidth={1.5} opacity={0.8} />}
+        {tachada && <MarcaTachada />}
       </motion.g>
       </g>
      </motion.g>
@@ -1230,6 +1239,20 @@ function MarcaMovible({ quieta }: { quieta: boolean }) {
         animate={quieta ? undefined : { opacity: [1, 0.55, 1] }}
         transition={{ duration: 1.3, repeat: Infinity }}
       />
+    </g>
+  );
+}
+
+/** Ficha que no sirve como objetivo de la habilidad: la misma X roja de las casillas bloqueadas. */
+function MarcaTachada() {
+  return (
+    <g style={{ pointerEvents: "none" }} opacity={0.92}>
+      {[
+        ["#1a1426", 8],
+        ["#ff4d4d", 4.5],
+      ].map(([color, ancho]) => (
+        <path key={color} d="M-12 -12L12 12M12 -12L-12 12" stroke={color as string} strokeWidth={ancho as number} strokeLinecap="round" />
+      ))}
     </g>
   );
 }

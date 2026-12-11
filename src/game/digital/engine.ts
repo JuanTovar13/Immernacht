@@ -19,6 +19,7 @@ import {
   relDesdeLoop,
   tipoCasilla,
 } from "./board";
+import { AJUSTE_HABILIDADES, HABILIDADES, type HabilidadId } from "../habilidades";
 
 /** Probabilidad de que ocurra un evento al terminar un turno (igual que en la app del tablero físico). */
 export const PROB_EVENTO = 0.3;
@@ -147,6 +148,12 @@ export interface Jugador {
   fortuna?: number;
   /** Piedad (oculta): mala suerte acumulada, turnos con piedad y turnos de espera (ver PIEDAD). */
   suerte?: { mala: number; piedad: number; espera: number };
+  /** Habilidad elegida para la partida (la pasiva o la activa de su raza), o ninguna. */
+  habilidad?: HabilidadId | null;
+  /** Activa: turnos propios que faltan para poder usarla otra vez (0 = disponible). */
+  enfriamiento?: number;
+  /** Regreso de la Tumba: turnos propios que faltan para que vuelva a funcionar. */
+  tumba?: number;
 }
 
 export interface Ficha {
@@ -155,8 +162,8 @@ export interface Ficha {
   n: number;
   /** null = en la base; -4..71 = recorrido; 72..75 = carril final */
   rel: number | null;
-  /** Escudo de Luz o Tormenta de Arena: no puede ser comida hasta el próximo turno de su dueño. */
-  escudo: false | "luz" | "arena";
+  /** Escudo de Luz, Tormenta de Arena, Formación de Escudos o Guadaña Espectral: no puede ser comida hasta el próximo turno de su dueño. */
+  escudo: false | "luz" | "arena" | "formacion" | "guadana";
   /** Simbiosis de Enredaderas o Runa Guardiana: anula el primer ataque o trampa de la ronda. */
   proteccion: false | "enredaderas" | "runa";
   /** Derrumbe de Rocas: turnos de su dueño que le quedan inmovilizada. */
@@ -173,6 +180,8 @@ export interface Ficha {
   espinas?: { turnos: number; n: number } | null;
   /** Destierro Arcano / Tierra Hostil: turnos de su dueño en que no puede entrar a un Refugio. */
   exilio?: number;
+  /** Raíces Atrapantes: turnos de su dueño que no puede moverse (sí la pueden comer). */
+  raices?: number;
 }
 
 /** Muralla de Piedra: nadie puede cruzar ni caer en esa casilla mientras dure. */
@@ -225,6 +234,8 @@ export interface Fortaleza {
   turnos: number;
   /** Venció sin poder abandonarse (o se rehízo justo después): ya no bloquea. */
   roto: boolean;
+  /** Murallas de Granito: una de sus fichas se fue y la otra la sostiene sola. */
+  sola?: boolean;
 }
 
 export type Fase = "tirar" | "mover" | "bono" | "evento" | "fin";
@@ -275,6 +286,8 @@ export interface Estadisticas {
   piedades?: number;
   /** Turnos que jugó con piedad (solo para las simulaciones). */
   turnosPiedad?: number;
+  /** Veces que usó su habilidad activa. */
+  habilidades?: number;
 }
 
 const estadisticasVacias = (): Estadisticas => ({
@@ -568,6 +581,11 @@ function cambioValido(f: Ficha, idxNuevo: number): boolean {
 }
 const enMeta = (f: Ficha) => f.rel !== null && f.rel >= REL_META_INI;
 
+/** ¿La raza juega la partida con esa habilidad? */
+function tiene(p: Partida, raza: RazaId, id: HabilidadId): boolean {
+  return p.jugadores.some((j) => j.raza === raza && j.habilidad === id);
+}
+
 function tieneEnRecorrido(p: Partida, raza: RazaId) {
   return fichasDe(p, raza).some(enRecorrido);
 }
@@ -582,9 +600,12 @@ const resisteSinGastar = (p: Partida, f: Ficha) => !lunaSangrienta(p) && (f.escu
 /** Trance Celestial / Esporas del Letargo: la ficha no se mueve este turno. */
 const congelada = (f: Ficha) => (f.congelada ?? 0) > 0;
 
-/** ¿La ficha no puede moverse (atrapada en un derrumbe o congelada)? */
+/** Raíces Atrapantes: la ficha no se mueve (pero no está protegida). */
+const enRaices = (f: Ficha) => (f.raices ?? 0) > 0;
+
+/** ¿La ficha no puede moverse (atrapada en un derrumbe, congelada o entre raíces)? */
 function inmovil(p: Partida, f: Ficha): boolean {
-  return !!atrapada(p, f) || congelada(f);
+  return !!atrapada(p, f) || congelada(f) || enRaices(f);
 }
 
 /** Derrumbe activo que cubre la casilla idx, si lo hay. */
@@ -595,12 +616,15 @@ function derrumbeEn(p: Partida, idx: number): Derrumbe | undefined {
 /** ¿La ficha está atrapada bajo un derrumbe o unas cadenas? */
 function atrapada(p: Partida, f: Ficha): Derrumbe | undefined {
   if (!enRecorrido(f)) return undefined;
+  // Agilidad Élfica: los elfos se escurren entre las rocas y las cadenas (o quedan atrapados menos tiempo).
+  const agil = tiene(p, f.raza, "agilidad-elfica");
+  if (agil && AJUSTE_HABILIDADES.agilidadAtrapada <= 0) return undefined;
   const idx = loopIndex(f.raza, f.rel!);
   // Puede haber rocas y cadenas en la misma casilla: basta con que una la retenga.
   return p.derrumbes.find((d) => {
     if (!d.celdas.includes(idx) || d.exentas.includes(f.id)) return false;
     // Con el efecto a favor solo queda atrapada el primer turno.
-    return !(d.cortas.includes(f.id) && d.turnos < 2);
+    return !((d.cortas.includes(f.id) || (agil && AJUSTE_HABILIDADES.agilidadAtrapada === 1)) && d.turnos < 2);
   });
 }
 
@@ -646,17 +670,33 @@ function sincronizarFortalezas(p: Partida) {
         raza: fs[0].raza,
         idx,
         fichas: ids,
-        turnos: FORTALEZAS.duracion,
+        turnos: duracionFortaleza(p, fs[0].raza),
         roto: forzadas.includes(ids[0]) && forzadas.includes(ids[1]),
       }
     );
   }
+  // Murallas de Granito: si una ficha deja una fortaleza que ya aguantó un turno, la otra la sostiene sola.
+  for (const b of antes) {
+    if (b.roto || b.turnos <= 0 || nuevos.some((n) => n.idx === b.idx)) continue;
+    if (!tiene(p, b.raza, "murallas-de-granito")) continue;
+    const asentada = b.sola || b.turnos < duracionFortaleza(p, b.raza);
+    const quedan = b.fichas.filter((id) => {
+      const f = p.fichas.find((x) => x.id === id);
+      return !!f && enRecorrido(f) && loopIndex(f.raza, f.rel!) === b.idx;
+    });
+    if (asentada && quedan.length === 1) nuevos.push({ ...b, sola: true });
+  }
   p.fortalezas = nuevos;
 }
 
-/** ¿La fortaleza bloquea el paso? Sobre un derrumbe no tiene efecto. */
+/** Turnos que dura una fortaleza de esa raza (Murallas de Granito: más). */
+function duracionFortaleza(p: Partida, raza: RazaId): number {
+  return tiene(p, raza, "murallas-de-granito") ? AJUSTE_HABILIDADES.turnosFortalezaEnana : FORTALEZAS.duracion;
+}
+
+/** ¿La fortaleza bloquea el paso? Sobre un derrumbe no tiene efecto; con Luna Sangrienta, solo las de Murallas de Granito. */
 function fortalezaActiva(p: Partida, b: Fortaleza): boolean {
-  return !b.roto && !derrumbeEn(p, b.idx) && !lunaSangrienta(p);
+  return !b.roto && !derrumbeEn(p, b.idx) && (!lunaSangrienta(p) || tiene(p, b.raza, "murallas-de-granito"));
 }
 
 /** Fortalezas que están bloqueando ahora mismo. */
@@ -679,13 +719,16 @@ export function muroEn(p: Partida, idx: number): Muro | undefined {
 function cortaElPaso(p: Partida, f: Ficha, destino: number): boolean {
   if (f.rel === null) return false;
   const hasta = Math.min(destino, REL_ENTRADA);
+  // Agilidad Élfica: se pasa a través de murallas y fortalezas rivales (sin quedarse en ellas).
+  const agil = tiene(p, f.raza, "agilidad-elfica");
   for (let r = f.rel + 1; r <= hasta; r++) {
     const idx = loopIndex(f.raza, r);
+    const deCamino = agil && r !== destino;
     // La muralla corta el paso a todos, también a las fichas de su raza.
-    if (muroEn(p, idx)) return true;
+    if (muroEn(p, idx) && !deCamino) return true;
     if (!FORTALEZAS.activo) continue;
     const b = fortalezaEn(p, idx);
-    if (b && !b.fichas.includes(f.id) && (b.raza !== f.raza || FORTALEZAS.bloqueaPropia)) return true;
+    if (b && !b.fichas.includes(f.id) && (b.raza !== f.raza || FORTALEZAS.bloqueaPropia) && !(deCamino && b.raza !== f.raza)) return true;
   }
   return false;
 }
@@ -707,11 +750,18 @@ const ordenTurno = (r: RazaId) => CUARTO[r];
 
 /* ---------------- Creación ---------------- */
 
-export function crearPartida(jugadores: { raza: RazaId; tipo: TipoJugador }[]): Partida {
+export function crearPartida(jugadores: { raza: RazaId; tipo: TipoJugador; habilidad?: HabilidadId | null }[]): Partida {
   const ordenados = [...jugadores].sort((a, b) => ordenTurno(a.raza) - ordenTurno(b.raza));
   const inicio = Math.floor(Math.random() * ordenados.length);
   const p: Partida = {
-    jugadores: ordenados.map((j) => ({ ...j, maldicion: 0, ultimaFicha: null })),
+    jugadores: ordenados.map((j) => ({
+      ...j,
+      // Solo una habilidad de su propia raza.
+      habilidad: j.habilidad && HABILIDADES[j.habilidad]?.raza === j.raza ? j.habilidad : null,
+      enfriamiento: 0,
+      maldicion: 0,
+      ultimaFicha: null,
+    })),
     fichas: ordenados.flatMap((j) =>
       [0, 1, 2, 3].map((n) => ({
         id: `${j.raza}-${n}`,
@@ -781,6 +831,7 @@ function devolverABase(f: Ficha) {
   f.marca = null;
   f.espinas = null;
   f.exilio = 0;
+  f.raices = 0;
 }
 
 /**
@@ -797,6 +848,13 @@ function comer(p: Partida, v: Ficha): { premio: number; espinas: number } {
   // Perder una ficha duele más cuanto más había avanzado.
   malaSuerte(p, v.raza, 2 + Math.max(0, v.rel ?? 0) / 24);
   devolverABase(v);
+  // Regreso de la Tumba: la ficha comida se levanta en su Salida (si hay sitio).
+  const dueno = p.jugadores.find((x) => x.raza === v.raza);
+  if (dueno && dueno.habilidad === "regreso-de-la-tumba" && !(dueno.tumba ?? 0) && ocupantes(p, idxSalida(v.raza)).length < MAX_POR_CASILLA) {
+    v.rel = 0;
+    dueno.tumba = AJUSTE_HABILIDADES.esperaTumba;
+    registrar(p, `La ficha de los ${nombre(v.raza)} se levanta de la tumba y vuelve a su Salida.`, v.raza);
+  }
   return { premio, espinas };
 }
 
@@ -970,13 +1028,26 @@ function movimientosSinObligacion(p: Partida): Movimiento[] {
   for (const f of fichasDe(p, raza)) {
     if (f.rel === null || inmovil(p, f)) continue;
     for (const { opcion, valor } of libres) {
-      const destino = f.rel + valor;
+      const destino = destinoConDado(p, f, opcion, valor);
       if (!destinoValido(p, f, destino)) continue;
       const capturas = destino <= REL_ENTRADA ? capturasPosibles(p, raza, loopIndex(raza, destino)) : 0;
       res.push({ fichaId: f.id, opcion, valor, destino, capturas });
     }
   }
   return res;
+}
+
+/**
+ * A dónde llega una ficha con un dado (o la suma). Paso Firme: con un dado que sacó 1 o 2, una
+ * casilla más, siempre que no la meta al carril final y esa casilla esté libre.
+ */
+function destinoConDado(p: Partida, f: Ficha, opcion: OpcionDado, valor: number): number {
+  const base = f.rel! + valor;
+  const hasta = AJUSTE_HABILIDADES.pasoFirmeHasta;
+  const orig = typeof opcion === "number" ? p.dadosOriginales?.[opcion] : undefined;
+  if (orig === undefined || orig > hasta || valor > hasta) return base;
+  if (!tiene(p, f.raza, "paso-firme") || base + 1 > REL_ENTRADA) return base;
+  return destinoValido(p, f, base + 1) ? base + 1 : base;
 }
 
 /**
@@ -989,14 +1060,14 @@ export function movimientosBloqueados(p: Partida, fichaId: string): { valor: num
   const f = p.fichas.find((x) => x.id === fichaId);
   if (!f || f.rel === null || inmovil(p, f)) return [];
   const [d0, d1] = p.dados;
-  const valores: number[] = [];
-  if (!p.usados[0] && d0 > 0) valores.push(d0);
-  if (!p.usados[1] && d1 > 0) valores.push(d1);
-  if (!p.usados[0] && !p.usados[1] && d0 > 0 && d1 > 0) valores.push(d0 + d1);
+  const valores: { opcion: OpcionDado; valor: number }[] = [];
+  if (!p.usados[0] && d0 > 0) valores.push({ opcion: 0, valor: d0 });
+  if (!p.usados[1] && d1 > 0) valores.push({ opcion: 1, valor: d1 });
+  if (!p.usados[0] && !p.usados[1] && d0 > 0 && d1 > 0) valores.push({ opcion: "suma", valor: d0 + d1 });
   const validos = new Set(movimientosLegales(p).filter((m) => m.fichaId === fichaId).map((m) => m.destino));
   const res = new Map<number, { valor: number; destino: number }>();
-  for (const valor of valores) {
-    const destino = f.rel + valor;
+  for (const { opcion, valor } of valores) {
+    const destino = destinoConDado(p, f, opcion, valor);
     if (destino > REL_MAX || validos.has(destino)) continue;
     res.set(destino, { valor, destino });
   }
@@ -1264,6 +1335,7 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   }
   sincronizarFortalezas(p);
   if (esBono) registrar(p, `Premio: una ficha de los ${nombre(j.raza)} avanza ${mov.valor} casillas.`, j.raza);
+  else if (mov.destino - origen > mov.valor) registrar(p, `Paso Firme: la ficha de los ${nombre(j.raza)} avanza una casilla más.`, j.raza);
 
   if (fichasDe(p, j.raza).every(enMeta)) {
     p.ganador = j.raza;
@@ -1342,10 +1414,13 @@ function terminarTurno(p: Partida): Partida {
   if ((j.respiro ?? 0) > 0) j.respiro = j.respiro! - 1;
   if (j.maldicion > 0) j.maldicion -= 1;
   if ((j.fortuna ?? 0) > 0) j.fortuna = j.fortuna! - 1;
+  if ((j.enfriamiento ?? 0) > 0) j.enfriamiento = j.enfriamiento! - 1;
+  if ((j.tumba ?? 0) > 0) j.tumba = j.tumba! - 1;
   // Los efectos de los eventos sobre sus fichas gastan un turno de su dueño.
   for (const f of fichasDe(p, j.raza)) {
     if ((f.congelada ?? 0) > 0) f.congelada = f.congelada! - 1;
     if ((f.exilio ?? 0) > 0) f.exilio = f.exilio! - 1;
+    if ((f.raices ?? 0) > 0) f.raices = f.raices! - 1;
     if (f.marca) f.marca = f.marca.turnos > 1 ? { ...f.marca, turnos: f.marca.turnos - 1 } : null;
     if (f.espinas) f.espinas = f.espinas.turnos > 1 ? { ...f.espinas, turnos: f.espinas.turnos - 1 } : null;
   }
@@ -1482,7 +1557,7 @@ export function pesoEvento(p: Partida, id: string): number {
 
 /** Turnos que un jugador seguirá frenado: ralentizado o con alguna ficha atrapada. */
 function turnosFrenado(p: Partida, j: Jugador): number {
-  return Math.max(j.maldicion, ...fichasDe(p, j.raza).map((f) => Math.max(turnosAtrapada(p, f), f.congelada ?? 0)));
+  return Math.max(j.maldicion, ...fichasDe(p, j.raza).map((f) => Math.max(turnosAtrapada(p, f), f.congelada ?? 0, f.raices ?? 0)));
 }
 
 /**
@@ -2037,6 +2112,207 @@ export function textoEvento(evento: EventoDef, e: EfectoMatriz, extremos?: { ade
 
 function capital(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/* ---------------- Habilidades activas ---------------- */
+
+/** Una ficha que se puede (o no) elegir como objetivo de la habilidad, y por qué no. */
+export interface ObjetivoHabilidad {
+  fichaId: string;
+  valido: boolean;
+  motivo?: string;
+}
+
+/**
+ * La activa que puede usar ahora el jugador de turno, o null. Solo al empezar su turno,
+ * antes de lanzar los dados (no tras unos pares), y si no está esperando el enfriamiento.
+ */
+export function activaDisponible(p: Partida): HabilidadId | null {
+  if (p.fase !== "tirar" || p.ganador || p.dadosOriginales !== null) return null;
+  const j = jugadorActual(p);
+  const h = j.habilidad ? HABILIDADES[j.habilidad] : null;
+  if (!h || h.tipo !== "activa" || (j.enfriamiento ?? 0) > 0) return null;
+  return h.id;
+}
+
+/** Casillas que avanzaría la ficha `a` para llegar a la casilla de `b` (por su propio camino). */
+function distanciaPorDelante(a: Ficha, b: Ficha): number {
+  return relDesdeLoop(a.raza, loopIndex(b.raza, b.rel!)) - a.rel!;
+}
+
+/** Guadaña Espectral: por qué la ficha `a` no puede segar a `b` (null si puede). */
+function motivoGuadana(p: Partida, a: Ficha, b: Ficha): string | null {
+  if (b.raza === a.raza) return "Es una ficha tuya.";
+  if (!enRecorrido(b)) return b.rel === null ? "Está en la base." : "Está a salvo en el carril final.";
+  const d = distanciaPorDelante(a, b);
+  const alcance = AJUSTE_HABILIDADES.alcanceGuadana;
+  if (d < 1 || d > alcance || a.rel! + d > REL_ENTRADA) return `No está a ${casillas(alcance)} o menos por delante de tu ficha.`;
+  const idx = loopIndex(b.raza, b.rel!);
+  if (casillaSegura(p, idx)) return "Está en un refugio.";
+  if (niebla(p)) return "La Niebla Espesa no deja comer a nadie.";
+  if (fortalezaEn(p, idx)) return "Está en una fortaleza.";
+  if (derrumbeEn(p, idx)) return "Está bajo un bloqueo.";
+  if (resisteSinGastar(p, b)) return "Está protegida.";
+  if (cortaElPaso(p, a, a.rel! + d)) return "Una fortaleza o una muralla corta el camino.";
+  return null;
+}
+
+/**
+ * Qué fichas se pueden elegir ahora para la activa del jugador de turno (con el motivo de las
+ * que no). Las de dos pasos (Túnel, Guadaña) primero piden una ficha propia y luego, con
+ * `primera`, el objetivo. Solo incluye fichas que están en el tablero (no en la base).
+ */
+export function objetivosHabilidad(p: Partida, primera?: string): ObjetivoHabilidad[] {
+  const id = activaDisponible(p);
+  if (!id) return [];
+  const raza = jugadorActual(p).raza;
+  const a = primera ? p.fichas.find((f) => f.id === primera && f.raza === raza && enRecorrido(f) && !inmovil(p, f)) : undefined;
+  if (primera && !a) return [];
+  const propias = fichasDe(p, raza).filter(enRecorrido);
+  const res: ObjetivoHabilidad[] = [];
+  for (const f of p.fichas) {
+    if (f.rel === null) continue;
+    const no = (motivo: string) => res.push({ fichaId: f.id, valido: false, motivo });
+    const enCarril = !enRecorrido(f);
+    switch (id) {
+      case "formacion-de-escudos":
+        if (f.raza !== raza) no("Elige una ficha tuya.");
+        else if (enCarril) no("Ya está a salvo en el carril final.");
+        else res.push({ fichaId: f.id, valido: true });
+        break;
+      case "raices-atrapantes": {
+        const alcance = AJUSTE_HABILIDADES.alcanceRaices;
+        if (f.raza === raza) no("Elige una ficha rival.");
+        else if (enCarril) no("En el carril final nadie puede atraparla.");
+        else if (inmovil(p, f)) no("Ya no puede moverse.");
+        else if (!propias.some((o) => distanciaCircular(loopIndex(o.raza, o.rel!), loopIndex(f.raza, f.rel!)) <= alcance))
+          no(`Está a más de ${casillas(alcance)} de tus fichas.`);
+        else res.push({ fichaId: f.id, valido: true });
+        break;
+      }
+      case "tunel": {
+        const alcance = AJUSTE_HABILIDADES.alcanceTunel;
+        if (!a) {
+          if (f.raza !== raza) no("Primero elige una ficha tuya.");
+          else if (enCarril) no("Está en el carril final.");
+          else if (inmovil(p, f)) no("Está atrapada y no puede moverse.");
+          else res.push({ fichaId: f.id, valido: true });
+          break;
+        }
+        if (f.id === a.id) break;
+        const idxA = loopIndex(a.raza, a.rel!);
+        if (enCarril) no("Está en el carril final.");
+        else if (congelada(f)) no("Está congelada y no puede moverse.");
+        else {
+          const idxF = loopIndex(f.raza, f.rel!);
+          const d = distanciaCircular(idxA, idxF);
+          if (d === 0) no("Ya está en la misma casilla.");
+          else if (d > alcance) no(`Está a más de ${casillas(alcance)}.`);
+          else if (!cambioValido(a, idxF)) no("Tu ficha se pasaría de la entrada a su carril.");
+          else if (!cambioValido(f, idxA)) no("Esa ficha se pasaría de la entrada a su carril.");
+          else res.push({ fichaId: f.id, valido: true });
+        }
+        break;
+      }
+      case "guadana-espectral": {
+        if (!a) {
+          if (f.raza !== raza) no("Primero elige una ficha tuya.");
+          else if (enCarril) no("Está en el carril final.");
+          else if (inmovil(p, f)) no("Está atrapada y no puede moverse.");
+          else if (!p.fichas.some((b) => b.rel !== null && motivoGuadana(p, f, b) === null))
+            no(`No tiene ninguna ficha rival a ${casillas(AJUSTE_HABILIDADES.alcanceGuadana)} o menos por delante que pueda comer.`);
+          else res.push({ fichaId: f.id, valido: true });
+          break;
+        }
+        if (f.id === a.id) break;
+        const motivo = motivoGuadana(p, a, f);
+        if (motivo) no(motivo);
+        else res.push({ fichaId: f.id, valido: true });
+        break;
+      }
+    }
+  }
+  return res;
+}
+
+/** ¿Hay algún objetivo válido para la activa? (si no, el botón no se puede usar). */
+export function activaUsable(p: Partida): boolean {
+  return objetivosHabilidad(p).some((o) => o.valido);
+}
+
+/** Usa la activa del jugador de turno sobre `fichaId` (y `otraId`, en las de dos pasos). */
+export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): Partida {
+  const id = activaDisponible(prev);
+  if (!id) return prev;
+  const h = HABILIDADES[id];
+  if (!objetivosHabilidad(prev).find((o) => o.fichaId === fichaId)?.valido) return prev;
+  if (h.pasos === 2 && (!otraId || !objetivosHabilidad(prev, fichaId).find((o) => o.fichaId === otraId)?.valido)) return prev;
+  const p = clonar(prev);
+  const j = jugadorActual(p);
+  const f = p.fichas.find((x) => x.id === fichaId)!;
+  const o = otraId ? p.fichas.find((x) => x.id === otraId) : undefined;
+  const raza = nombre(j.raza);
+  switch (id) {
+    case "formacion-de-escudos": {
+      const centro = loopIndex(f.raza, f.rel!);
+      const cubiertas = fichasDe(p, j.raza).filter(
+        (x) => enRecorrido(x) && distanciaCircular(loopIndex(x.raza, x.rel!), centro) <= AJUSTE_HABILIDADES.alcanceFormacion
+      );
+      for (const x of cubiertas) x.escudo = "formacion";
+      const texto = `¡Formación de Escudos! ${cubiertas.length === 1 ? "Una ficha" : `${cubiertas.length} fichas`} de los ${raza} quedan con escudo hasta su próximo turno.`;
+      registrar(p, texto, j.raza);
+      avisar(p, texto);
+      break;
+    }
+    case "raices-atrapantes": {
+      if (f.proteccion && !lunaSangrienta(p)) {
+        f.proteccion = false;
+        registrar(p, `Las raíces de los ${raza} brotan, pero la protección de la ficha de los ${nombre(f.raza)} la libra.`, j.raza);
+        avisar(p, `La protección de la ficha de los ${nombre(f.raza)} detiene las raíces.`);
+      } else {
+        f.raices = AJUSTE_HABILIDADES.turnosRaices;
+        const turnos = f.raices === 1 ? "1 turno" : `${f.raices} turnos`;
+        registrar(p, `¡Raíces Atrapantes! Una ficha de los ${nombre(f.raza)} queda atrapada ${turnos}.`, j.raza);
+        avisar(p, `¡Raíces Atrapantes! La ficha de los ${nombre(f.raza)} no podrá moverse durante ${turnos}.`);
+      }
+      break;
+    }
+    case "tunel": {
+      const idxA = loopIndex(f.raza, f.rel!);
+      const idxB = loopIndex(o!.raza, o!.rel!);
+      f.rel = relDesdeLoop(f.raza, idxB);
+      o!.rel = relDesdeLoop(o!.raza, idxA);
+      const conQuien = o!.raza === j.raza ? "otra de sus fichas" : `una ficha de los ${nombre(o!.raza)}`;
+      // La raza de la ficha rival sale aturdida del túnel: ralentizada en su próximo turno.
+      const rival = o!.raza !== j.raza ? p.jugadores.find((x) => x.raza === o!.raza) : undefined;
+      const turnos = AJUSTE_HABILIDADES.turnosRalentizaTunel;
+      if (rival && turnos > 0) rival.maldicion = Math.max(rival.maldicion, turnos);
+      const extra = rival && turnos > 0 ? ` Los ${nombre(rival.raza)} quedan ralentizados ${turnos === 1 ? "su próximo turno" : `${turnos} turnos`}.` : "";
+      registrar(p, `¡Túnel! Una ficha de los ${raza} cambia de lugar con ${conQuien}.${extra}`, j.raza);
+      avisar(p, `¡Túnel! La ficha de los ${raza} cambia de lugar con ${conQuien}.${extra}`);
+      break;
+    }
+    case "guadana-espectral": {
+      const d = distanciaPorDelante(f, o!);
+      if (o!.marca?.botin) contar(p, j.raza, "botinesComidos");
+      // Sin premio: el golpe seguro ya es la ventaja.
+      const c = comer(p, o!);
+      f.rel = f.rel! + d;
+      est(p, j.raza).comidas += 1;
+      registrar(p, `¡Guadaña Espectral! Los ${raza} siegan una ficha de los ${nombre(o!.raza)}, sin premio.`, j.raza);
+      avisar(p, `¡Guadaña Espectral! Los ${raza} se comen una ficha de los ${nombre(o!.raza)}.`);
+      herirConEspinas(p, f, c.espinas);
+      // La sombra de la guadaña cubre a la ficha hasta su próximo turno.
+      if (AJUSTE_HABILIDADES.guadanaEscudo) f.escudo = "guadana";
+      break;
+    }
+  }
+  j.enfriamiento = AJUSTE_HABILIDADES.enfriamiento[id] ?? 4;
+  const e = est(p, j.raza);
+  e.habilidades = (e.habilidades ?? 0) + 1;
+  sincronizarFortalezas(p);
+  actualizarBloqueos(p);
+  return p;
 }
 
 /* ---------------- Consultas para la interfaz ---------------- */

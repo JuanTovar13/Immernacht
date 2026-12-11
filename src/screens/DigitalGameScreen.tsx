@@ -22,7 +22,11 @@ import {
   puedeSacar,
   fortalezasActivas,
   salidaBloqueada,
+  activaDisponible,
+  objetivosHabilidad,
+  type Jugador,
   type Movimiento,
+  type Partida,
   type ResultadoEvento,
 } from "../game/digital/engine";
 import { elegirAccion } from "../game/digital/bot";
@@ -31,17 +35,37 @@ import { useAjustes } from "../game/ajustes";
 import { useOnline } from "../game/online/conexion";
 import { calcularHitos, type HitoFinal } from "../game/digital/hitos";
 import { COLOR_DEBILITADO, IconoDebilitado } from "../components/digital/IconoDebilitado";
+import { IconoHabilidad } from "../components/habilidades/IconoHabilidad";
+import { HABILIDADES, etiquetaTipo, type HabilidadId } from "../game/habilidades";
+import { IcBot, IcJugador, IcLuna, IcOjo } from "../components/Iconos";
 
 const RETRASO_IA = 850;
+/** Un aviso de "objetivo no válido" como mucho cada tantos ms (aunque se toque muchas veces). */
+const PAUSA_AVISO_OBJETIVO = 3000;
+
+/** Qué elegir en cada paso de una habilidad activa. */
+const PIDE: Record<HabilidadId, [string, string?]> = {
+  "formacion-de-escudos": ["Elige una ficha tuya: ella y las cercanas quedan con escudo"],
+  "raices-atrapantes": ["Elige la ficha rival que quedará atrapada"],
+  tunel: ["Elige la ficha tuya que entra al túnel", "Elige con qué ficha cambia de lugar"],
+  "guadana-espectral": ["Elige la ficha tuya que siega", "Elige la ficha rival que segará"],
+  "paso-firme": [""],
+  "agilidad-elfica": [""],
+  "murallas-de-granito": [""],
+  "regreso-de-la-tumba": [""],
+};
 
 export function DigitalGameScreen() {
   const partida = useDigitalStore((s) => s.partida);
-  const { tirar, sacar, mover, cerrarEvento, abandonar, modo, misRazas, nombres } = useDigitalStore();
+  const { tirar, sacar, mover, usarHabilidad, cerrarEvento, abandonar, modo, misRazas, nombres } = useDigitalStore();
   const enLinea = modo === "online";
   const irA = useGameStore((s) => s.irA);
   const partidaTerminada = useGameStore((s) => s.partidaTerminada);
 
   const [seleccion, setSeleccion] = useState<string | null>(null);
+  /** Eligiendo objetivo de la habilidad activa (con `primera`, ya se eligió la ficha propia). */
+  const [apuntando, setApuntando] = useState<{ primera?: string } | null>(null);
+  const ultimoAvisoObjetivo = useRef(0);
   const [eventoVisible, setEventoVisible] = useState(false);
   const [salirAbierto, setSalirAbierto] = useState(false);
   /** Avisos en cola: se muestran de uno en uno en la franja central del tablero. */
@@ -146,7 +170,10 @@ export function DigitalGameScreen() {
   }, [ultima]);
 
   // Se limpia la selección cuando cambia el turno o la fase.
-  useEffect(() => setSeleccion(null), [turnoIdx, fase, partida?.usados]);
+  useEffect(() => {
+    setSeleccion(null);
+    setApuntando(null);
+  }, [turnoIdx, fase, partida?.usados, partida?.dadosOriginales]);
 
   // Turnos de la máquina
   const jugador = partida ? jugadorActual(partida) : null;
@@ -231,13 +258,30 @@ export function DigitalGameScreen() {
       if (!accion) return;
       if (accion.tipo === "tirar") tirar();
       else if (accion.tipo === "sacar") sacar();
+      else if (accion.tipo === "habilidad") usarHabilidad(accion.fichaId, accion.otraId);
       else mover(accion.fichaId, accion.opcion);
     }, partida.fase === "tirar" ? RETRASO_IA : RETRASO_IA + 250);
     return () => clearTimeout(t);
-  }, [partida, esIA, enLinea, reglasAbiertas, salirAbierto, ajustesAbiertos, tirar, sacar, mover]);
+  }, [partida, esIA, enLinea, reglasAbiertas, salirAbierto, ajustesAbiertos, tirar, sacar, mover, usarHabilidad]);
 
   const movs = useMemo(() => (partida ? movimientosLegales(partida) : []), [partida]);
-  const movibles = useMemo(() => (puedoJugar ? new Set(movs.map((m) => m.fichaId)) : new Set<string>()), [movs, puedoJugar]);
+  /** La activa que este jugador puede usar ahora mismo (o null). */
+  const activa = partida && puedoJugar ? activaDisponible(partida) : null;
+  const apuntandoActivo = apuntando && activa ? apuntando : null;
+  const objetivos = useMemo(
+    () => (partida && apuntandoActivo ? objetivosHabilidad(partida, apuntandoActivo.primera) : []),
+    [partida, apuntandoActivo]
+  );
+  const activaUtil = useMemo(() => !!partida && !!activa && objetivosHabilidad(partida).some((o) => o.valido), [partida, activa]);
+  const movibles = useMemo(() => {
+    if (!puedoJugar) return new Set<string>();
+    if (apuntandoActivo) return new Set(objetivos.filter((o) => o.valido && o.fichaId !== apuntandoActivo.primera).map((o) => o.fichaId));
+    return new Set(movs.map((m) => m.fichaId));
+  }, [movs, puedoJugar, apuntandoActivo, objetivos]);
+  const tachadas = useMemo(
+    () => (apuntandoActivo ? new Set(objetivos.filter((o) => !o.valido && o.fichaId !== apuntandoActivo.primera).map((o) => o.fichaId)) : undefined),
+    [objetivos, apuntandoActivo]
+  );
   const sacarDisponible = !!partida && puedoJugar && puedeSacar(partida);
 
   // Si solo hay una jugada posible (una ficha con un único destino, o solo sacar de la base), se hace sola.
@@ -281,6 +325,33 @@ export function DigitalGameScreen() {
 
   const onFicha = (id: string) => {
     if (!puedoJugar) return;
+    if (apuntandoActivo && activa) {
+      if (id === apuntandoActivo.primera) {
+        // Tocar otra vez la ficha propia la suelta: se vuelve a elegir desde el principio.
+        audioManager.playSfxBoton();
+        setApuntando({});
+        return;
+      }
+      const o = objetivos.find((x) => x.fichaId === id);
+      if (!o) return;
+      if (!o.valido) {
+        const ahora = Date.now();
+        if (ahora - ultimoAvisoObjetivo.current < PAUSA_AVISO_OBJETIVO) return;
+        ultimoAvisoObjetivo.current = ahora;
+        const motivo = o.motivo ? o.motivo.charAt(0).toLowerCase() + o.motivo.slice(1) : "no se puede elegir.";
+        empujarAviso({ texto: `No es un objetivo válido: ${motivo}` });
+        return;
+      }
+      audioManager.playSfxBoton();
+      if (HABILIDADES[activa].pasos === 2 && !apuntandoActivo.primera) {
+        setApuntando({ primera: id });
+        return;
+      }
+      setApuntando(null);
+      if (apuntandoActivo.primera) usarHabilidad(apuntandoActivo.primera, id);
+      else usarHabilidad(id);
+      return;
+    }
     const f = partida.fichas.find((x) => x.id === id);
     if (!f) return;
     if (f.rel === null && f.raza === raza && sacarDisponible) {
@@ -325,7 +396,9 @@ export function DigitalGameScreen() {
   };
 
   let pista = "";
-  if (!esIA && !esMio && partida.fase !== "evento" && partida.fase !== "fin") {
+  if (apuntandoActivo && activa) {
+    pista = PIDE[activa][apuntandoActivo.primera ? 1 : 0] ?? "";
+  } else if (!esIA && !esMio && partida.fase !== "evento" && partida.fase !== "fin") {
     pista = `Esperando a ${nombreTurno}…`;
   } else if (partida.fase === "tirar") {
     pista = esIA
@@ -383,7 +456,7 @@ export function DigitalGameScreen() {
 
       {espectador && (
         <div className="pointer-events-none absolute left-1/2 top-3 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[11px] tracking-wide text-[color:var(--color-parchment-dim)] sm:top-5 sm:px-4 sm:py-1.5 sm:text-xs">
-          👁 Espectador
+          <span className="inline-flex items-center gap-1.5"><IcOjo /> Espectador</span>
         </div>
       )}
 
@@ -411,7 +484,7 @@ export function DigitalGameScreen() {
               razasEnJuego={partida.jugadores.map((j) => j.raza)}
               turno={raza}
               movibles={movibles}
-              seleccion={seleccion}
+              seleccion={apuntandoActivo?.primera ?? seleccion}
               destinos={destinos}
               bloqueados={bloqueados}
               baseActiva={sacarDisponible}
@@ -423,6 +496,7 @@ export function DigitalGameScreen() {
               portalAgitado={partida.fase === "evento"}
               muros={partida.muros ?? []}
               efecto={partida.efectoTablero ?? null}
+              tachadas={tachadas}
               dadosEnBases={!enLinea}
               onFicha={onFicha}
               onDestino={moverA}
@@ -455,7 +529,8 @@ export function DigitalGameScreen() {
                   {RAZAS[raza].nombre}
                 </p>
                 <p className="text-[11px] text-[color:var(--color-muted)]">
-                  {turnoTomado ? "🤖 Bot (se acabó el tiempo)" : esIA ? "🤖 Bot" : enLinea ? `👤 ${nombreTurno}${esMio ? " (tú)" : ""}` : "👤 Jugador"}
+                  <span className="inline-flex items-center gap-1 align-middle">{esIA || turnoTomado ? <IcBot /> : <IcJugador />}</span>{" "}
+                  {turnoTomado ? "Bot (se acabó el tiempo)" : esIA ? "Bot" : enLinea ? `${nombreTurno}${esMio ? " (tú)" : ""}` : "Jugador"}
                   {(jugador.fortuna ?? 0) > 0 && (
                     <span style={{ color: "#ffd86b" }} title="Fortuna: los dados que saquen 1 o 2 cuentan como 3">
                       {" · "}✦ fortuna ({jugador.fortuna})
@@ -515,6 +590,20 @@ export function DigitalGameScreen() {
             </div>
           </div>
 
+          <PanelHabilidad
+            jugador={jugador}
+            partida={partida}
+            controla={puedoJugar}
+            disponible={!!activa}
+            util={activaUtil}
+            apuntando={!!apuntandoActivo}
+            onUsar={() => {
+              audioManager.playSfxBoton();
+              setSeleccion(null);
+              setApuntando((a) => (a ? null : {}));
+            }}
+          />
+
           {/* Crónica */}
           <div
             ref={cronicaRef}
@@ -565,6 +654,80 @@ export function DigitalGameScreen() {
           Sí, salir al inicio
         </button>
       </InfoModal>
+    </div>
+  );
+}
+
+/**
+ * La habilidad del jugador de turno, bajo los dados: la pasiva solo se muestra;
+ * la activa es un botón (antes de lanzar) con los turnos que le faltan si se está recargando.
+ */
+function PanelHabilidad({
+  jugador,
+  partida,
+  controla,
+  disponible,
+  util,
+  apuntando,
+  onUsar,
+}: {
+  jugador: Jugador;
+  partida: Partida;
+  controla: boolean;
+  disponible: boolean;
+  util: boolean;
+  apuntando: boolean;
+  onUsar: () => void;
+}) {
+  const [verEfecto, setVerEfecto] = useState(false);
+  if (!jugador.habilidad) return null;
+  const h = HABILIDADES[jugador.habilidad];
+  const color = COLOR_TABLERO[h.raza];
+  const espera = jugador.enfriamiento ?? 0;
+  const activa = h.tipo === "activa";
+  const usable = activa && controla && disponible && util;
+
+  let estado: string;
+  if (!activa) estado = jugador.tumba ? `Pasiva · lista en ${jugador.tumba} ${jugador.tumba === 1 ? "turno" : "turnos"}` : etiquetaTipo(h.id);
+  else if (espera > 0) estado = `Lista en ${espera} ${espera === 1 ? "turno" : "turnos"}`;
+  else if (apuntando) estado = "Toca una ficha brillante · o cancela";
+  else if (!controla) estado = etiquetaTipo(h.id);
+  else if (partida.fase !== "tirar" || partida.dadosOriginales !== null) estado = "Solo antes de lanzar los dados";
+  else if (!util) estado = "Ahora no hay objetivos válidos";
+  else estado = `${etiquetaTipo(h.id)} · lista`;
+
+  return (
+    <div
+      className="flex items-center gap-3 rounded-md border px-3 py-2"
+      style={{ borderColor: `color-mix(in srgb, ${color.base} 30%, transparent)`, background: "rgba(10,12,24,0.45)" }}
+    >
+      <button
+        onClick={() => setVerEfecto((v) => !v)}
+        className="shrink-0 rounded-full"
+        aria-label={`${h.nombre}: ver qué hace`}
+      >
+        <IconoHabilidad id={h.id} tam={42} contador={activa ? espera : undefined} apagado={activa && espera > 0} brillo={usable || apuntando} />
+      </button>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-display text-sm leading-tight tracking-wide" style={{ color: color.claro }}>
+          {h.nombre}
+        </p>
+        <p className="text-[11px] leading-snug text-[color:var(--color-muted)]">{verEfecto ? h.efecto : estado}</p>
+      </div>
+      {activa && controla && (apuntando || usable) && (
+        <motion.button
+          onClick={onUsar}
+          className="shrink-0 rounded-sm border px-3 py-1.5 font-display text-xs tracking-wide"
+          style={
+            apuntando
+              ? { borderColor: "rgba(255,255,255,0.3)", color: "var(--color-parchment-dim)" }
+              : { borderColor: color.claro, color: "#fff6e6", background: `linear-gradient(180deg, ${color.base}, ${color.oscuro})` }
+          }
+          whileTap={{ scale: 0.95 }}
+        >
+          {apuntando ? "Cancelar" : "Usar"}
+        </motion.button>
+      )}
     </div>
   );
 }
@@ -748,7 +911,7 @@ function EfectoGlobalActivo({ efecto, jugadores }: { efecto: { id: string; turno
       animate={{ opacity: 1, y: 0 }}
       title={def.efecto}
     >
-      <span>🌘</span>
+      <IcLuna />
       <span className="font-display tracking-wide">{def.nombre}</span>
       <span className="text-[color:var(--color-parchment-dim)]">
         · {que} · {rondas === 1 ? "queda 1 turno" : `quedan ${rondas} turnos`}

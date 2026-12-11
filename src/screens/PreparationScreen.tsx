@@ -11,6 +11,7 @@ import { HISTORIA_JUEGO, RAZA_DESCRIPCION, EFECTO_INFO } from "../game/lore";
 import { useGameStore } from "../game/store";
 import { audioManager } from "../audio/audioManager";
 import { useCuenta } from "../game/cuenta";
+import { IconoEvento } from "../components/Iconos";
 
 /**
  * La versión con tablero físico está en pausa mientras se arma un tablero en condiciones;
@@ -233,7 +234,7 @@ export function PreparationScreen() {
                 return (
                   <div key={tipo} className="flex items-center justify-between border-b border-white/10 pb-2 text-sm">
                     <span className="flex items-center gap-2 text-[color:var(--color-parchment)]">
-                      <span>{TIPOS_EVENTO[tipo].icono}</span>
+                      <span style={{ color: `var(${TIPOS_EVENTO[tipo].brightVar})` }}><IconoEvento id={tipo} /></span>
                       {TIPOS_EVENTO[tipo].nombre}
                     </span>
                     <span className="text-xs font-medium" style={{ color: info.color }}>

@@ -3,6 +3,7 @@ import type { RazaId } from "../types";
 import * as motor from "./engine";
 import type { OpcionDado, Partida, TipoJugador } from "./engine";
 import type { AccionJuego } from "../online/protocolo";
+import type { HabilidadId } from "../habilidades";
 
 export interface ConfigAsiento {
   raza: RazaId;
@@ -19,10 +20,11 @@ interface DigitalState {
   nombres: Partial<Record<RazaId, string>>;
   /** En línea: envía una acción al servidor. */
   remoto: ((a: AccionJuego) => void) | null;
-  iniciar: (jugadores: { raza: RazaId; tipo: TipoJugador }[]) => void;
+  iniciar: (jugadores: { raza: RazaId; tipo: TipoJugador; habilidad?: HabilidadId }[]) => void;
   tirar: () => void;
   sacar: () => void;
   mover: (fichaId: string, opcion: OpcionDado) => void;
+  usarHabilidad: (fichaId: string, otraId?: string) => void;
   cerrarEvento: () => void;
   abandonar: () => void;
   recibirOnline: (p: Partida, misRazas: RazaId[], nombres: Partial<Record<RazaId, string>>, remoto: (a: AccionJuego) => void) => void;
@@ -47,6 +49,7 @@ export const useDigitalStore = create<DigitalState>((set, get) => {
     tirar: () => hacer({ tipo: "tirar" }, motor.tirar),
     sacar: () => hacer({ tipo: "sacar" }, motor.sacarFicha),
     mover: (fichaId, opcion) => hacer({ tipo: "mover", fichaId, opcion }, (p) => motor.mover(p, fichaId, opcion)),
+    usarHabilidad: (fichaId, otraId) => hacer({ tipo: "habilidad", fichaId, otraId }, (p) => motor.usarHabilidad(p, fichaId, otraId)),
     cerrarEvento: () => hacer({ tipo: "cerrarEvento" }, motor.cerrarEvento),
     abandonar: () => set({ partida: null, modo: "local", misRazas: [], nombres: {}, remoto: null }),
     recibirOnline: (partida, misRazas, nombres, remoto) => set({ partida, modo: "online", misRazas, nombres, remoto }),

@@ -16,3 +16,6 @@ Thumbs.db
 # Secretos locales del servidor y de la app
 server/.dev.vars
 .env.local
+
+# Arte original de los iconos de habilidad (pesado; el juego usa los .webp de public/habilidades)
+arte/

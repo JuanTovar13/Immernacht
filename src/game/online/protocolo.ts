@@ -5,12 +5,13 @@
 import type { RazaId } from "../types";
 import type { OpcionDado, Partida } from "../digital/engine";
 import type { LogroMostrado, Recompensa } from "../logros";
+import type { HabilidadId } from "../habilidades";
 
 /** Quién ocupa cada asiento (raza) de la sala. */
 export type Asiento =
   | { tipo: "libre" } // nadie lo eligió: no juega si se empieza así
-  | { tipo: "humano"; jugadorId: string }
-  | { tipo: "ia" }
+  | { tipo: "humano"; jugadorId: string; habilidad?: HabilidadId }
+  | { tipo: "ia"; habilidad?: HabilidadId }
   | { tipo: "nadie" }; // el anfitrión lo cerró
 
 export interface JugadorSala {
@@ -40,6 +41,8 @@ export interface VistaSala {
   jugadaRestante?: number | null;
   /** Cuentas que juegan la partida en curso, por raza (para los hitos y las solicitudes de amistad). */
   perfiles?: Partial<Record<RazaId, PerfilBreve>>;
+  /** Si la partida se juega con habilidades (lo decide el anfitrión; por defecto, sí). */
+  conHabilidades?: boolean;
 }
 
 /** `de` propone a `a` intercambiar sus razas (si `de` no tiene, le pide la suya). */
@@ -60,6 +63,8 @@ export type AccionJuego =
   | { tipo: "tirar" }
   | { tipo: "sacar" }
   | { tipo: "mover"; fichaId: string; opcion: OpcionDado }
+  /** Usa la habilidad activa (antes de tirar): sobre `fichaId` y, en las de dos pasos, `otraId`. */
+  | { tipo: "habilidad"; fichaId: string; otraId?: string }
   | { tipo: "cerrarEvento" };
 
 /** Del jugador al servidor. */
@@ -73,6 +78,10 @@ export type MensajeCliente =
   | { t: "hola"; jugadorId: string; nombre: string; token?: string; espectar?: boolean; vincular?: boolean }
   | { t: "elegirRaza"; raza: RazaId }
   | { t: "soltarRaza" }
+  /** Antes de empezar: la habilidad de su raza (o, el anfitrión, la de un bot). */
+  | { t: "elegirHabilidad"; raza: RazaId; habilidad: HabilidadId | null } // null: bot al azar
+  /** Solo el anfitrión, antes de empezar: jugar con o sin habilidades. */
+  | { t: "conHabilidades"; activo: boolean }
   /**
    * Solo el anfitrión: cambia un asiento sin jugador a `a` (libre, bot o cerrado).
    * Sin `a` (versiones anteriores de la app) va al siguiente: libre → bot → cerrado → libre.

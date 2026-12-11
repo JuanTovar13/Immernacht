@@ -19,6 +19,7 @@ import {
   IconoSi,
 } from "../components/cuenta/piezas";
 import { ModalPerfil } from "../components/cuenta/ModalPerfil";
+import { IcCorona, IcTrofeo } from "../components/Iconos";
 
 type Pestana = "amigos" | "grupos";
 
@@ -395,7 +396,7 @@ function TarjetaGrupo({ grupo, onAbrir }: { grupo: GrupoResumen; onAbrir: () => 
       whileTap={{ scale: 0.98 }}
     >
       <span className="flex min-w-0 items-center gap-3">
-        <span className="text-xl">🏆</span>
+        <IcTrofeo tam={22} className="text-[color:var(--color-eclipse-gold)]" />
         <span className="min-w-0">
           <span className="block truncate font-display text-sm text-[color:var(--color-parchment)]">{grupo.nombre}</span>
           <span className="text-[11px] text-[color:var(--color-muted)]">
@@ -607,7 +608,7 @@ function Escalon({ fila, puesto, soyYo, retraso }: { fila: FilaPodio; puesto: nu
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.15 * retraso }}
     >
-      {puesto === 0 && <span className="text-lg">👑</span>}
+      {puesto === 0 && <IcCorona tam={20} className="text-[color:var(--color-eclipse-gold)]" />}
       <Avatar foto={fila.foto} nombre={fila.nombre} tam={puesto === 0 ? 52 : 42} borde={m.color} />
       <span className="max-w-full truncate text-xs" style={{ color: soyYo ? "var(--color-eclipse-gold)" : "var(--color-parchment)" }}>
         {fila.nombre}

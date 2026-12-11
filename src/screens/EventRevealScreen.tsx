@@ -9,6 +9,7 @@ import { useGameStore } from "../game/store";
 import { audioManager } from "../audio/audioManager";
 import { useModoEvento } from "../game/useModoEvento";
 import { useTeclaContinuar } from "../game/useTeclaContinuar";
+import { IconoEvento } from "../components/Iconos";
 
 export function EventRevealScreen() {
   const evento = useGameStore((s) => s.eventoActual);
@@ -95,7 +96,7 @@ function EventoRevelado({ evento, onCerrar }: { evento: EventoDef; onCerrar: () 
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 260, damping: 15, delay: t(0.65) }}
           >
-            <span className="text-base leading-none">{info.icono}</span>
+            <span className="text-base leading-none" style={{ color: `var(${info.brightVar})` }}><IconoEvento id={info.id} /></span>
             <span className="font-display text-xs tracking-wide" style={{ color: `var(${info.brightVar})` }}>
               {info.nombre}
             </span>

@@ -12,6 +12,7 @@ sfx/
   boton.mp3              click genérico de cualquier botón
   activar-evento.mp3      al presionar "Invocar Evento"
   victoria.mp3            pantalla final
+  sala-lista.mp3          en línea, cuando las 4 razas de la sala quedan ocupadas
 
 sfx/tipos/                whoosh de revelación SEGÚN EL TIPO (4 archivos)
   celestial-reveal.mp3

@@ -8,7 +8,12 @@ import { useOnline } from "../game/online/conexion";
 import { LARGO_CODIGO, MAX_SALA, SEGUNDOS_CUENTA, codigoValido, type Asiento, type VistaSala } from "../game/online/protocolo";
 import { audioManager } from "../audio/audioManager";
 import { compartirEnlace } from "../game/portapapeles";
+import { SelectorHabilidad } from "../components/habilidades/SelectorHabilidad";
+import { habilidadesDe, type HabilidadId } from "../game/habilidades";
+import { habilidadPreferida, useHabilidadesElegidas } from "../game/habilidadesElegidas";
 import { useCuenta } from "../game/cuenta";
+import { InterruptorBot, InterruptorHabilidades } from "../components/InterruptorBot";
+import { IcBot, IcCorona, IcJugador, IcOjo } from "../components/Iconos";
 
 /** Código que llegó en el enlace (?sala=ABCD), si lo hay. */
 let codigoDelEnlace: string | null = null;
@@ -197,10 +202,30 @@ export function OnlineScreen() {
 
 function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: boolean }) {
   const { jugadorId, enviar, error } = useOnline();
+  const guardarPreferida = useHabilidadesElegidas((s) => s.elegir);
+  // Al tomar una raza, se juega con la habilidad preferida para ella (la del perfil).
+  const miRaza = ORDEN_RAZAS.find((r) => {
+    const a = sala.asientos[r];
+    return a.tipo === "humano" && a.jugadorId === jugadorId;
+  });
+  const miAsiento = miRaza ? sala.asientos[miRaza] : null;
+  const sinHabilidad = !!miRaza && miAsiento?.tipo === "humano" && !miAsiento.habilidad;
+  useEffect(() => {
+    if (sinHabilidad && miRaza && !sala.partida) enviar({ t: "elegirHabilidad", raza: miRaza, habilidad: habilidadPreferida(miRaza) });
+  }, [sinHabilidad, miRaza, sala.partida, enviar]);
   const soyAnfitrion = sala.anfitrion === jugadorId;
+  const conHabilidades = sala.conHabilidades ?? true;
   const [copiado, setCopiado] = useState(false);
   const activos = ORDEN_RAZAS.filter((r) => sala.asientos[r].tipo === "humano" || sala.asientos[r].tipo === "ia");
   const puedeEmpezar = activos.length >= 2;
+
+  // Suena una vez cuando la sala se llena (las 4 razas con jugador o bot), no al entrar a una que ya lo estaba.
+  const llena = activos.length === ORDEN_RAZAS.length;
+  const estabaLlena = useRef(llena);
+  useEffect(() => {
+    if (llena && !estabaLlena.current) audioManager.playSfxSalaLista();
+    estabaLlena.current = llena;
+  }, [llena]);
 
   const enlace = `${window.location.origin}${window.location.pathname}?sala=${sala.codigo}`;
   const compartir = async () => {
@@ -243,6 +268,14 @@ function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: b
         >
           {copiado ? "¡Enlace copiado!" : "Compartir invitación"}
         </button>
+        <div className="mt-3">
+          <InterruptorHabilidades
+            activo={conHabilidades}
+            onCambiar={(activo) => enviar({ t: "conHabilidades", activo })}
+            deshabilitado={!soyAnfitrion || sala.cuenta != null}
+            title={!soyAnfitrion ? "Lo decide el anfitrión" : sala.cuenta != null ? "No se puede cambiar durante la cuenta atrás" : undefined}
+          />
+        </div>
         <p className="mx-auto mt-2 max-w-xs text-[11px] leading-relaxed text-[color:var(--color-muted)]">
           {!puedeEmpezar
             ? soyAnfitrion
@@ -325,6 +358,11 @@ function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: b
                 onProponer={() => enviar({ t: "proponerCambio", raza: r })}
                 onCancelar={() => enviar({ t: "cancelarCambio" })}
                 onSoltar={() => enviar({ t: "soltarRaza" })}
+                conHabilidades={conHabilidades}
+                onHabilidad={(habilidad) => {
+                  if (ocupante === jugadorId && habilidad) guardarPreferida(r, habilidad);
+                  enviar({ t: "elegirHabilidad", raza: r, habilidad: habilidad ?? null });
+                }}
               />
             );
           })}
@@ -474,12 +512,12 @@ function ListaJugadores({
               />
               <span className="min-w-0 flex-1 truncate text-[color:var(--color-parchment)]">
                 {j.nombre}
-                {j.id === sala.anfitrion && " 👑"}
+                {j.id === sala.anfitrion && <IcCorona className="ml-1 text-[color:var(--color-eclipse-gold)]" titulo="Anfitrión" />}
                 {j.id === yo && <span className="text-[color:var(--color-muted)]"> (tú)</span>}
                 {!j.conectado && <span className="text-[11px] text-[color:var(--color-muted)]"> · desconectado</span>}
               </span>
               <span className="shrink-0 text-[11px]" style={{ color: raza ? `var(${RAZAS[raza].colorVar})` : "var(--color-muted)" }}>
-                {raza ? RAZAS[raza].nombre : "👁 Espectador"}
+                {raza ? RAZAS[raza].nombre : <span className="inline-flex items-center gap-1"><IcOjo /> Espectador</span>}
               </span>
               {puedeSacar &&
                 (confirmar === j.id ? (
@@ -540,6 +578,8 @@ function AsientoCard({
   onProponer,
   onCancelar,
   onSoltar,
+  conHabilidades,
+  onHabilidad,
 }: {
   raza: RazaId;
   asiento: Asiento;
@@ -560,6 +600,10 @@ function AsientoCard({
   onProponer: () => void;
   onCancelar: () => void;
   onSoltar: () => void;
+  /** La sala se juega con habilidades: si no, no se muestran. */
+  conHabilidades: boolean;
+  /** Cambia la habilidad del asiento (la propia, o la de un bot si soy anfitrión). */
+  onHabilidad: (id: HabilidadId | undefined) => void;
 }) {
   const conSonido = (fn: () => void) => () => {
     audioManager.playSfxBoton();
@@ -569,7 +613,9 @@ function AsientoCard({
   const cerrado = asiento.tipo === "nadie";
   const elegible = !mio && (asiento.tipo === "libre" || asiento.tipo === "ia");
   const etiqueta =
-    asiento.tipo === "humano" ? `${anfitrion ? "👑" : "👤"} ${nombre}${mio ? " (tú)" : ""}${conectado ? "" : " · sin conexión"}` :asiento.tipo === "ia" ? "🤖 Bot" : asiento.tipo === "libre" ? "Libre" : "No juega";
+    asiento.tipo === "humano" ? `${nombre}${mio ? " (tú)" : ""}${conectado ? "" : " · sin conexión"}` : asiento.tipo === "ia" ? "Bot" : asiento.tipo === "libre" ? "Libre" : "No juega";
+  const iconoEtiqueta =
+    asiento.tipo === "humano" ? (anfitrion ? <IcCorona className="text-[color:var(--color-eclipse-gold)]" titulo="Anfitrión" /> : <IcJugador />) : asiento.tipo === "ia" ? <IcBot /> : null;
 
   return (
     <div
@@ -607,7 +653,20 @@ function AsientoCard({
       <span className="pointer-events-none font-display text-sm tracking-wide" style={{ color }}>
         {RAZAS[raza].nombre}
       </span>
-      <span className="pointer-events-none max-w-full truncate rounded-full border border-white/15 px-3 py-0.5 text-[11px] text-[color:var(--color-parchment-dim)]">{etiqueta}</span>
+      <span className="pointer-events-none inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/15 px-3 py-0.5 text-[11px] text-[color:var(--color-parchment-dim)]">{iconoEtiqueta}<span className="truncate">{etiqueta}</span></span>
+      {conHabilidades && (asiento.tipo === "humano" || asiento.tipo === "ia") && (
+        <SelectorHabilidad
+          raza={raza}
+          valor={asiento.habilidad ?? (asiento.tipo === "humano" ? habilidadesDe(raza).pasiva.id : undefined)}
+          compacto
+          deshabilitado={!(mio || (asiento.tipo === "ia" && soyAnfitrion))}
+          permitirAzar={asiento.tipo === "ia"}
+          onCambiar={(id) => {
+            audioManager.playSfxBoton();
+            onHabilidad(id);
+          }}
+        />
+      )}
       {elegible && (
         <span
           className="pointer-events-none rounded-sm border px-4 py-1.5 font-display text-xs tracking-wide transition-colors group-hover:text-white"
@@ -649,49 +708,6 @@ function AsientoCard({
       )}
       {propuesta === "recibida" && <span className="text-[10px] text-emerald-300">Te propone un intercambio</span>}
     </div>
-  );
-}
-
-/** Interruptor de la esquina de una raza sin jugador: pone o quita un bot en ese asiento. */
-function InterruptorBot({ raza, activo, onCambiar }: { raza: RazaId; activo: boolean; onCambiar: (bot: boolean) => void }) {
-  const color = COLOR_TABLERO[raza];
-  return (
-    <button
-      role="switch"
-      aria-checked={activo}
-      aria-label={`Bot en ${RAZAS[raza].nombre}`}
-      title={activo ? "Quitar el bot" : "Poner un bot"}
-      onClick={() => {
-        audioManager.playSfxBoton();
-        onCambiar(!activo);
-      }}
-      className="absolute right-2 top-2 z-10 flex h-7 w-12 items-center rounded-full border p-0.5 transition-colors"
-      style={{
-        borderColor: activo ? color.claro : "rgba(255,255,255,0.2)",
-        background: activo ? `color-mix(in srgb, ${color.base} 55%, rgba(0,0,0,0.4))` : "rgba(0,0,0,0.45)",
-      }}
-    >
-      <motion.span
-        className="flex h-[22px] w-[22px] items-center justify-center rounded-full"
-        style={{ background: activo ? "#f5efe0" : "rgba(255,255,255,0.18)", color: activo ? "#1a1626" : "rgba(255,255,255,0.6)" }}
-        animate={{ x: activo ? 20 : 0 }}
-        transition={{ type: "spring", stiffness: 600, damping: 32 }}
-      >
-        <IconoBot />
-      </motion.span>
-    </button>
-  );
-}
-
-function IconoBot() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="4" y="8" width="16" height="12" rx="3" />
-      <path d="M12 8V4M12 4h.01" />
-      <circle cx="9" cy="14" r="1.2" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="14" r="1.2" fill="currentColor" stroke="none" />
-      <path d="M2 13v3M22 13v3" />
-    </svg>
   );
 }
 
