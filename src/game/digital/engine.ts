@@ -52,7 +52,7 @@ export const TURNOS_RESPIRO = 2;
  * Es un objeto para poder probar variantes en las simulaciones.
  */
 export const PIEDAD = {
-  activo: true,
+  activo: false,
   /** Mala suerte acumulada que activa la piedad. */
   umbral: 12,
   /** Al final de cada turno propio, la mala suerte se multiplica por este factor. */
