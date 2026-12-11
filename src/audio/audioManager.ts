@@ -19,6 +19,9 @@ import { EVENTOS_GLOBALES, type TipoEvento } from "../game/types";
  *   sfx/interacciones/kill.mp3       → una ficha se come a otra
  *   sfx/interacciones/guadana.mp3    → la Guadaña Espectral siega una ficha
  *   sfx/interacciones/kill-armor.mp3 → se comen una ficha con Coraza de Hierro (quien come sale herido)
+ *   sfx/interacciones/muerte-<raza>.mp3 → grito de la ficha comida, junto al golpe (humanos, elfos, enanos, nomuertos)
+ *   sfx/interacciones/formacion-de-escudos.mp3, raices-atrapantes.mp3, tunel.mp3 → al usar esas habilidades
+ *   sfx/interacciones/atravesar-muro.mp3 → Agilidad Élfica: una ficha atraviesa un muro o fortaleza
  *
  *   sfx/tipos/celestial-reveal.mp3   → whoosh de revelación SEGÚN EL TIPO (4 archivos)
  *   sfx/tipos/natural-reveal.mp3
@@ -173,9 +176,15 @@ export const audioManager = {
   },
 
   /** Una captura: normal, con la Guadaña Espectral o contra una ficha con coraza. */
-  playSfxCaptura(tipo: "captura" | "guadana" | "espinas") {
+  playSfxCaptura(tipo: "captura" | "guadana" | "espinas", victima?: string) {
     const archivo = tipo === "guadana" ? "guadana" : tipo === "espinas" ? "kill-armor" : "kill";
     playSafe(`/audio/sfx/interacciones/${archivo}.mp3`, 0.7);
+    if (victima) playSafe(`/audio/sfx/interacciones/muerte-${victima}.mp3`, 0.7);
+  },
+
+  /** Sonido de una habilidad (Formación de Escudos, Raíces, Túnel, atravesar un muro). */
+  playSfxHabilidad(sonido: string) {
+    playSafe(`/audio/sfx/interacciones/${sonido}.mp3`, 0.7);
   },
 
   /** En línea: las 4 razas de la sala ya tienen jugador o bot (lista para empezar). */

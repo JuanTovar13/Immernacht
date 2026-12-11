@@ -205,8 +205,17 @@ export function DigitalGameScreen() {
   useEffect(() => {
     if (!golpe || golpe.id === ultimoGolpe.current) return;
     ultimoGolpe.current = golpe.id;
-    audioManager.playSfxCaptura(golpe.tipo);
+    audioManager.playSfxCaptura(golpe.tipo, golpe.raza);
   }, [golpe]);
+
+  // Sonido de cada habilidad nueva (Formación de Escudos, Raíces, Túnel, atravesar un muro).
+  const sonido = partida?.sonido ?? null;
+  const ultimoSonido = useRef(sonido?.id);
+  useEffect(() => {
+    if (!sonido || sonido.id === ultimoSonido.current) return;
+    ultimoSonido.current = sonido.id;
+    audioManager.playSfxHabilidad(sonido.sonido);
+  }, [sonido]);
 
   // En línea: sonido y aviso cuando le toca a este jugador, un recordatorio si
   // se queda quieto, y el título de la pestaña parpadea si está en otra pestaña.
