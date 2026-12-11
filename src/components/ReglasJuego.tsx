@@ -229,7 +229,7 @@ function Reglas() {
           cuenta la <T>casilla de seguro</T> de la entrada ni moverse dentro del carril.
         </li>
         <li>
-          Los <T>movimientos adicionales</T> (como la casilla extra de una habilidad) nunca hacen entrar una ficha al <T>carril final</T>: como
+          Los <T>movimientos adicionales</T> (como el empujón de un evento o las casillas extra de Paso Firme) nunca hacen entrar una ficha al <T>carril final</T>: como
           mucho la dejan en la entrada. Los <T>premios</T> no son movimientos adicionales, porque los juegas tú: con ellos sí puedes entrar.
         </li>
       </Seccion>

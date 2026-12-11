@@ -170,6 +170,8 @@ export interface Ficha {
   bloqueo: number;
   /** Trance Celestial / Esporas del Letargo: turnos de su dueño que no se mueve (y nadie puede comerla). */
   congelada?: number;
+  /** Agilidad Élfica: inicios de turno de su dueño que le quedan invisible (nadie puede comerla). */
+  invisible?: number;
   /**
    * Rastro de Sangre / Sello del Cazador: quien se la coma gana `extra` casillas más de premio.
    * `botin`: puesta por el Portal tras 3 pares iguales; se quita a todas las fichas de la raza
@@ -484,6 +486,9 @@ export interface Partida {
   /** Lo que realmente salió en los dados (para mostrar, para los pares y para el 5 de salida). */
   dadosOriginales: [number, number] | null;
   usados: [boolean, boolean];
+  /** Paso Firme: el dado extra (1 a 3) de la tirada en curso, y si ya se jugó. */
+  dadoExtra?: number | null;
+  usadoExtra?: boolean;
   esPar: boolean;
   /** Pares seguidos en este turno: al tercero, magia negra (ver PARES_MAGIA_NEGRA). */
   paresSeguidos?: number;
@@ -509,7 +514,7 @@ export interface Partida {
   global?: EfectoGlobal | null;
   log: EntradaLog[];
   /** Última tirada (se sigue mostrando aunque el turno haya pasado). */
-  ultimaTirada: { raza: RazaId; orig: [number, number]; efectivos: [number, number]; n: number } | null;
+  ultimaTirada: { raza: RazaId; orig: [number, number]; efectivos: [number, number]; n: number; extra?: number | null } | null;
   /** Murallas de Piedra en pie. */
   muros?: Muro[];
   /** Último efecto de evento para animar en el tablero. */
@@ -527,7 +532,7 @@ export interface Partida {
   globales?: string[];
 }
 
-export type OpcionDado = 0 | 1 | "suma" | "bono";
+export type OpcionDado = 0 | 1 | "suma" | "bono" | "extra";
 
 export interface Movimiento {
   fichaId: string;
@@ -591,7 +596,7 @@ function cambioValido(f: Ficha, idxNuevo: number): boolean {
   const delta = ((((idxNuevo - idxActual) % LOOP) + LOOP + LOOP / 2) % LOOP) - LOOP / 2;
   return relDesdeLoop(f.raza, idxNuevo) === f.rel! + delta;
 }
-const enMeta = (f: Ficha) => f.rel !== null && f.rel >= REL_META_INI;
+export const enMeta = (f: Ficha) => f.rel !== null && f.rel >= REL_META_INI;
 
 /** ¿La raza juega la partida con esa habilidad? */
 function tiene(p: Partida, raza: RazaId, id: HabilidadId): boolean {
@@ -607,10 +612,13 @@ function ocupantes(p: Partida, idx: number): Ficha[] {
   return p.fichas.filter((f) => enRecorrido(f) && loopIndex(f.raza, f.rel!) === idx);
 }
 
-const resisteSinGastar = (p: Partida, f: Ficha) => !lunaSangrienta(p) && (f.escudo || f.proteccion || congelada(f));
+const resisteSinGastar = (p: Partida, f: Ficha) => !lunaSangrienta(p) && (f.escudo || f.proteccion || congelada(f) || invisible(f));
 
 /** Trance Celestial / Esporas del Letargo: la ficha no se mueve este turno. */
 const congelada = (f: Ficha) => (f.congelada ?? 0) > 0;
+
+/** Agilidad Élfica: tras atravesar una muralla o fortaleza, nadie puede comerla. */
+const invisible = (f: Ficha) => (f.invisible ?? 0) > 0;
 
 /** Raíces Atrapantes: la ficha no se mueve (pero no está protegida). */
 const enRaices = (f: Ficha) => (f.raices ?? 0) > 0;
@@ -745,6 +753,18 @@ function cortaElPaso(p: Partida, f: Ficha, destino: number): boolean {
   return false;
 }
 
+/** Agilidad Élfica: ¿la ficha atraviesa (sin quedarse) alguna muralla o fortaleza rival hasta `destino`? */
+function atraviesaObstaculo(p: Partida, f: Ficha, destino: number): boolean {
+  if (f.rel === null || !tiene(p, f.raza, "agilidad-elfica")) return false;
+  for (let r = f.rel + 1; r < Math.min(destino, REL_ENTRADA + 1); r++) {
+    const idx = loopIndex(f.raza, r);
+    if (muroEn(p, idx)) return true;
+    const b = FORTALEZAS.activo ? fortalezaEn(p, idx) : undefined;
+    if (b && b.raza !== f.raza && !b.fichas.includes(f.id)) return true;
+  }
+  return false;
+}
+
 /** ¿Es un Refugio (no una Salida) que protege ahora? Es donde no puede entrar una ficha exiliada. */
 function refugioProtector(p: Partida, idx: number): boolean {
   return casillaSegura(p, idx) && tipoCasilla(idx).tipo !== "salida";
@@ -826,7 +846,7 @@ const sinCapturas = (p: Partida, idx: number) => casillaSegura(p, idx) || niebla
 
 function resisteAtaque(p: Partida, f: Ficha): boolean {
   if (lunaSangrienta(p)) return false;
-  if (f.escudo || congelada(f)) return true;
+  if (f.escudo || congelada(f) || invisible(f)) return true;
   if (f.proteccion) {
     f.proteccion = false;
     return true;
@@ -840,6 +860,7 @@ function devolverABase(f: Ficha) {
   f.escudo = false;
   f.proteccion = false;
   f.congelada = 0;
+  f.invisible = 0;
   f.marca = null;
   f.espinas = null;
   f.exilio = 0;
@@ -1032,6 +1053,7 @@ function movimientosSinObligacion(p: Partida): Movimiento[] {
   const raza = jugadorActual(p).raza;
   const [d0, d1] = p.dados;
   const libres: { opcion: OpcionDado; valor: number }[] = [];
+  if (p.dadoExtra && !p.usadoExtra) libres.push({ opcion: "extra", valor: p.dadoExtra });
   if (!p.usados[0] && d0 > 0) libres.push({ opcion: 0, valor: d0 });
   if (!p.usados[1] && d1 > 0 && !(d1 === d0 && !p.usados[0])) libres.push({ opcion: 1, valor: d1 });
   if (!p.usados[0] && !p.usados[1] && d0 > 0 && d1 > 0) libres.push({ opcion: "suma", valor: d0 + d1 });
@@ -1051,16 +1073,17 @@ function movimientosSinObligacion(p: Partida): Movimiento[] {
 }
 
 /**
- * A dónde llega una ficha con un dado (o la suma). Paso Firme: con un dado que sacó 1 o 2, una
- * casilla más, siempre que no la meta al carril final y esa casilla esté libre.
+ * A dónde llega una ficha con un dado (o la suma). Paso Firme (versión "casillas"): con un dado que
+ * sacó 1 o 2, unas casillas más, sin meterla al carril final; si la casilla no está libre, las que se pueda.
  */
 function destinoConDado(p: Partida, f: Ficha, opcion: OpcionDado, valor: number): number {
   const base = f.rel! + valor;
-  const hasta = AJUSTE_HABILIDADES.pasoFirmeHasta;
-  const orig = typeof opcion === "number" ? p.dadosOriginales?.[opcion] : undefined;
-  if (orig === undefined || orig > hasta || valor > hasta) return base;
-  if (!tiene(p, f.raza, "paso-firme") || base + 1 > REL_ENTRADA) return base;
-  return destinoValido(p, f, base + 1) ? base + 1 : base;
+  const a = AJUSTE_HABILIDADES;
+  if (a.pasoFirmeModo !== "casillas" || typeof opcion !== "number" || !tiene(p, f.raza, "paso-firme")) return base;
+  const orig = p.dadosOriginales?.[opcion];
+  if (orig === undefined || orig > a.pasoFirmeHasta || valor > a.pasoFirmeHasta || base >= REL_ENTRADA) return base;
+  for (let d = Math.min(base + a.pasoFirmeCasillas, REL_ENTRADA); d > base; d--) if (destinoValido(p, f, d)) return d;
+  return base;
 }
 
 /**
@@ -1074,6 +1097,7 @@ export function movimientosBloqueados(p: Partida, fichaId: string): { valor: num
   if (!f || f.rel === null || inmovil(p, f)) return [];
   const [d0, d1] = p.dados;
   const valores: { opcion: OpcionDado; valor: number }[] = [];
+  if (p.dadoExtra && !p.usadoExtra) valores.push({ opcion: "extra", valor: p.dadoExtra });
   if (!p.usados[0] && d0 > 0) valores.push({ opcion: 0, valor: d0 });
   if (!p.usados[1] && d1 > 0) valores.push({ opcion: 1, valor: d1 });
   if (!p.usados[0] && !p.usados[1] && d0 > 0 && d1 > 0) valores.push({ opcion: "suma", valor: d0 + d1 });
@@ -1160,12 +1184,16 @@ export function tirar(prev: Partida): Partida {
   p.dadosOriginales = orig;
   p.dados = efectivos;
   p.usados = [false, false];
+  // Paso Firme: un dado extra de 1 a 3 (no cuenta para pares ni para sacar fichas).
+  p.dadoExtra =
+    AJUSTE_HABILIDADES.pasoFirmeModo === "dadoExtra" && tiene(p, j.raza, "paso-firme") ? 1 + Math.floor(Math.random() * AJUSTE_HABILIDADES.dadoExtraMax) : null;
+  p.usadoExtra = false;
   // En los tiros de salida (sin fichas en el recorrido) los pares no dan otro lanzamiento.
   p.esPar = orig[0] === orig[1] && tieneEnRecorrido(p, j.raza);
   p.fichaLiberada = null;
   p.fase = "mover";
   p.intentos -= 1;
-  p.ultimaTirada = { raza: j.raza, orig, efectivos, n: (p.ultimaTirada?.n ?? 0) + 1 };
+  p.ultimaTirada = { raza: j.raza, orig, efectivos, n: (p.ultimaTirada?.n ?? 0) + 1, extra: p.dadoExtra };
   const e = est(p, j.raza);
   e.tiradas += 1;
   e.sumaDados += orig[0] + orig[1];
@@ -1174,7 +1202,8 @@ export function tirar(prev: Partida): Partida {
   if (orig[0] + orig[1] <= 4) malaSuerte(p, j.raza, 1);
 
   const maldito = j.maldicion > 0 ? ` (ralentizados: ${efectivos[0]} y ${efectivos[1]})` : "";
-  registrar(p, `${nombre(j.raza)} lanzan ${orig[0]} y ${orig[1]}${p.esPar ? " — ¡pares!" : ""}${maldito}`, j.raza);
+  const extra = p.dadoExtra ? `, y ${p.dadoExtra} con el dado de Paso Firme` : "";
+  registrar(p, `${nombre(j.raza)} lanzan ${orig[0]} y ${orig[1]}${p.esPar ? " — ¡pares!" : ""}${maldito}${extra}`, j.raza);
 
   if (p.esPar) {
     const primero = (p.paresSeguidos ?? 0) === 0;
@@ -1234,6 +1263,7 @@ function magiaNegra(p: Partida): Partida {
   malaSuerte(p, j.raza, 3);
   p.esPar = false;
   p.usados = [true, true];
+  p.usadoExtra = true;
   p.paresSeguidos = 0;
   p.numeroPares = null;
   if (ficha && enRecorrido(ficha) && ficha.rel! > 0) {
@@ -1327,10 +1357,20 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   const origen = f.rel!;
   const roto = fortalezasVencidas(p, j.raza).find((b) => b.fichas.includes(f.id));
   if (roto) p.forzadas = [...(p.forzadas ?? []), ...roto.fichas];
+  const seEsfuma = atraviesaObstaculo(p, f, mov.destino);
   f.rel = mov.destino;
+  if (seEsfuma) {
+    // Invisible: no se mueve su próximo turno y nadie la come hasta el inicio del siguiente.
+    f.congelada = Math.max(f.congelada ?? 0, AJUSTE_HABILIDADES.turnosInvisible + 1);
+    f.invisible = AJUSTE_HABILIDADES.turnosInvisible + 1;
+    const texto = `¡Agilidad Élfica! La ficha de los ${nombre(j.raza)} atraviesa el obstáculo y se vuelve invisible.`;
+    registrar(p, texto, j.raza);
+    avisar(p, texto);
+  }
   const esBono = opcion === "bono";
   if (esBono) p.bonos.shift();
   else if (opcion === "suma") p.usados = [true, true];
+  else if (opcion === "extra") p.usadoExtra = true;
   else p.usados[opcion] = true;
   // Cualquier movimiento, también el de un premio, marca la última ficha movida (blanco de los eventos).
   j.ultimaFicha = f.id;
@@ -1348,7 +1388,11 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   }
   sincronizarFortalezas(p);
   if (esBono) registrar(p, `Premio: una ficha de los ${nombre(j.raza)} avanza ${mov.valor} casillas.`, j.raza);
-  else if (mov.destino - origen > mov.valor) registrar(p, `Paso Firme: la ficha de los ${nombre(j.raza)} avanza una casilla más.`, j.raza);
+  else if (opcion === "extra") registrar(p, `Paso Firme: una ficha de los ${nombre(j.raza)} avanza ${mov.valor} con el dado extra.`, j.raza);
+  else if (mov.destino - origen > mov.valor) {
+    const mas = mov.destino - origen - mov.valor;
+    registrar(p, `Paso Firme: la ficha de los ${nombre(j.raza)} avanza ${mas === 1 ? "una casilla" : `${mas} casillas`} más.`, j.raza);
+  }
 
   if (fichasDe(p, j.raza).every(enMeta)) {
     p.ganador = j.raza;
@@ -1406,6 +1450,8 @@ function finTirada(p: Partida): Partida {
     p.fase = "tirar";
     p.dados = null;
     p.usados = [false, false];
+    p.dadoExtra = null;
+    p.usadoExtra = false;
     p.fichaLiberada = null;
     p.intentos = intentosIniciales(p, jugadorActual(p).raza);
     // Sin aviso: el botón de lanzar ya brilla para volver a tirar.
@@ -1547,11 +1593,14 @@ function avanzarTurno(p: Partida): Partida {
   for (const f of fichasDe(p, j.raza)) {
     f.escudo = false;
     f.proteccion = false;
+    if ((f.invisible ?? 0) > 0) f.invisible = f.invisible! - 1;
   }
   p.fase = "tirar";
   p.dados = null;
   p.dadosOriginales = null;
   p.usados = [false, false];
+  p.dadoExtra = null;
+  p.usadoExtra = false;
   p.esPar = false;
   p.paresSeguidos = 0;
   p.numeroPares = null;

@@ -12,6 +12,9 @@ export interface DadosRaza {
   actual: boolean;
   /** Número de la tirada: al cambiar, los dados giran. */
   n: number;
+  /** Paso Firme: el dado extra (1 a 3) y si ya se jugó. */
+  extra?: number | null;
+  usadoExtra?: boolean;
 }
 
 /** Alto de cada franja de dados, como fracción del lado del tablero. */
@@ -124,6 +127,17 @@ function ParDados({ j, izquierda, girado, onTirar }: { j: JugadorDados; izquierd
           </div>
         </div>
       ))}
+      {dados?.extra ? (
+        <div
+          className="ml-[2%] flex aspect-square h-[62%] items-center justify-center rounded-md p-[1%]"
+          style={{ boxShadow: `0 0 0 1.5px ${color.claro}`, opacity: !dados.actual ? 0.5 : 1 }}
+          title="Dado extra de Paso Firme (1 a 3): solo para avanzar una ficha en el recorrido"
+        >
+          <div className="w-full">
+            <Dado valor={dados.extra} efectivo={dados.extra} usado={!!dados.actual && !!dados.usadoExtra} tirada={dados.n} color={color.base} compacto />
+          </div>
+        </div>
+      ) : null}
     </motion.button>
   );
   return (

@@ -165,7 +165,7 @@ export function DigitalGameScreen() {
   useEffect(() => {
     if (!ultima) return;
     setTiradas((c) =>
-      c[ultima.raza]?.n === ultima.n ? c : { ...c, [ultima.raza]: { orig: ultima.orig, ef: ultima.efectivos, usados: [true, true], actual: false, n: ultima.n } }
+      c[ultima.raza]?.n === ultima.n ? c : { ...c, [ultima.raza]: { orig: ultima.orig, ef: ultima.efectivos, usados: [true, true], actual: false, n: ultima.n, extra: ultima.extra, usadoExtra: true } }
     );
   }, [ultima]);
 
@@ -173,7 +173,7 @@ export function DigitalGameScreen() {
   useEffect(() => {
     setSeleccion(null);
     setApuntando(null);
-  }, [turnoIdx, fase, partida?.usados, partida?.dadosOriginales]);
+  }, [turnoIdx, fase, partida?.usados, partida?.usadoExtra, partida?.dadosOriginales]);
 
   // Turnos de la máquina
   const jugador = partida ? jugadorActual(partida) : null;
@@ -383,7 +383,7 @@ export function DigitalGameScreen() {
   /** Dados de cada raza sobre su base (sin conexión): la tirada en curso o la última que hizo. */
   const dadosDe = (r: RazaId): DadosRaza | null => {
     if (r === raza && partida.dados && partida.ultimaTirada?.raza === r) {
-      return { orig: partida.dadosOriginales!, ef: partida.dados, usados: partida.usados, actual: true, n: partida.ultimaTirada.n };
+      return { orig: partida.dadosOriginales!, ef: partida.dados, usados: partida.usados, actual: true, n: partida.ultimaTirada.n, extra: partida.dadoExtra, usadoExtra: partida.usadoExtra };
     }
     return tiradas[r] ?? null;
   };
@@ -437,9 +437,9 @@ export function DigitalGameScreen() {
   } else if (partida.fase === "evento") pista = "El Portal se agita…";
 
   const dadosMostrados = partida.dados
-    ? { orig: partida.dadosOriginales!, ef: partida.dados, usados: partida.usados, actual: true }
+    ? { orig: partida.dadosOriginales!, ef: partida.dados, usados: partida.usados, actual: true, extra: partida.dadoExtra ?? null, usadoExtra: !!partida.usadoExtra }
     : partida.ultimaTirada
-      ? { orig: partida.ultimaTirada.orig, ef: partida.ultimaTirada.efectivos, usados: [true, true] as [boolean, boolean], actual: false }
+      ? { orig: partida.ultimaTirada.orig, ef: partida.ultimaTirada.efectivos, usados: [true, true] as [boolean, boolean], actual: false, extra: partida.ultimaTirada.extra ?? null, usadoExtra: true }
       : null;
 
   return (
@@ -574,6 +574,18 @@ export function DigitalGameScreen() {
                     color={COLOR_TABLERO[partida.ultimaTirada?.raza ?? raza].base}
                   />
                 ))}
+                {dadosMostrados?.extra ? (
+                  <div className="w-9 self-center sm:w-10" title="Dado extra de Paso Firme (1 a 3): solo para avanzar una ficha en el recorrido">
+                    <Dado
+                      valor={dadosMostrados.extra}
+                      efectivo={dadosMostrados.extra}
+                      usado={!!dadosMostrados.actual && dadosMostrados.usadoExtra}
+                      tirada={partida.ultimaTirada?.n ?? 0}
+                      color={COLOR_TABLERO[partida.ultimaTirada?.raza ?? raza].base}
+                      compacto
+                    />
+                  </div>
+                ) : null}
               </div>
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-2">

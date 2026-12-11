@@ -68,7 +68,7 @@ function puntuar(p: Partida, m: Movimiento): number {
     // acercarse al final pesa un poco más
     s += f.rel * 0.05;
     // Con la Salida llena y un 5 guardado: primero despejar la Salida con el otro dado.
-    if (salidaBloqueada(p) && origen === idxSalida(raza) && m.opcion !== "suma" && m.opcion !== "bono") {
+    if (salidaBloqueada(p) && origen === idxSalida(raza) && m.opcion !== "suma" && m.opcion !== "bono" && m.opcion !== "extra") {
       const orig = p.dadosOriginales!;
       if (orig[m.opcion] !== VALOR_SALIDA) s += 35;
     }

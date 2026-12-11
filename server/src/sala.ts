@@ -9,7 +9,7 @@ import * as motor from "../../src/game/digital/engine";
 import { elegirAccion } from "../../src/game/digital/bot";
 import { tiempoDeJugada } from "../../src/game/digital/tiempo";
 import { ORDEN_RAZAS, type RazaId } from "../../src/game/types";
-import { habilidadesDe, habilidadValida, type HabilidadId } from "../../src/game/habilidades";
+import { habilidadesDe, habilidadValida, VERSION_EQUILIBRIO, type HabilidadId } from "../../src/game/habilidades";
 import { leerSesion, perfilesDe, registrarPartida, type EnvCuentas } from "./cuentas";
 import { castigoDe, recompensarPartida, registrarAbandono } from "./logros";
 import {
@@ -55,6 +55,8 @@ interface EstadoSala {
   registrada?: boolean;
   /** Personas (no máquinas) que empezaron la partida en curso. */
   humanosPartida?: number;
+  /** Cuándo se abrió el Portal (para la duración en las estadísticas). */
+  inicioPartida?: number;
   /** Razas cuyo jugador abandonó la partida en curso (no ganan nada de ella). */
   abandonaron?: RazaId[];
   /** Desde cuándo está desconectado cada jugador. */
@@ -531,6 +533,7 @@ export class Sala extends DurableObject<Env> {
       if (cuenta) e.cuentasPartida[r] = cuenta;
     }
     e.registrada = false;
+    e.inicioPartida = Date.now();
     e.humanosPartida = activos.filter((r) => e.asientos[r].tipo === "humano").length;
     e.abandonaron = [];
     e.perfilesPartida = null;
@@ -790,6 +793,27 @@ export class Sala extends DurableObject<Env> {
    * Al terminar la partida (una sola vez): anota a quien la abandonó, la guarda para
    * el podio y premia con esquirlas y logros a las cuentas que la jugaron hasta el final.
    */
+  /** Guarda la partida para las estadísticas de equilibrio (todas, con o sin cuentas). */
+  private async guardarEstadisticas(db: D1Database, p: motor.Partida, abandonaron: Set<RazaId>, ahora: number, inicio: number | undefined, conHabilidades: boolean) {
+    try {
+      const id = crypto.randomUUID();
+      const personas = p.jugadores.filter((j) => j.tipo === "humano").length;
+      const duracion = inicio ? Math.round((ahora - inicio) / 1000) : null;
+      await db.batch([
+        db
+          .prepare("INSERT INTO estadisticas_partidas (id, terminada, duracion, jugadores, personas, con_habilidades, version, ganador) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind(id, ahora, duracion, p.jugadores.length, personas, conHabilidades ? 1 : 0, VERSION_EQUILIBRIO, p.ganador),
+        ...p.jugadores.map((j) =>
+          db
+            .prepare("INSERT INTO estadisticas_asientos (partida_id, raza, tipo, habilidad, gano, abandono, en_meta) VALUES (?, ?, ?, ?, ?, ?, ?)")
+            .bind(id, j.raza, j.tipo === "humano" ? "persona" : "bot", j.habilidad ?? null, j.raza === p.ganador ? 1 : 0, abandonaron.has(j.raza) ? 1 : 0, motor.fichasDe(p, j.raza).filter(motor.enMeta).length),
+        ),
+      ]);
+    } catch (err) {
+      console.error("No se pudieron guardar las estadísticas de la partida", err);
+    }
+  }
+
   private async registrarSiTermino() {
     const e = this.estado;
     const p = e?.partida;
@@ -810,6 +834,7 @@ export class Sala extends DurableObject<Env> {
     if (!this.env.DB) return;
     const db = this.env.DB;
     const abandonaron = new Set(e.abandonaron ?? []);
+    await this.guardarEstadisticas(db, p, abandonaron, ahora, e.inicioPartida, e.conHabilidades ?? true);
     const porRaza = Object.entries(e.cuentasPartida ?? {}) as [RazaId, string][];
     const participantes = porRaza.map(([raza, usuarioId]) => ({ raza, usuarioId, abandono: abandonaron.has(raza) }));
     if (!participantes.length) return;

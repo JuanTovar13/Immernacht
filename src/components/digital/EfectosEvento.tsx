@@ -68,7 +68,8 @@ export function MuroPiedra({ idx, turnos }: { idx: number; turnos: number }) {
 /** Estados de una ficha que dejan los eventos nuevos (se dibujan sobre la ficha, sin girar). */
 export function EstadosFicha({ ficha }: { ficha: Ficha }) {
   if (ficha.rel === null) return null;
-  const congelada = (ficha.congelada ?? 0) > 0;
+  const invisible = (ficha.invisible ?? 0) > 0;
+  const congelada = (ficha.congelada ?? 0) > 0 && !invisible;
   return (
     <g style={{ pointerEvents: "none" }}>
     {/* Espinas: un anillo de púas de hierro alrededor de la ficha */}
@@ -91,6 +92,18 @@ export function EstadosFicha({ ficha }: { ficha: Ficha }) {
             );
           })}
         </g>
+      )}
+      {/* Invisible (Agilidad Élfica): un halo de bruma verde que respira */}
+      {invisible && (
+        <motion.g animate={{ opacity: [0.55, 1, 0.55] }} transition={{ duration: 2.2, repeat: Infinity }}>
+          <title>invisible: no se mueve y nadie puede comerla hasta el próximo turno de su dueño</title>
+          <circle r={23} fill="#cfeedd" fillOpacity={0.28} stroke="#a6e0b8" strokeWidth={1.6} strokeDasharray="1 4" strokeLinecap="round" />
+          <g transform="translate(13 11)">
+            <circle r={8} fill="#1d3a2a" stroke="#a6e0b8" strokeWidth={1.3} />
+            <path d="M -5 0 Q 0 -4 5 0 Q 0 4 -5 0 Z" fill="none" stroke="#e6fff0" strokeWidth={1.2} />
+            <line x1={-5} y1={4} x2={5} y2={-4} stroke="#e6fff0" strokeWidth={1.3} strokeLinecap="round" />
+          </g>
+        </motion.g>
       )}
       {/* Congelada: aura de hielo y un copo de nieve */}
       {congelada && (

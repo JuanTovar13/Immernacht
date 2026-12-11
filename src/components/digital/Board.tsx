@@ -266,7 +266,7 @@ export function Board(props: BoardProps) {
 const sumar = (a: Punto, b: Punto): Punto => ({ x: a.x + b.x, y: a.y + b.y });
 
 /** Debajo del número solo se aclara lo que no se ve en los dados: el avance de premio y si come. */
-const notaJugada = (m: Movimiento) => (m.capturas ? "⚔ come" : m.opcion === "bono" ? "premio" : null);
+const notaJugada = (m: Movimiento) => (m.capturas ? "come" : m.opcion === "bono" ? "premio" : m.opcion === "extra" ? "extra" : null);
 
 interface Caja {
   x: number;
