@@ -67,6 +67,10 @@ interface BoardProps {
   efecto?: EfectoTablero | null;
   /** Eligiendo objetivo de una habilidad: fichas que no sirven (llevan una X y se pueden tocar para saber por qué). */
   tachadas?: Set<string>;
+  /** Eligiendo objetivo de una habilidad: el tablero se oscurece salvo las fichas que se pueden elegir. */
+  atenuar?: boolean;
+  /** Casillas al alcance de la ficha que usa la habilidad: se resaltan. */
+  rango?: number[];
 }
 
 /** Giro de la vista: los textos, emblemas y fichas lo deshacen para verse siempre derechos. */
@@ -86,7 +90,7 @@ const ID_BRILLO_SEL = "brillo-sel";
 const idBrillo = (raza: RazaId) => `brillo-${raza}`;
 
 export function Board(props: BoardProps) {
-  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, bloqueados = [], baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null, tachadas } = props;
+  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, bloqueados = [], baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null, tachadas, atenuar = false, rango = [] } = props;
   const bajoRendimiento = useAjustes((s) => s.bajoRendimiento);
   const lugares = useLugares(fichas);
   const fichaSel = fichas.find((f) => f.id === seleccion);
@@ -133,6 +137,39 @@ export function Board(props: BoardProps) {
               ))}
             </AnimatePresence>
 
+            {/* Eligiendo objetivo de una habilidad: velo oscuro sobre el tablero y, encima, el alcance */}
+            <AnimatePresence>
+              {atenuar && (
+                <motion.rect
+                  key="velo"
+                  x={-10}
+                  y={-10}
+                  width={TAM + 20}
+                  height={TAM + 20}
+                  fill="#05040a"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 0.5 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.25 }}
+                  style={{ pointerEvents: "none" }}
+                />
+              )}
+            </AnimatePresence>
+            {rango.map((idx) => (
+              <motion.polygon
+                key={`rango-${idx}`}
+                points={pts(poligonoLoop(idx))}
+                fill="#c9b8ff"
+                stroke="#e6dcff"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                initial={{ fillOpacity: 0 }}
+                animate={{ fillOpacity: [0.16, 0.3, 0.16] }}
+                transition={{ duration: 1.6, repeat: Infinity }}
+                style={{ pointerEvents: "none" }}
+              />
+            ))}
+
             {/* Fichas */}
             {fichas.map((f) => (
               <FichaToken
@@ -143,6 +180,7 @@ export function Board(props: BoardProps) {
                 seleccionada={seleccion === f.id}
                 ralentizado={f.rel !== null ? (ralentizados[f.raza] ?? 0) : 0}
                 tachada={!!tachadas?.has(f.id)}
+                atenuada={atenuar && !movibles.has(f.id) && seleccion !== f.id && !tachadas?.has(f.id)}
                 onClick={() => onFicha(f.id)}
               />
             ))}
@@ -1133,6 +1171,7 @@ function FichaToken({
   seleccionada,
   ralentizado,
   tachada = false,
+  atenuada = false,
   onClick,
 }: {
   ficha: Ficha;
@@ -1143,6 +1182,8 @@ function FichaToken({
   ralentizado: number;
   /** No sirve como objetivo de la habilidad: X roja encima. */
   tachada?: boolean;
+  /** Eligiendo objetivo de una habilidad y esta ficha no cuenta: se ve apagada. */
+  atenuada?: boolean;
   onClick: () => void;
 }) {
   const giro = useContext(GiroVista);
@@ -1168,6 +1209,7 @@ function FichaToken({
       transition={{ duration: pasos > 1 ? Math.min(0.13 * pasos, 2.2) : 0.45, ease: pasos > 1 ? "linear" : "easeInOut" }}
       onClick={onClick}
       className={movible ? "ficha-movible cursor-pointer" : tachada ? "cursor-not-allowed" : undefined}
+      style={{ opacity: atenuada ? 0.35 : 1, transition: "opacity 0.25s" }}
     >
      <motion.g initial={false} animate={{ x: offset.x, y: offset.y }} transition={{ duration: 0.3, ease: "easeOut" }}>
       {/* Zona de toque más grande que la ficha */}

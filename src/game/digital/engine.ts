@@ -2316,6 +2316,85 @@ export function activaUsable(p: Partida): boolean {
   return objetivosHabilidad(p).some((o) => o.valido);
 }
 
+/** Lo que muestra el tablero al elegir objetivos de la activa (ver `seleccionHabilidad`). */
+export interface SeleccionHabilidad {
+  /** Pasos en pantalla: 1 (Formación) o 2 (primero la ficha propia que la usa, luego el objetivo). */
+  pasos: 1 | 2;
+  /** Fichas que se pueden tocar en este paso (las no válidas, con su motivo). */
+  objetivos: ObjetivoHabilidad[];
+  /** Casillas del recorrido al alcance de la ficha elegida (vacío en el primer paso). */
+  rango: number[];
+}
+
+/**
+ * Selección en pantalla de la activa: primero la ficha propia que usa la habilidad (solo
+ * las del recorrido, válidas si tienen algún objetivo a su alcance) y luego, con `primera`,
+ * el objetivo y las casillas al alcance de esa ficha. Raíces Atrapantes también se elige en
+ * dos pasos en pantalla, pero al motor solo se le pasa la ficha rival.
+ */
+export function seleccionHabilidad(p: Partida, primera?: string): SeleccionHabilidad {
+  const id = activaDisponible(p);
+  if (!id) return { pasos: 1, objetivos: [], rango: [] };
+  const raza = jugadorActual(p).raza;
+  const pasos = id === "formacion-de-escudos" ? 1 : 2;
+  const idxDe = (f: Ficha) => loopIndex(f.raza, f.rel!);
+  const alcance =
+    id === "raices-atrapantes" ? AJUSTE_HABILIDADES.alcanceRaices
+    : id === "tunel" ? AJUSTE_HABILIDADES.alcanceTunel
+    : id === "guadana-espectral" ? AJUSTE_HABILIDADES.alcanceGuadana
+    : AJUSTE_HABILIDADES.alcanceFormacion;
+  const raicesValidas = id === "raices-atrapantes" ? objetivosHabilidad(p).filter((o) => o.valido) : [];
+  /** Rivales que la ficha `a` puede atrapar con las raíces. */
+  const raicesDesde = (a: Ficha) =>
+    raicesValidas.filter((o) => {
+      const b = p.fichas.find((x) => x.id === o.fichaId)!;
+      return distanciaCircular(idxDe(a), idxDe(b)) <= alcance;
+    });
+
+  const a = primera ? p.fichas.find((f) => f.id === primera && f.raza === raza && enRecorrido(f)) : undefined;
+  if (!a || pasos === 1) {
+    // Primer paso: las fichas propias del recorrido.
+    const base = id === "formacion-de-escudos" || id === "raices-atrapantes" ? [] : objetivosHabilidad(p);
+    const objetivos: ObjetivoHabilidad[] = fichasDe(p, raza)
+      .filter(enRecorrido)
+      .map((f) => {
+        if (id === "formacion-de-escudos") return { fichaId: f.id, valido: true };
+        if (id === "raices-atrapantes") {
+          if (inmovil(p, f)) return { fichaId: f.id, valido: false, motivo: "Está atrapada y no puede moverse." };
+          return raicesDesde(f).length > 0
+            ? { fichaId: f.id, valido: true }
+            : { fichaId: f.id, valido: false, motivo: `No tiene ninguna ficha rival a ${casillas(alcance)} o menos que pueda atrapar.` };
+        }
+        const o = base.find((x) => x.fichaId === f.id);
+        if (!o?.valido) return o ?? { fichaId: f.id, valido: false, motivo: "No puede usarla ahora." };
+        if (id === "tunel" && !objetivosHabilidad(p, f.id).some((x) => x.valido))
+          return { fichaId: f.id, valido: false, motivo: `No tiene ninguna ficha a ${casillas(alcance)} o menos con la que cambiarse.` };
+        return o;
+      });
+    return { pasos, objetivos, rango: [] };
+  }
+
+  // Segundo paso: casillas al alcance de la ficha elegida y los objetivos.
+  const desde = idxDe(a);
+  const rango: number[] = [];
+  if (id === "guadana-espectral") {
+    for (let d = 1; d <= alcance && a.rel! + d <= REL_ENTRADA; d++) rango.push(loopIndex(a.raza, a.rel! + d));
+  } else {
+    for (let idx = 0; idx < LOOP; idx++) {
+      const d = distanciaCircular(desde, idx);
+      if (d >= 1 && d <= alcance) rango.push(idx);
+    }
+  }
+  let objetivos: ObjetivoHabilidad[];
+  if (id === "raices-atrapantes") {
+    const validos = new Set(raicesDesde(a).map((o) => o.fichaId));
+    objetivos = objetivosHabilidad(p).map((o) =>
+      validos.has(o.fichaId) ? o : o.valido ? { fichaId: o.fichaId, valido: false, motivo: `Está a más de ${casillas(alcance)} de tu ficha.` } : o
+    );
+  } else objetivos = objetivosHabilidad(p, a.id);
+  return { pasos, objetivos: objetivos.filter((o) => o.fichaId !== a.id), rango };
+}
+
 /** Usa la activa del jugador de turno sobre `fichaId` (y `otraId`, en las de dos pasos). */
 export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): Partida {
   const id = activaDisponible(prev);
