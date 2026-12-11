@@ -16,6 +16,9 @@ import { EVENTOS_GLOBALES, type TipoEvento } from "../game/types";
  *   sfx/nada-ocurre.mp3          → la mayoría de las veces que "no pasa nada"
  *   sfx/notificacion-de-turno.mp3 → en línea, cuando le toca a este jugador
  *   sfx/sala-lista.mp3           → en línea, cuando las 4 razas de la sala quedan ocupadas
+ *   sfx/interacciones/kill.mp3       → una ficha se come a otra
+ *   sfx/interacciones/guadana.mp3    → la Guadaña Espectral siega una ficha
+ *   sfx/interacciones/kill-armor.mp3 → se comen una ficha con Coraza de Hierro (quien come sale herido)
  *
  *   sfx/tipos/celestial-reveal.mp3   → whoosh de revelación SEGÚN EL TIPO (4 archivos)
  *   sfx/tipos/natural-reveal.mp3
@@ -167,6 +170,12 @@ export const audioManager = {
   /** Click genérico — llamar en el onClick de CUALQUIER botón de la app. */
   playSfxBoton() {
     playSafe("/audio/sfx/boton.mp3", 0.5);
+  },
+
+  /** Una captura: normal, con la Guadaña Espectral o contra una ficha con coraza. */
+  playSfxCaptura(tipo: "captura" | "guadana" | "espinas") {
+    const archivo = tipo === "guadana" ? "guadana" : tipo === "espinas" ? "kill-armor" : "kill";
+    playSafe(`/audio/sfx/interacciones/${archivo}.mp3`, 0.7);
   },
 
   /** En línea: las 4 razas de la sala ya tienen jugador o bot (lista para empezar). */

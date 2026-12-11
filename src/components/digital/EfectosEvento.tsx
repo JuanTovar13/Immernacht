@@ -253,6 +253,154 @@ export function AnimacionEfecto({ efecto }: { efecto: EfectoTablero }) {
           ))}
         </g>
       );
+    case "escudos": {
+      // Un pulso dorado desde la ficha elegida y un escudo que se alza sobre cada ficha cubierta.
+      const cubiertas = efecto.otras?.length ? efecto.otras : [efecto.idx];
+      return (
+        <g {...base}>
+          <motion.circle
+            cx={c.x}
+            cy={c.y}
+            fill="none"
+            stroke="#ffe08a"
+            strokeWidth={3}
+            initial={{ r: 8, opacity: 0.9 }}
+            animate={{ r: 70, opacity: 0 }}
+            transition={{ duration: 1, ease: "easeOut" }}
+          />
+          {cubiertas.map((idx, i) => {
+            const p = centroLoop(idx);
+            return (
+              <motion.g
+                key={`${idx}-${i}`}
+                initial={{ opacity: 0, y: 14, scale: 0.4 }}
+                animate={{ opacity: [0, 1, 1, 0], y: [14, -4, -4, -10], scale: [0.4, 1.1, 1, 1] }}
+                transition={{ duration: 1.5, times: [0, 0.3, 0.75, 1], delay: 0.12 * i }}
+                style={{ transformOrigin: `${p.x}px ${p.y}px` }}
+              >
+                <path
+                  d={`M ${p.x} ${p.y - 17} L ${p.x + 13} ${p.y - 12} V ${p.y - 2} C ${p.x + 13} ${p.y + 8} ${p.x + 6} ${p.y + 14} ${p.x} ${p.y + 17} C ${p.x - 6} ${p.y + 14} ${p.x - 13} ${p.y + 8} ${p.x - 13} ${p.y - 2} V ${p.y - 12} Z`}
+                  fill="#5aa9ff"
+                  fillOpacity={0.35}
+                  stroke="#ffe08a"
+                  strokeWidth={2.2}
+                  strokeLinejoin="round"
+                />
+              </motion.g>
+            );
+          })}
+        </g>
+      );
+    }
+    case "raices":
+      // Raíces que brotan del suelo y se cierran sobre la ficha.
+      return (
+        <g {...base} transform={`translate(${c.x} ${c.y})`}>
+          <motion.circle fill="#3f8f4a" initial={{ r: 4, opacity: 0.55 }} animate={{ r: 30, opacity: 0 }} transition={{ duration: 0.9 }} />
+          {Array.from({ length: 6 }, (_, i) => {
+            const g = i * 60 + 30;
+            return (
+              <motion.path
+                key={i}
+                d="M 0 26 C 10 18 -8 8 2 -2"
+                fill="none"
+                stroke="#7fd67a"
+                strokeWidth={3.2}
+                strokeLinecap="round"
+                transform={`rotate(${g})`}
+                initial={{ pathLength: 0, opacity: 1 }}
+                animate={{ pathLength: [0, 1, 1], opacity: [1, 1, 0] }}
+                transition={{ duration: 1.5, times: [0, 0.45, 1], delay: 0.05 * i }}
+              />
+            );
+          })}
+        </g>
+      );
+    case "tunel": {
+      // Un agujero de tierra en cada extremo y un rastro subterráneo que los une.
+      const otro = centroLoop(efecto.otras?.[0] ?? efecto.idx);
+      return (
+        <g {...base}>
+          <motion.line
+            x1={c.x}
+            y1={c.y}
+            x2={otro.x}
+            y2={otro.y}
+            stroke="#d9a35b"
+            strokeWidth={4}
+            strokeLinecap="round"
+            strokeDasharray="2 9"
+            initial={{ pathLength: 0, opacity: 0.9 }}
+            animate={{ pathLength: 1, opacity: [0.9, 0.9, 0] }}
+            transition={{ duration: 1.4, times: [0, 0.6, 1] }}
+          />
+          {[c, otro].map((p, i) => (
+            <g key={i} transform={`translate(${p.x} ${p.y})`}>
+              <motion.ellipse
+                fill="#3a2a1a"
+                stroke="#d9a35b"
+                strokeWidth={2}
+                initial={{ rx: 2, ry: 1, opacity: 1 }}
+                animate={{ rx: [2, 18, 18, 4], ry: [1, 8, 8, 2], opacity: [1, 1, 1, 0] }}
+                transition={{ duration: 1.5, times: [0, 0.25, 0.75, 1] }}
+              />
+              {[-1, 1].map((s) => (
+                <motion.circle
+                  key={s}
+                  fill="#b8a585"
+                  initial={{ cx: 0, cy: 0, r: 4, opacity: 0.7 }}
+                  animate={{ cx: s * 26, cy: -8, r: 9, opacity: 0 }}
+                  transition={{ duration: 0.9, ease: "easeOut", delay: 0.1 }}
+                />
+              ))}
+            </g>
+          ))}
+        </g>
+      );
+    }
+    case "guadana": {
+      // El arco de la guadaña barre la casilla de la víctima y deja almas que suben.
+      const desde = centroLoop(efecto.otras?.[0] ?? efecto.idx);
+      const ang = (Math.atan2(c.y - desde.y, c.x - desde.x) * 180) / Math.PI;
+      return (
+        <g {...base}>
+          <motion.line
+            x1={desde.x}
+            y1={desde.y}
+            x2={c.x}
+            y2={c.y}
+            stroke="#ff6b6b"
+            strokeWidth={2}
+            strokeLinecap="round"
+            initial={{ pathLength: 0, opacity: 0.7 }}
+            animate={{ pathLength: 1, opacity: 0 }}
+            transition={{ duration: 0.6 }}
+          />
+          <g transform={`translate(${c.x} ${c.y}) rotate(${ang})`}>
+            <motion.path
+              d="M -26 -18 A 30 30 0 0 1 26 -18 A 24 24 0 0 0 -26 -18 Z"
+              fill="#e8e3f2"
+              stroke="#ff6b6b"
+              strokeWidth={1.5}
+              initial={{ rotate: -80, opacity: 0 }}
+              animate={{ rotate: [-80, 60, 70], opacity: [0, 1, 0] }}
+              transition={{ duration: 0.8, ease: "easeIn" }}
+            />
+          </g>
+          <motion.circle cx={c.x} cy={c.y} fill="#ff4b4b" initial={{ r: 6, opacity: 0.7 }} animate={{ r: 34, opacity: 0 }} transition={{ duration: 0.8, delay: 0.45 }} />
+          {[-12, 0, 12].map((dx, i) => (
+            <motion.circle
+              key={i}
+              r={4}
+              fill="#d6e4ff"
+              initial={{ cx: c.x + dx, cy: c.y, opacity: 0 }}
+              animate={{ cy: c.y - 46, opacity: [0, 0.9, 0] }}
+              transition={{ duration: 1.1, delay: 0.5 + 0.12 * i, ease: "easeOut" }}
+            />
+          ))}
+        </g>
+      );
+    }
   }
   return null;
 }

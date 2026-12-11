@@ -196,10 +196,18 @@ export interface Muro {
 /** Animación breve en el tablero al aplicarse un evento (cambia el id cada vez). */
 export interface EfectoTablero {
   id: number;
-  clase: "congelar" | "marcar" | "espinas" | "exilio" | "muro" | "brote" | "fortuna";
+  clase: "congelar" | "marcar" | "espinas" | "exilio" | "muro" | "brote" | "fortuna" | "escudos" | "raices" | "tunel" | "guadana";
   raza: RazaId;
   /** Casilla del recorrido donde ocurre. */
   idx: number;
+  /** Otras casillas que toca (las fichas que cubre la Formación de Escudos, el otro extremo del Túnel, la ficha segada). */
+  otras?: number[];
+}
+
+/** Última captura, para su sonido (cambia el id cada vez). */
+export interface Golpe {
+  id: number;
+  tipo: "captura" | "guadana" | "espinas";
 }
 
 /**
@@ -415,6 +423,7 @@ interface EfectoPendiente {
   global?: EfectoGlobal | null;
   muros?: Muro[];
   efecto?: EfectoTablero | null;
+  golpe?: Golpe | null;
   estadisticas?: Partida["estadisticas"];
 }
 
@@ -430,6 +439,7 @@ function pendienteDe(q: Partida): EfectoPendiente {
     global: q.global ?? null,
     muros: q.muros ?? [],
     efecto: q.efectoTablero ?? null,
+    golpe: q.golpe ?? null,
     estadisticas: q.estadisticas,
   };
 }
@@ -504,6 +514,8 @@ export interface Partida {
   muros?: Muro[];
   /** Último efecto de evento para animar en el tablero. */
   efectoTablero?: EfectoTablero | null;
+  /** Última captura (para su sonido). */
+  golpe?: Golpe | null;
   /** Aviso breve para mostrar en pantalla (cambia el id cada vez). */
   aviso: { id: number; texto: string } | null;
   /** Todos los avisos de la última acción, en orden (una jugada puede dar varios). */
@@ -844,6 +856,7 @@ function comer(p: Partida, v: Ficha): { premio: number; espinas: number } {
   // El botín del Portal se cobra una sola vez: comida una, las demás quedan libres.
   if (v.marca?.botin) for (const f of fichasDe(p, v.raza)) if (f.marca?.botin) f.marca = null;
   const espinas = v.espinas?.n ?? 0;
+  p.golpe = { id: ++p.contador, tipo: v.espinas ? "espinas" : "captura" };
   est(p, v.raza).caidas += 1;
   // Perder una ficha duele más cuanto más había avanzado.
   malaSuerte(p, v.raza, 2 + Math.max(0, v.rel ?? 0) / 24);
@@ -1511,6 +1524,7 @@ export function cerrarEvento(prev: Partida): Partida {
   if (p.global && !(p.globales ?? []).includes(p.global.id)) p.globales = [...(p.globales ?? []), p.global.id];
   if (res.muros) p.muros = res.muros.map((m) => ({ ...m }));
   p.efectoTablero = res.efecto ?? null;
+  if (res.golpe && res.golpe.id !== p.golpe?.id) p.golpe = { ...res.golpe };
   if (res.estadisticas) p.estadisticas = copiarEstadisticas(res.estadisticas);
   sincronizarFortalezas(p);
   p.contador = Math.max(p.contador, res.contador);
@@ -2259,12 +2273,14 @@ export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): 
         (x) => enRecorrido(x) && distanciaCircular(loopIndex(x.raza, x.rel!), centro) <= AJUSTE_HABILIDADES.alcanceFormacion
       );
       for (const x of cubiertas) x.escudo = "formacion";
+      p.efectoTablero = { id: ++p.contador, clase: "escudos", raza: j.raza, idx: centro, otras: cubiertas.map((x) => loopIndex(x.raza, x.rel!)) };
       const texto = `¡Formación de Escudos! ${cubiertas.length === 1 ? "Una ficha" : `${cubiertas.length} fichas`} de los ${raza} quedan con escudo hasta su próximo turno.`;
       registrar(p, texto, j.raza);
       avisar(p, texto);
       break;
     }
     case "raices-atrapantes": {
+      p.efectoTablero = { id: ++p.contador, clase: "raices", raza: j.raza, idx: loopIndex(f.raza, f.rel!) };
       if (f.proteccion && !lunaSangrienta(p)) {
         f.proteccion = false;
         registrar(p, `Las raíces de los ${raza} brotan, pero la protección de la ficha de los ${nombre(f.raza)} la libra.`, j.raza);
@@ -2282,6 +2298,7 @@ export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): 
       const idxB = loopIndex(o!.raza, o!.rel!);
       f.rel = relDesdeLoop(f.raza, idxB);
       o!.rel = relDesdeLoop(o!.raza, idxA);
+      p.efectoTablero = { id: ++p.contador, clase: "tunel", raza: j.raza, idx: idxA, otras: [idxB] };
       const conQuien = o!.raza === j.raza ? "otra de sus fichas" : `una ficha de los ${nombre(o!.raza)}`;
       // La raza de la ficha rival sale aturdida del túnel: ralentizada en su próximo turno.
       const rival = o!.raza !== j.raza ? p.jugadores.find((x) => x.raza === o!.raza) : undefined;
@@ -2294,6 +2311,8 @@ export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): 
     }
     case "guadana-espectral": {
       const d = distanciaPorDelante(f, o!);
+      const desde = loopIndex(f.raza, f.rel!);
+      const hacia = loopIndex(o!.raza, o!.rel!);
       if (o!.marca?.botin) contar(p, j.raza, "botinesComidos");
       // Sin premio: el golpe seguro ya es la ventaja.
       const c = comer(p, o!);
@@ -2301,6 +2320,8 @@ export function usarHabilidad(prev: Partida, fichaId: string, otraId?: string): 
       est(p, j.raza).comidas += 1;
       registrar(p, `¡Guadaña Espectral! Los ${raza} siegan una ficha de los ${nombre(o!.raza)}, sin premio.`, j.raza);
       avisar(p, `¡Guadaña Espectral! Los ${raza} se comen una ficha de los ${nombre(o!.raza)}.`);
+      if (p.golpe?.tipo === "captura") p.golpe = { id: p.golpe.id, tipo: "guadana" };
+      p.efectoTablero = { id: ++p.contador, clase: "guadana", raza: j.raza, idx: hacia, otras: [desde] };
       herirConEspinas(p, f, c.espinas);
       // La sombra de la guadaña cubre a la ficha hasta su próximo turno.
       if (AJUSTE_HABILIDADES.guadanaEscudo) f.escudo = "guadana";

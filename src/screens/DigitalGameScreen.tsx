@@ -199,6 +199,15 @@ export function DigitalGameScreen() {
   /** Giro del tablero: en línea, la raza propia queda abajo a la derecha. */
   const giro = enLinea && misRazas[0] ? giroParaRaza(misRazas[0]) : 0;
 
+  // Sonido de cada captura nueva (no al entrar en una partida que ya tenía una).
+  const golpe = partida?.golpe ?? null;
+  const ultimoGolpe = useRef(golpe?.id);
+  useEffect(() => {
+    if (!golpe || golpe.id === ultimoGolpe.current) return;
+    ultimoGolpe.current = golpe.id;
+    audioManager.playSfxCaptura(golpe.tipo);
+  }, [golpe]);
+
   // En línea: sonido y aviso cuando le toca a este jugador, un recordatorio si
   // se queda quieto, y el título de la pestaña parpadea si está en otra pestaña.
   const miTurnoEnLinea = enLinea && puedoJugar && fase !== "fin";

@@ -13,6 +13,9 @@ sfx/
   activar-evento.mp3      al presionar "Invocar Evento"
   victoria.mp3            pantalla final
   sala-lista.mp3          en línea, cuando las 4 razas de la sala quedan ocupadas
+  interacciones/kill.mp3        una ficha se come a otra
+  interacciones/guadana.mp3     la Guadaña Espectral siega una ficha
+  interacciones/kill-armor.mp3  se comen una ficha con Coraza de Hierro
 
 sfx/tipos/                whoosh de revelación SEGÚN EL TIPO (4 archivos)
   celestial-reveal.mp3
