@@ -232,6 +232,10 @@ function Reglas() {
           Los <T>movimientos adicionales</T> (como el empujón de un evento o las casillas extra de Paso Firme) nunca hacen entrar una ficha al <T>carril final</T>: como
           mucho la dejan en la entrada. Los <T>premios</T> no son movimientos adicionales, porque los juegas tú: con ellos sí puedes entrar.
         </li>
+        <li>
+          Si una <T>habilidad</T> hace avanzar una ficha (como Paso Firme o el salto de Agilidad Élfica) y la casilla a la que iba está llena o
+          bloqueada, la ficha se queda en la <T>casilla libre más cercana</T> antes de ella.
+        </li>
       </Seccion>
 
       <Seccion icono={<IcPortal />} titulo="Eventos del Portal">

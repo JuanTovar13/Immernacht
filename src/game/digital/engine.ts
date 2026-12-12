@@ -1454,15 +1454,21 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
 }
 
 /**
- * Agilidad Élfica: la casilla segura (Refugio o Salida, de cualquier raza) más cercana por delante
- * a la que puede llegar la ficha, sin entrar al carril final. Si ya está en una, o no llega a ninguna, se queda.
+ * Agilidad Élfica: salta a la casilla segura (Refugio o Salida, de cualquier raza) más cercana por
+ * delante, sin entrar al carril final. Si ya está en una, se queda; si esa casilla está llena o no
+ * se puede llegar, se queda en la casilla libre más cercana antes de ella (como con Paso Firme).
  */
 function impulsoAgilidad(p: Partida, f: Ficha): number {
-  for (let d = f.rel!; d <= REL_ENTRADA; d++) {
-    if (!esRefugio(loopIndex(f.raza, d))) continue;
-    if (d === f.rel || destinoValido(p, f, d)) return d;
+  const desde = f.rel!;
+  let meta = desde;
+  for (let d = desde; d <= REL_ENTRADA; d++) {
+    if (esRefugio(loopIndex(f.raza, d))) {
+      meta = d;
+      break;
+    }
   }
-  return f.rel!;
+  for (let d = meta; d > desde; d--) if (destinoValido(p, f, d)) return d;
+  return desde;
 }
 
 /** Abre la fase de premio. Si ninguna ficha puede usar un premio, ese premio se pierde. */
