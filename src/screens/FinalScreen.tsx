@@ -344,7 +344,7 @@ function TarjetaHito({ hito, indice, onVerPerfil }: { hito: HitoFinal; indice: n
   const cara = (
     <>
       {hito.cuentaId ? (
-        <Avatar foto={hito.foto} nombre={hito.nombre} tam={44} borde={color} />
+        <Avatar foto={hito.foto} marco={hito.marco} nombre={hito.nombre} tam={44} borde={color} />
       ) : (
         <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 bg-black/40" style={{ borderColor: color }}>
           <img src={raza.logo} alt="" className="h-7 w-7 object-contain" />

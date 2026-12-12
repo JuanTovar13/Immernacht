@@ -32,6 +32,7 @@ import { elegirAccion } from "../game/digital/bot";
 import { audioManager } from "../audio/audioManager";
 import { useAjustes } from "../game/ajustes";
 import { useOnline } from "../game/online/conexion";
+import { dadoDe } from "../game/objetos";
 import { calcularHitos, type HitoFinal } from "../game/digital/hitos";
 import { COLOR_DEBILITADO, IconoDebilitado } from "../components/digital/IconoDebilitado";
 import { IconoHabilidad } from "../components/habilidades/IconoHabilidad";
@@ -126,7 +127,7 @@ export function DigitalGameScreen() {
       const cuenta = perfiles[h.raza];
       const ia = partida.jugadores.find((j) => j.raza === h.raza)?.tipo === "ia";
       const nombre = cuenta?.nombre ?? nombres[h.raza]?.replace(" (desconectado)", "") ?? (enLinea && ia ? "Máquina" : RAZAS[h.raza].nombre);
-      return { ...h, nombre, foto: cuenta?.foto ?? null, cuentaId: cuenta?.id ?? null };
+      return { ...h, nombre, foto: cuenta?.foto ?? null, marco: cuenta?.marco ?? null, cuentaId: cuenta?.id ?? null };
     });
     const t = setTimeout(() => partidaTerminada(g, enLinea ? "online" : "digital", derrota, hitos), 1800);
     return () => clearTimeout(t);
@@ -410,6 +411,8 @@ export function DigitalGameScreen() {
   };
 
   /** Sin conexión: los dados de cada raza en las franjas de arriba y abajo del tablero. */
+  /** En línea: los dados del Altar que lleva equipados quien hizo la última tirada. */
+  const estiloDados = enLinea ? dadoDe(salaOnline?.perfiles?.[partida.ultimaTirada?.raza ?? raza]?.dado) : null;
   const jugadoresDados = partida.jugadores.map((j) => ({
     raza: j.raza,
     dados: dadosDe(j.raza),
@@ -608,6 +611,7 @@ export function DigitalGameScreen() {
                     usado={!!dadosMostrados?.actual && dadosMostrados.usados[i]}
                     tirada={partida.ultimaTirada?.n ?? 0}
                     color={COLOR_TABLERO[partida.ultimaTirada?.raza ?? raza].base}
+                    estilo={estiloDados}
                   />
                 ))}
                 {dadosMostrados?.extra ? (
@@ -619,6 +623,7 @@ export function DigitalGameScreen() {
                       tirada={partida.ultimaTirada?.n ?? 0}
                       color={COLOR_TABLERO[partida.ultimaTirada?.raza ?? raza].base}
                       compacto
+                      estilo={estiloDados}
                     />
                   </div>
                 ) : null}

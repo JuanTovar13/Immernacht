@@ -5,7 +5,7 @@ import { useCuenta } from "../../game/cuenta";
 import type { PerfilPublico } from "../../game/online/protocolo";
 import { RAZAS } from "../../game/types";
 import { audioManager } from "../../audio/audioManager";
-import { Avatar, BotonAmistad, useRelacion } from "./piezas";
+import { Avatar, TituloEquipado, BotonAmistad, useRelacion } from "./piezas";
 import { Vitrina } from "./Insignias";
 
 export function ModalPerfil({ id, onCerrar }: { id: string | null; onCerrar: () => void }) {
@@ -58,9 +58,10 @@ function Contenido({ id, onCerrar }: { id: string; onCerrar: () => void }) {
 
   return (
     <>
-      <Avatar foto={p.foto} nombre={p.nombre} tam={88} borde="color-mix(in srgb, var(--color-eclipse-gold) 70%, transparent)" />
+      <Avatar foto={p.foto} marco={p.marco} nombre={p.nombre} tam={88} borde="color-mix(in srgb, var(--color-eclipse-gold) 70%, transparent)" />
       <div className="text-center">
         <p className="font-display text-lg text-[color:var(--color-parchment)]">{p.nombre}</p>
+        <TituloEquipado id={p.titulo} />
         {p.lema && <p className="mt-1 text-xs italic text-[color:var(--color-parchment-dim)]">“{p.lema}”</p>}
       </div>
       {raza && (

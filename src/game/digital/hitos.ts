@@ -178,6 +178,8 @@ export interface HitoFinal extends Hito {
   /** Nombre del jugador (o de la raza, sin conexión). */
   nombre: string;
   foto: string | null;
+  /** Marco del Altar que lleva equipado (id del objeto). */
+  marco?: string | null;
   /** Cuenta del jugador (en línea, con sesión): permite enviarle una solicitud de amistad. */
   cuentaId: string | null;
 }

@@ -8,6 +8,7 @@ import { SERVIDOR } from "./online/servidor";
 import type { GrupoResumen, ListaAmigos, PerfilPublico, PodioGrupo, RelacionAmistad, Usuario } from "./online/protocolo";
 import type { RazaId } from "./types";
 import type { EstadoLogros, Recompensa } from "./logros";
+import type { EstadoAltar, ResultadoOfrenda, TipoObjeto } from "./objetos";
 
 /** ID de cliente OAuth de Google. Sin él, el botón de iniciar sesión no aparece. */
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? "";
@@ -75,6 +76,13 @@ interface CuentaState {
   guardarVitrina: (ids: string[]) => Promise<void>;
   marcarLogrosVistos: () => Promise<void>;
   recibirRecompensa: (r: Recompensa | null) => void;
+  /** Altar del Eclipse: Esquirlas, Ecos, piedad, colección y lo equipado. */
+  altar: EstadoAltar | null;
+  cargarAltar: () => Promise<void>;
+  /** Ofrenda 1 o 10 veces; devuelve lo que salió (null si falló). */
+  ofrendar: (cantidad: 1 | 10) => Promise<ResultadoOfrenda[] | null>;
+  canjear: (id: string) => Promise<boolean>;
+  equipar: (tipo: TipoObjeto, id: string | null) => Promise<void>;
   cargar: () => Promise<void>;
   entrarConGoogle: (credencial: string) => Promise<void>;
   entrarConClave: (usuario: string, clave: string) => Promise<boolean>;
@@ -117,7 +125,7 @@ export const useCuenta = create<CuentaState>((set, get) => {
     const datos = (await r.json().catch(() => ({}))) as T & { error?: string };
     if (r.status === 401 && token) {
       escribir(null);
-      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS, logros: null });
+      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS, logros: null, altar: null });
       throw new ErrorSesion(datos.error ?? "Inicia sesión de nuevo.");
     }
     if (!r.ok) throw new Error(datos.error ?? "Algo salió mal, intenta de nuevo.");
@@ -151,6 +159,12 @@ export const useCuenta = create<CuentaState>((set, get) => {
     return true;
   };
 
+  /** Guarda el estado del Altar y pone al día las Esquirlas y lo equipado de la cuenta. */
+  const ponerAltar = (altar: EstadoAltar) => {
+    const u = get().usuario;
+    set({ altar, usuario: u ? { ...u, esquirlas: altar.esquirlas, ...altar.equipado } : u });
+  };
+
   const recargarAmigos = async () => set({ amigos: await api<ListaAmigos>("/api/amigos") });
 
   return {
@@ -163,6 +177,7 @@ export const useCuenta = create<CuentaState>((set, get) => {
     grupoPendiente: null,
     logros: null,
     recompensa: null,
+    altar: null,
 
     cargarLogros: async () => {
       if (!get().token) return;
@@ -191,6 +206,35 @@ export const useCuenta = create<CuentaState>((set, get) => {
       } catch {
         /* se marcarán la próxima vez */
       }
+    },
+
+    cargarAltar: async () => {
+      if (!get().token) return;
+      await intentar(async () => ponerAltar(await api<EstadoAltar>("/api/altar")));
+    },
+
+    ofrendar: async (cantidad) =>
+      intentar(async () => {
+        const r = await api<{ resultados: ResultadoOfrenda[]; estado: EstadoAltar }>("/api/altar/ofrenda", { cantidad });
+        ponerAltar(r.estado);
+        return r.resultados;
+      }),
+
+    canjear: async (id) =>
+      !!(await intentar(async () => {
+        ponerAltar((await api<{ estado: EstadoAltar }>("/api/altar/canjear", { id })).estado);
+        return true;
+      })),
+
+    equipar: async (tipo, id) => {
+      // Se ve al instante; si el servidor no acepta, vuelve lo que había.
+      const antes = get().altar;
+      if (antes) ponerAltar({ ...antes, equipado: { ...antes.equipado, [tipo]: id } });
+      const ok = await intentar(async () => {
+        ponerAltar((await api<{ estado: EstadoAltar }>("/api/altar/equipar", { tipo, id })).estado);
+        return true;
+      });
+      if (!ok && antes) ponerAltar(antes);
     },
 
     recibirRecompensa: (recompensa) => {
@@ -243,7 +287,7 @@ export const useCuenta = create<CuentaState>((set, get) => {
 
     cerrarSesion: () => {
       escribir(null);
-      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS, error: null, logros: null, recompensa: null });
+      set({ token: null, usuario: null, grupos: [], amigos: SIN_AMIGOS, error: null, logros: null, recompensa: null, altar: null });
       window.google?.accounts.id.disableAutoSelect();
     },
 

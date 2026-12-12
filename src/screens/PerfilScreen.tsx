@@ -6,6 +6,7 @@ import { ORDEN_RAZAS, RAZAS, type RazaId } from "../game/types";
 import { audioManager } from "../audio/audioManager";
 import {
   Avatar,
+  TituloEquipado,
   BOTON_PRINCIPAL,
   BOTON_SECUNDARIO,
   BotonVolverEsquina,
@@ -107,8 +108,8 @@ export function PerfilScreen() {
       <ErrorCuenta />
 
       <div className="flex w-full flex-col items-center gap-2">
-        <Avatar foto={usuario.foto} nombre={usuario.nombre} tam={104} borde="color-mix(in srgb, var(--color-eclipse-gold) 60%, transparent)" />
-        <p className="max-w-xs text-center text-[11px] text-[color:var(--color-muted)]">Pronto podrás conseguir otras fotos de perfil con tus Esquirlas Lunares.</p>
+        <Avatar foto={usuario.foto} marco={usuario.marco} nombre={usuario.nombre} tam={104} borde="color-mix(in srgb, var(--color-eclipse-gold) 60%, transparent)" />
+        <TituloEquipado id={usuario.titulo} />
         {usuario.usuario && <p className="text-[11px] text-[color:var(--color-muted)]">Usuario: @{usuario.usuario}</p>}
       </div>
 
@@ -146,6 +147,16 @@ export function PerfilScreen() {
           style={ESTILO_SECUNDARIO}
         >
           Ver todos los logros
+        </button>
+        <button
+          onClick={() => {
+            audioManager.playSfxBoton();
+            irA("altar");
+          }}
+          className={`${BOTON_PRINCIPAL} w-full`}
+          style={ESTILO_PRINCIPAL}
+        >
+          Altar del Eclipse
         </button>
       </div>
 

@@ -48,7 +48,7 @@ export default {
       return env.SALAS.get(env.SALAS.idFromName(codigo)).fetch(req);
     }
 
-    if (["/api/cuenta", "/api/grupos", "/api/amigos", "/api/perfil", "/api/logros"].some((r) => url.pathname.startsWith(r))) {
+    if (["/api/cuenta", "/api/grupos", "/api/amigos", "/api/perfil", "/api/logros", "/api/altar"].some((r) => url.pathname.startsWith(r))) {
       try {
         const r = await apiCuentas(req, env, url.pathname);
         if (r !== null) return json(r);

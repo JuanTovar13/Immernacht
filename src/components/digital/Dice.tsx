@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { COLOR_DEBILITADO, IconoDebilitado } from "./IconoDebilitado";
+import type { EstiloDado } from "../../game/objetos";
 
 /** Color de la fortuna (Runa de la Fortuna o Bendición Estelar: dados que cuentan más de lo que salió). */
 export const COLOR_FORTUNA = "#ffd86b";
@@ -20,6 +21,7 @@ export function Dado({
   tirada,
   color,
   compacto = false,
+  estilo,
 }: {
   valor: number | null;
   efectivo: number | null;
@@ -28,7 +30,11 @@ export function Dado({
   color: string;
   /** Sobre el tablero: ocupa el ancho que le den y el valor ralentizado va encima del dado. */
   compacto?: boolean;
+  /** Dados del Altar que lleva equipados quien tiró (sin ellos, los de siempre). */
+  estilo?: EstiloDado | null;
 }) {
+  const borde = estilo?.borde ?? color;
+  const punto = estilo?.punto ?? "#1b1426";
   return (
     <div className="relative flex flex-col items-center">
       <motion.svg
@@ -38,12 +44,13 @@ export function Dado({
         initial={{ rotate: -200, scale: 0.4, opacity: 0 }}
         animate={{ rotate: 0, scale: 1, opacity: usado ? 0.3 : 1 }}
         transition={{ type: "spring", stiffness: 180, damping: 14 }}
+        style={estilo?.brillo ? { filter: `drop-shadow(0 0 5px ${borde})` } : undefined}
       >
-        <rect x={5} y={5} width={90} height={90} rx={18} fill="#f1ead8" stroke={color} strokeWidth={6} />
+        <rect x={5} y={5} width={90} height={90} rx={18} fill={estilo?.cara ?? "#f1ead8"} stroke={borde} strokeWidth={6} />
         {valor !== null ? (
-          PIPS[valor].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={8.5} fill="#1b1426" />)
+          PIPS[valor].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={8.5} fill={punto} />)
         ) : (
-          <text x={50} y={54} textAnchor="middle" dominantBaseline="middle" fontSize={40} fill="#1b1426" opacity={0.25}>
+          <text x={50} y={54} textAnchor="middle" dominantBaseline="middle" fontSize={40} fill={punto} opacity={0.25}>
             ?
           </text>
         )}

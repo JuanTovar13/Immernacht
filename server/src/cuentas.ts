@@ -28,6 +28,7 @@
    POST /api/grupos/:id/salir                      → { ok }
    GET  /api/grupos/:id/podio                      → PodioGrupo
    /api/logros…                                    → ver logros.ts
+   /api/altar…                                     → ver altar.ts
    ============================================================ */
 import {
   ALFABETO_CODIGO,
@@ -51,6 +52,7 @@ import {
 } from "../../src/game/online/protocolo";
 import { ORDEN_RAZAS, type RazaId } from "../../src/game/types";
 import { apiLogros, vitrinaDe } from "./logros";
+import { apiAltar } from "./altar";
 
 export interface EnvCuentas {
   DB: D1Database;
@@ -218,7 +220,7 @@ function validarClave(clave: unknown): string {
  * Todos tienen la foto predeterminada (la dibuja la app cuando `foto` es null): ni la de Google
  * ni una subida desde la galería. Las demás fotos de perfil se conseguirán canjeando esquirlas.
  */
-const BREVE_SQL = (u: string) => `${u}.id AS id, ${u}.nombre AS nombre, NULL AS foto`;
+const BREVE_SQL = (u: string) => `${u}.id AS id, ${u}.nombre AS nombre, NULL AS foto, ${u}.marco AS marco, ${u}.titulo AS titulo, ${u}.dado AS dado`;
 
 const razaValida = (r: unknown): RazaId | null => (ORDEN_RAZAS as readonly unknown[]).includes(r) ? (r as RazaId) : null;
 
@@ -228,7 +230,7 @@ async function usuarioPorId(db: D1Database, id: string): Promise<Usuario | null>
     .bind(id)
     .first<PerfilBreve & { lema: string | null; raza: string | null; usuario: string | null; esquirlas: number }>();
   if (!f) return null;
-  return { id: f.id, nombre: f.nombre, foto: f.foto, lema: f.lema, raza: razaValida(f.raza), usuario: f.usuario, fotoPropia: false, esquirlas: f.esquirlas ?? 0 };
+  return { id: f.id, nombre: f.nombre, foto: f.foto, marco: f.marco, titulo: f.titulo, dado: f.dado, lema: f.lema, raza: razaValida(f.raza), usuario: f.usuario, fotoPropia: false, esquirlas: f.esquirlas ?? 0 };
 }
 
 async function relacion(db: D1Database, yo: string | null, otro: string): Promise<RelacionAmistad> {
@@ -452,6 +454,8 @@ export async function apiCuentas(req: Request, env: EnvCuentas, ruta: string): P
       db.prepare("DELETE FROM participantes WHERE usuario_id = ?").bind(yo),
       db.prepare("DELETE FROM logros WHERE usuario_id = ?").bind(yo),
       db.prepare("DELETE FROM contadores WHERE usuario_id = ?").bind(yo),
+      db.prepare("DELETE FROM objetos WHERE usuario_id = ?").bind(yo),
+      db.prepare("DELETE FROM ofrendas WHERE usuario_id = ?").bind(yo),
       db.prepare("DELETE FROM miembros WHERE usuario_id = ?").bind(yo),
       // Sus grupos pasan al miembro más antiguo; los que quedan sin nadie se borran.
       db
@@ -537,6 +541,11 @@ export async function apiCuentas(req: Request, env: EnvCuentas, ruta: string): P
   if (ruta === "/api/logros" || ruta.startsWith("/api/logros/")) {
     const yo = await exigirSesion(req, env);
     return apiLogros(db, yo, ruta, req.method, () => cuerpo<Record<string, unknown>>(req) as Promise<Record<string, unknown>>);
+  }
+
+  if (ruta === "/api/altar" || ruta.startsWith("/api/altar/")) {
+    const yo = await exigirSesion(req, env);
+    return apiAltar(db, yo, ruta, req.method, () => cuerpo<Record<string, unknown>>(req) as Promise<Record<string, unknown>>);
   }
 
   if (ruta === "/api/amigos" && req.method === "GET") {

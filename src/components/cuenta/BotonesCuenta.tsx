@@ -124,7 +124,7 @@ export function BotonNotificaciones() {
 
             {recibidas.map((s) => (
               <div key={s.id} className="flex items-center gap-3 rounded-sm border border-white/10 bg-black/30 px-3 py-2">
-                <Avatar foto={s.foto} nombre={s.nombre} tam={34} />
+                <Avatar foto={s.foto} marco={s.marco} nombre={s.nombre} tam={34} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-[color:var(--color-parchment)]">{s.nombre}</p>
                   <p className="text-[11px] text-[color:var(--color-muted)]">quiere ser tu amigo</p>
@@ -178,10 +178,10 @@ export function BotonPerfil() {
       title="Tu perfil"
     >
       <span className="sm:hidden">
-        <Avatar foto={usuario.foto} nombre={usuario.nombre} tam={36} borde="color-mix(in srgb, var(--color-eclipse-gold) 70%, transparent)" />
+        <Avatar foto={usuario.foto} marco={usuario.marco} nombre={usuario.nombre} tam={36} borde="color-mix(in srgb, var(--color-eclipse-gold) 70%, transparent)" />
       </span>
       <span className="hidden sm:block">
-        <Avatar foto={usuario.foto} nombre={usuario.nombre} tam={44} borde="color-mix(in srgb, var(--color-eclipse-gold) 70%, transparent)" />
+        <Avatar foto={usuario.foto} marco={usuario.marco} nombre={usuario.nombre} tam={44} borde="color-mix(in srgb, var(--color-eclipse-gold) 70%, transparent)" />
       </span>
     </button>
   );

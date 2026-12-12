@@ -131,6 +131,10 @@ export interface PerfilBreve {
   id: string;
   nombre: string;
   foto: string | null;
+  /** Objetos del Altar que lleva equipados (ids del catálogo de objetos.ts). */
+  marco?: string | null;
+  titulo?: string | null;
+  dado?: string | null;
 }
 
 /** La cuenta propia. */
@@ -175,10 +179,7 @@ export interface GrupoResumen {
   miembros: number;
 }
 
-export interface FilaPodio {
-  id: string;
-  nombre: string;
-  foto: string | null;
+export interface FilaPodio extends PerfilBreve {
   /** Partidas en línea jugadas contra al menos otro miembro del grupo. */
   partidas: number;
   victorias: number;

@@ -11,6 +11,7 @@ import { OnlineScreen, leerCodigoDelEnlace } from "./screens/OnlineScreen";
 import { CuentaScreen } from "./screens/CuentaScreen";
 import { PerfilScreen } from "./screens/PerfilScreen";
 import { LogrosScreen } from "./screens/LogrosScreen";
+import { AltarScreen } from "./screens/AltarScreen";
 import { DeslizadorLogros } from "./components/DeslizadorLogros";
 import { leerGrupoDelEnlace, useCuenta } from "./game/cuenta";
 import { ControlesFlotantes, PanelAjustes } from "./components/ControlesAjustes";
@@ -53,6 +54,7 @@ function App() {
           {estado === "cuenta" && <CuentaScreen />}
           {estado === "perfil" && <PerfilScreen />}
           {estado === "logros" && <LogrosScreen />}
+          {estado === "altar" && <AltarScreen />}
         </motion.div>
       </AnimatePresence>
 

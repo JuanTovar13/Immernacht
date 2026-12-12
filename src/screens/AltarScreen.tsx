@@ -1,0 +1,431 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
+import { useGameStore } from "../game/store";
+import { useCuenta } from "../game/cuenta";
+import {
+  ECOS_REPETIDO,
+  INFO_RAREZA,
+  INFO_TIPO,
+  OBJETOS,
+  OBJETO_POR_ID,
+  PRECIO_DIEZ,
+  PRECIO_ECOS,
+  PRECIO_OFRENDA,
+  PROBABILIDAD,
+  RAREZAS,
+  SUAVE_LEGENDARIO,
+  SUBIDA_LEGENDARIO,
+  TOPE_EPICO,
+  TOPE_LEGENDARIO,
+  probabilidadLegendario,
+  type Objeto,
+  type Rareza,
+  type ResultadoOfrenda,
+  type TipoObjeto,
+} from "../game/objetos";
+import { audioManager } from "../audio/audioManager";
+import { Avatar, BOTON_PRINCIPAL, BotonVolverEsquina, ErrorCuenta, ESTILO_PRINCIPAL, FondoCuenta } from "../components/cuenta/piezas";
+import { Esquirlas } from "../components/cuenta/Insignias";
+import { Dado } from "../components/digital/Dice";
+
+const ORDEN_RAREZA: Record<Rareza, number> = { comun: 0, raro: 1, epico: 2, legendario: 3 };
+const TIPOS: TipoObjeto[] = ["marco", "titulo", "dado"];
+const pct = (p: number) => `${(p * 100).toLocaleString("es-CO", { maximumFractionDigits: 1 })} %`;
+
+/** Altar del Eclipse: ofrendar Esquirlas, ver la colección, canjear con Ecos y equipar. */
+export function AltarScreen() {
+  const irA = useGameStore((s) => s.irA);
+  const { usuario, altar, cargarAltar, ofrendar } = useCuenta();
+  const [resultados, setResultados] = useState<ResultadoOfrenda[] | null>(null);
+  const [ofrendando, setOfrendando] = useState(false);
+
+  useEffect(() => {
+    audioManager.playMusicaAmbiental("/audio/musica/intro-loop.mp3");
+    void cargarAltar();
+  }, [cargarAltar]);
+
+  const volver = (
+    <BotonVolverEsquina
+      texto="Volver"
+      etiqueta="Volver"
+      onClick={() => {
+        audioManager.playSfxBoton();
+        irA(usuario ? "perfil" : "cuenta");
+      }}
+    />
+  );
+
+  const ofrecer = async (cantidad: 1 | 10) => {
+    if (ofrendando) return;
+    setOfrendando(true);
+    audioManager.playSfxActivarEvento();
+    const r = await ofrendar(cantidad);
+    setOfrendando(false);
+    if (r) setResultados(r);
+  };
+
+  if (!usuario) {
+    return (
+      <FondoCuenta esquina={volver}>
+        <p className="text-center text-sm text-[color:var(--color-parchment-dim)]">Inicia sesión para ofrendar en el Altar del Eclipse.</p>
+      </FondoCuenta>
+    );
+  }
+
+  const esquirlas = altar?.esquirlas ?? usuario.esquirlas;
+  return (
+    <FondoCuenta esquina={volver} ancho>
+      <div className="flex w-full flex-col items-center gap-5">
+        <div className="text-center">
+          <h1 className="font-decorative text-2xl tracking-wide text-[color:var(--color-eclipse-gold)] sm:text-3xl">Altar del Eclipse</h1>
+          <p className="mt-1 text-xs italic text-[color:var(--color-parchment-dim)]">Ofrenda Esquirlas Lunares al Portal y recibe un eco del Reino.</p>
+        </div>
+        <ErrorCuenta />
+
+        <div className="flex w-full max-w-md items-center justify-around rounded-md border border-white/10 bg-black/30 px-4 py-2.5">
+          <div className="flex flex-col items-center">
+            <Esquirlas n={esquirlas} className="text-base" />
+            <span className="text-[10px] text-[color:var(--color-muted)]">Esquirlas</span>
+          </div>
+          <div className="h-8 w-px bg-white/10" />
+          <div className="flex flex-col items-center">
+            <span className="font-display text-base" style={{ color: "#bfe0ff" }}>
+              ◈ {altar?.ecos ?? 0}
+            </span>
+            <span className="text-[10px] text-[color:var(--color-muted)]">Ecos</span>
+          </div>
+        </div>
+
+        <PortalAltar activo={ofrendando} />
+
+        <div className="flex w-full max-w-md gap-3">
+          {([1, 10] as const).map((n) => {
+            const precio = n === 10 ? PRECIO_DIEZ : PRECIO_OFRENDA;
+            return (
+              <button
+                key={n}
+                disabled={!altar || ofrendando || esquirlas < precio}
+                onClick={() => void ofrecer(n)}
+                className={`${BOTON_PRINCIPAL} flex flex-1 flex-col items-center gap-0.5`}
+                style={ESTILO_PRINCIPAL}
+              >
+                <span>Ofrendar ×{n}</span>
+                <Esquirlas n={precio} className="text-xs" />
+              </button>
+            );
+          })}
+        </div>
+
+        {altar && <Piedad sinEpico={altar.piedad.sinEpico} sinLegendario={altar.piedad.sinLegendario} />}
+        <Probabilidades />
+        <Coleccion />
+      </div>
+
+      <AnimatePresence>{resultados && <Revelacion resultados={resultados} onCerrar={() => setResultados(null)} />}</AnimatePresence>
+    </FondoCuenta>
+  );
+}
+
+/** El eclipse del altar: se aviva mientras el Portal responde a la ofrenda. */
+function PortalAltar({ activo }: { activo: boolean }) {
+  return (
+    <motion.div
+      className="relative h-36 w-36 sm:h-44 sm:w-44"
+      animate={activo ? { scale: [1, 1.08, 1] } : { scale: 1 }}
+      transition={activo ? { duration: 0.9, repeat: Infinity } : { duration: 0.3 }}
+    >
+      <div
+        className="absolute inset-0 rounded-full"
+        style={{ boxShadow: activo ? "0 0 70px 18px rgba(242,201,76,0.55)" : "0 0 40px 8px rgba(242,201,76,0.25)", transition: "box-shadow 0.4s" }}
+      />
+      <div className="absolute inset-0 rounded-full" style={{ background: "radial-gradient(circle, #ffe9a8 0%, #f2c94c 58%, #a8782a 70%, transparent 72%)" }} />
+      <div className="absolute inset-[9%] rounded-full" style={{ background: "radial-gradient(circle at 42% 40%, #2b2140 0%, #120d20 70%, #07050d 100%)" }} />
+    </motion.div>
+  );
+}
+
+function Piedad({ sinEpico, sinLegendario }: { sinEpico: number; sinLegendario: number }) {
+  const faltaEpico = TOPE_EPICO - sinEpico;
+  const prob = probabilidadLegendario(sinLegendario);
+  const suave = sinLegendario + 1 >= SUAVE_LEGENDARIO;
+  return (
+    <div className="grid w-full max-w-md grid-cols-2 gap-2 text-center">
+      <div className="rounded-sm border border-white/10 bg-black/30 px-2 py-2">
+        <p className="font-display text-sm" style={{ color: INFO_RAREZA.epico.claro }}>
+          {faltaEpico <= 1 ? "¡La próxima!" : `en ${faltaEpico}`}
+        </p>
+        <p className="text-[10px] text-[color:var(--color-muted)]">Épico garantizado</p>
+      </div>
+      <div className="rounded-sm border border-white/10 bg-black/30 px-2 py-2">
+        <p className="font-display text-sm" style={{ color: INFO_RAREZA.legendario.claro }}>
+          {sinLegendario}/{TOPE_LEGENDARIO} · {pct(prob)}
+        </p>
+        <p className="text-[10px] text-[color:var(--color-muted)]">{suave ? "Legendario: ¡el Portal se agita!" : "Ofrendas sin legendario"}</p>
+      </div>
+    </div>
+  );
+}
+
+function Probabilidades() {
+  return (
+    <details className="w-full max-w-md rounded-md border border-white/10 bg-black/25 px-4 py-2 text-xs text-[color:var(--color-parchment-dim)]">
+      <summary className="font-display text-sm tracking-wide text-[color:var(--color-parchment)]">Probabilidades y reglas</summary>
+      <table className="mt-2 w-full text-left">
+        <thead>
+          <tr className="text-[10px] text-[color:var(--color-muted)]">
+            <th className="py-1 font-normal">Rareza</th>
+            <th className="font-normal">Probabilidad</th>
+            <th className="font-normal">Repetido</th>
+            <th className="font-normal">Canje</th>
+          </tr>
+        </thead>
+        <tbody>
+          {RAREZAS.map((r) => (
+            <tr key={r} className="border-t border-white/5">
+              <td className="py-1 font-display" style={{ color: INFO_RAREZA[r].claro }}>
+                {INFO_RAREZA[r].nombre}
+              </td>
+              <td>{pct(PROBABILIDAD[r])}</td>
+              <td>+{ECOS_REPETIDO[r]} Ecos</td>
+              <td>{PRECIO_ECOS[r]} Ecos</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <ul className="mt-3 flex list-disc flex-col gap-1 pl-4 text-[11px] leading-snug">
+        <li>Cada {TOPE_EPICO} ofrendas sin un objeto épico o mejor, la siguiente es épica.</li>
+        <li>
+          Desde la ofrenda {SUAVE_LEGENDARIO} sin legendario, cada ofrenda suma {pct(SUBIDA_LEGENDARIO)} a su probabilidad, y la {TOPE_LEGENDARIO} es legendaria
+          segura. Contando esto, sale en promedio un legendario cada ~58 ofrendas.
+        </li>
+        <li>Dentro de cada rareza, todos los objetos tienen la misma probabilidad.</li>
+        <li>Un objeto repetido se convierte en Ecos, y con Ecos puedes canjear el objeto que elijas.</li>
+        <li>Todo es estético: nada de esto da ventaja en la partida.</li>
+      </ul>
+    </details>
+  );
+}
+
+/** Lo que se ve de cada objeto: el marco con la foto, el título escrito o un dado. */
+function VistaObjeto({ o, tam = 56 }: { o: Objeto; tam?: number }) {
+  if (o.tipo === "marco") return <Avatar foto={null} nombre={o.nombre} tam={tam} marco={o.id} />;
+  if (o.tipo === "dado") {
+    return (
+      <div style={{ width: tam * 0.85 }}>
+        <Dado valor={5} efectivo={5} usado={false} tirada={0} color="#c9b27a" compacto estilo={o.dado} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center justify-center px-1 text-center font-display leading-tight" style={{ height: tam, fontSize: Math.max(10, tam * 0.2), color: INFO_RAREZA[o.rareza].claro }}>
+      «{o.nombre}»
+    </div>
+  );
+}
+
+function Coleccion() {
+  const { altar, canjear, equipar } = useCuenta();
+  const [tipo, setTipo] = useState<TipoObjeto>("marco");
+  const [elegido, setElegido] = useState<string | null>(null);
+  const tengo = useMemo(() => new Set(altar?.objetos ?? []), [altar]);
+  const lista = useMemo(
+    () => OBJETOS.filter((o) => o.tipo === tipo).sort((a, b) => ORDEN_RAREZA[b.rareza] - ORDEN_RAREZA[a.rareza] || a.nombre.localeCompare(b.nombre)),
+    [tipo],
+  );
+  if (!altar) return null;
+  const total = OBJETOS.length;
+  const mios = OBJETOS.filter((o) => tengo.has(o.id)).length;
+  const sel = elegido ? OBJETO_POR_ID[elegido] : null;
+
+  return (
+    <section className="flex w-full flex-col gap-3">
+      <div className="flex items-end justify-between">
+        <h2 className="font-display text-base tracking-wide text-[color:var(--color-eclipse-gold)]">Colección</h2>
+        <span className="text-[11px] text-[color:var(--color-muted)]">
+          {mios}/{total} objetos
+        </span>
+      </div>
+      <div className="flex gap-2">
+        {TIPOS.map((t) => (
+          <button
+            key={t}
+            onClick={() => {
+              audioManager.playSfxBoton();
+              setTipo(t);
+              setElegido(null);
+            }}
+            className="flex-1 rounded-sm border px-3 py-1.5 font-display text-xs tracking-wide"
+            style={{
+              borderColor: t === tipo ? "rgba(232,196,104,0.7)" : "rgba(255,255,255,0.12)",
+              color: t === tipo ? "var(--color-eclipse-gold)" : "var(--color-parchment-dim)",
+              background: t === tipo ? "rgba(232,196,104,0.08)" : "transparent",
+            }}
+          >
+            {INFO_TIPO[t].plural} · {OBJETOS.filter((o) => o.tipo === t && tengo.has(o.id)).length}/{OBJETOS.filter((o) => o.tipo === t).length}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {lista.map((o) => {
+          const lo = tengo.has(o.id);
+          const puesto = altar.equipado[o.tipo] === o.id;
+          const r = INFO_RAREZA[o.rareza];
+          return (
+            <button
+              key={o.id}
+              onClick={() => {
+                audioManager.playSfxBoton();
+                setElegido(elegido === o.id ? null : o.id);
+              }}
+              className="relative flex flex-col items-center gap-1 rounded-md border px-1.5 pb-2 pt-3"
+              style={{
+                borderColor: elegido === o.id ? r.claro : `color-mix(in srgb, ${r.color} ${lo ? 55 : 22}%, transparent)`,
+                background: lo ? `radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, ${r.color} 18%, transparent), rgba(0,0,0,0.35))` : "rgba(0,0,0,0.35)",
+              }}
+            >
+              {puesto && (
+                <span className="absolute right-1 top-1 rounded-sm bg-black/60 px-1 text-[9px] text-[color:var(--color-eclipse-gold)]">Equipado</span>
+              )}
+              <div className="flex h-14 items-center justify-center" style={{ opacity: lo ? 1 : 0.35, filter: lo ? undefined : "grayscale(0.85)" }}>
+                <VistaObjeto o={o} tam={52} />
+              </div>
+              {o.tipo !== "titulo" && <span className="line-clamp-2 text-center text-[10px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>}
+              <span className="text-[9px]" style={{ color: r.claro }}>
+                {r.nombre}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <AnimatePresence>
+        {sel && (
+          <motion.div
+            key={sel.id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="sticky bottom-3 flex items-center gap-3 rounded-md border bg-[color:var(--color-panel)]/95 px-3 py-3 backdrop-blur-sm"
+            style={{ borderColor: INFO_RAREZA[sel.rareza].color }}
+          >
+            <VistaObjeto o={sel} tam={48} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-sm text-[color:var(--color-parchment)]">{sel.nombre}</p>
+              <p className="text-[10px]" style={{ color: INFO_RAREZA[sel.rareza].claro }}>
+                {INFO_TIPO[sel.tipo].nombre} · {INFO_RAREZA[sel.rareza].nombre}
+              </p>
+            </div>
+            {tengo.has(sel.id) ? (
+              <button
+                onClick={() => {
+                  audioManager.playSfxBoton();
+                  void equipar(sel.tipo, altar.equipado[sel.tipo] === sel.id ? null : sel.id);
+                }}
+                className={`${BOTON_PRINCIPAL} shrink-0 px-4 py-2`}
+                style={ESTILO_PRINCIPAL}
+              >
+                {altar.equipado[sel.tipo] === sel.id ? "Quitar" : "Equipar"}
+              </button>
+            ) : (
+              <button
+                disabled={altar.ecos < PRECIO_ECOS[sel.rareza]}
+                onClick={() => {
+                  audioManager.playSfxBoton();
+                  void canjear(sel.id);
+                }}
+                className={`${BOTON_PRINCIPAL} shrink-0 px-3 py-2`}
+                style={ESTILO_PRINCIPAL}
+                title={altar.ecos < PRECIO_ECOS[sel.rareza] ? `Te faltan ${PRECIO_ECOS[sel.rareza] - altar.ecos} Ecos` : undefined}
+              >
+                Canjear · ◈ {PRECIO_ECOS[sel.rareza]}
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}
+
+/** Sonido de la revelación según la mejor rareza que salió (provisional: los de los eventos). */
+function sonarRareza(r: Rareza) {
+  if (r === "legendario") audioManager.playSfxRevelacion("global");
+  else if (r === "epico") audioManager.playSfxRevelacion("arcano");
+  else if (r === "raro") audioManager.playSfxRevelacion("celestial");
+  else audioManager.playSfxBoton();
+}
+
+/** Lo que devolvió el Portal: las cartas se voltean una a una, con el color de su rareza. */
+function Revelacion({ resultados, onCerrar }: { resultados: ResultadoOfrenda[]; onCerrar: () => void }) {
+  const mejor = resultados.reduce<Rareza>((m, r) => (ORDEN_RAREZA[r.rareza] > ORDEN_RAREZA[m] ? r.rareza : m), "comun");
+  const uno = resultados.length === 1;
+  const espera = uno ? 0.5 : 0.35;
+  const paso = 0.16;
+
+  useEffect(() => {
+    const t = setTimeout(() => sonarRareza(mejor), espera * 1000);
+    return () => clearTimeout(t);
+  }, [mejor, espera]);
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 overflow-y-auto px-4 py-10"
+      style={{ background: `radial-gradient(circle at 50% 45%, color-mix(in srgb, ${INFO_RAREZA[mejor].color} 30%, #07050d) 0%, rgba(5,7,16,0.97) 65%)` }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+    >
+      <motion.p
+        className="font-decorative text-xl tracking-wide sm:text-2xl"
+        style={{ color: INFO_RAREZA[mejor].claro, textShadow: `0 0 18px ${INFO_RAREZA[mejor].color}` }}
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: espera }}
+      >
+        {mejor === "legendario" ? "¡El Eclipse te responde!" : "El Portal te devuelve…"}
+      </motion.p>
+      <div className={uno ? "flex justify-center" : "grid grid-cols-2 gap-2 sm:grid-cols-5"}>
+        {resultados.map((r, i) => {
+          const o = OBJETO_POR_ID[r.objeto];
+          const info = INFO_RAREZA[r.rareza];
+          if (!o) return null;
+          return (
+            <motion.div
+              key={i}
+              className={`flex flex-col items-center gap-1.5 rounded-md border-2 bg-black/50 px-2 py-3 ${uno ? "w-48 py-6" : "w-32 sm:w-28"}`}
+              style={{ borderColor: info.color, boxShadow: `0 0 ${ORDEN_RAREZA[r.rareza] >= 2 ? 24 : 10}px color-mix(in srgb, ${info.color} 60%, transparent)` }}
+              initial={{ opacity: 0, rotateY: 90, scale: 0.8 }}
+              animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+              transition={{ delay: espera + i * paso, duration: 0.45, ease: "easeOut" }}
+            >
+              <div className="flex items-center justify-center" style={{ height: uno ? 96 : 60 }}>
+                <VistaObjeto o={o} tam={uno ? 92 : 56} />
+              </div>
+              {o.tipo !== "titulo" && <span className="text-center font-display text-[11px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>}
+              <span className="text-[10px]" style={{ color: info.claro }}>
+                {info.nombre} · {INFO_TIPO[o.tipo].nombre}
+              </span>
+              <span className="text-[10px]" style={{ color: r.repetido ? "#bfe0ff" : "#ffe9a8" }}>
+                {r.repetido ? `Repetido · +${r.ecos} Ecos` : "¡Nuevo!"}
+              </span>
+            </motion.div>
+          );
+        })}
+      </div>
+      <motion.button
+        onClick={() => {
+          audioManager.playSfxBoton();
+          onCerrar();
+        }}
+        className={BOTON_PRINCIPAL}
+        style={ESTILO_PRINCIPAL}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: espera + resultados.length * paso + 0.3 }}
+      >
+        Continuar
+      </motion.button>
+    </motion.div>
+  );
+}

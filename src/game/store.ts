@@ -6,7 +6,7 @@ import type { HitoFinal } from "./digital/hitos";
 /** fisico: tablero físico con Arduino; digital: partida en este dispositivo; online: sala privada. */
 export type OrigenFinal = "fisico" | "digital" | "online";
 
-export type EstadoApp ="inicio" | "preparacion" | "partida" | "evento" | "final" | "configDigital" | "digital" | "online" | "cuenta" | "perfil" | "logros";
+export type EstadoApp ="inicio" | "preparacion" | "partida" | "evento" | "final" | "configDigital" | "digital" | "online" | "cuenta" | "perfil" | "logros" | "altar";
  
 interface GameState {
   estado: EstadoApp;

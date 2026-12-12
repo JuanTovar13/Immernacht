@@ -158,6 +158,12 @@ body {
   }
 }
 
+/* Marco legendario del Altar: el anillo gira despacio. */
+@keyframes marco-giro {
+  to { transform: rotate(360deg); }
+}
+.marco-giro { animation: marco-giro 9s linear infinite; }
+
 /* Tailwind v4 deja los botones con el cursor de flecha: todo lo que se puede
    pulsar muestra la mano, y lo deshabilitado muestra que no está disponible. */
 @layer base {
