@@ -21,8 +21,8 @@ export interface HabilidadDef {
   raza: RazaId;
   tipo: "pasiva" | "activa";
   nombre: string;
-  /** Qué hace, en una frase de juego (sin lore). */
-  efecto: string;
+  /** Qué hace, punto por punto (sin lore): se muestra como lista. */
+  efecto: string[];
   /** Activas: cuántas fichas hay que elegir (1, o 2: la propia y el objetivo). */
   pasos?: 1 | 2;
 }
@@ -31,7 +31,7 @@ export interface HabilidadDef {
  * Etiqueta del equilibrio vigente: se guarda con cada partida en línea para separar las
  * estadísticas de antes y después de un ajuste. Cámbiala cada vez que cambien los valores.
  */
-export const VERSION_EQUILIBRIO = "2026-12-playtest-1";
+export const VERSION_EQUILIBRIO = "2026-12-playtest-2";
 
 /**
  * Valores ajustables (para las simulaciones de equilibrio): enfriamientos, alcances y duraciones.
@@ -74,12 +74,12 @@ export const AJUSTE_HABILIDADES = {
   turnosInvisible: 1,
 };
 
-function textoPasoFirme(): string {
+function textoPasoFirme(): string[] {
   const a = AJUSTE_HABILIDADES;
   if (a.pasoFirmeModo === "dadoExtra")
-    return `Además de tus 2 dados, lanzas un dado extra de 1 a ${a.dadoExtraMax} que solo sirve para avanzar una ficha que ya está en el recorrido.`;
+    return [`Además de tus 2 dados, lanzas un dado extra de 1 a ${a.dadoExtraMax}.`, "Solo sirve para avanzar una ficha que ya está en el recorrido."];
   const caras = a.pasoFirmeHasta === 1 ? "1" : a.pasoFirmeHasta === 2 ? "1 o 2" : `${a.pasoFirmeHasta} o menos`;
-  return `Al mover con un dado que sacó ${caras}, la ficha mueve lo del dado y luego avanza ${a.pasoFirmeCasillas === 1 ? "1 casilla" : `${a.pasoFirmeCasillas} casillas`} más.`;
+  return [`Al mover con un dado que sacó ${caras}, la ficha mueve lo del dado y luego avanza ${a.pasoFirmeCasillas === 1 ? "1 casilla" : `${a.pasoFirmeCasillas} casillas`} más.`];
 }
 
 export const HABILIDADES: Record<HabilidadId, HabilidadDef> = {
@@ -95,7 +95,7 @@ export const HABILIDADES: Record<HabilidadId, HabilidadDef> = {
     raza: "humanos",
     tipo: "activa",
     nombre: "Formación de Escudos",
-    efecto: "Eliges una ficha tuya: ella y tus fichas a 3 casillas o menos quedan con escudo hasta tu próximo turno.",
+    efecto: ["Eliges una ficha tuya.", "Ella y tus fichas a 3 casillas o menos quedan con escudo hasta tu próximo turno."],
     pasos: 1,
   },
   "agilidad-elfica": {
@@ -103,15 +103,19 @@ export const HABILIDADES: Record<HabilidadId, HabilidadDef> = {
     raza: "elfos",
     tipo: "pasiva",
     nombre: "Agilidad Élfica",
-    efecto:
-      "Tus fichas pasan a través de murallas y fortalezas rivales y, al hacerlo, quedan invisibles: no pueden moverse ni ser comidas por un turno. Los Derrumbes y Cadenas solo las atrapan 1 turno.",
+    efecto: [
+      "Tus fichas atraviesan murallas y fortalezas rivales.",
+      "Al hacerlo, saltan hasta el Refugio o la Salida más cercana por delante.",
+      "Quedan con escudo hasta tu próximo turno.",
+      "Los Derrumbes y Cadenas solo las atrapan 1 turno.",
+    ],
   },
   "raices-atrapantes": {
     id: "raices-atrapantes",
     raza: "elfos",
     tipo: "activa",
     nombre: "Raíces Atrapantes",
-    efecto: "Eliges una ficha rival a 6 casillas o menos de una tuya: queda atrapada durante 2 turnos de su dueño.",
+    efecto: ["Eliges una ficha tuya y una ficha rival a 6 casillas o menos de ella.", "La rival queda atrapada durante 2 turnos de su dueño."],
     pasos: 1,
   },
   "murallas-de-granito": {
@@ -119,16 +123,18 @@ export const HABILIDADES: Record<HabilidadId, HabilidadDef> = {
     raza: "enanos",
     tipo: "pasiva",
     nombre: "Murallas de Granito",
-    efecto:
-      "Tus fortalezas duran 3 turnos en lugar de 1 y siguen protegiendo durante la Luna Sangrienta. Si ya aguantaron un turno, una ficha puede salir y la otra la sostiene sola.",
+    efecto: [
+      "Tus fortalezas duran 3 turnos en lugar de 1.",
+      "Siguen protegiendo durante la Luna Sangrienta.",
+      "Si ya aguantaron un turno, una ficha puede salir y la otra la sostiene sola.",
+    ],
   },
   tunel: {
     id: "tunel",
     raza: "enanos",
     tipo: "activa",
     nombre: "Túnel",
-    efecto:
-      "Una ficha tuya cambia de lugar con otra ficha, tuya o rival, a 5 casillas o menos. Ninguna puede pasarse de su carril.",
+    efecto: ["Una ficha tuya cambia de lugar con otra ficha, tuya o rival, a 5 casillas o menos.", "Ninguna puede pasarse de su carril."],
     pasos: 2,
   },
   "regreso-de-la-tumba": {
@@ -136,15 +142,19 @@ export const HABILIDADES: Record<HabilidadId, HabilidadDef> = {
     raza: "nomuertos",
     tipo: "pasiva",
     nombre: "Regreso de la Tumba",
-    efecto: "Cuando te comen una ficha, vuelve a tu Salida en lugar de a la base (si hay sitio).",
+    efecto: ["Cuando te comen una ficha, vuelve a tu Salida en lugar de a la base.", "Si la Salida está llena, va a la base."],
   },
   "guadana-espectral": {
     id: "guadana-espectral",
     raza: "nomuertos",
     tipo: "activa",
     nombre: "Guadaña Espectral",
-    efecto:
-      "Una ficha tuya come a una ficha rival a 5 casillas o menos por delante, ocupa su lugar sin ganar premio y queda con escudo hasta tu próximo turno.",
+    efecto: [
+      "Una ficha tuya come a una ficha rival a 5 casillas o menos por delante.",
+      "Funciona aunque la rival esté en un Refugio.",
+      "Tu ficha ocupa su lugar, sin ganar premio.",
+      "Queda con escudo hasta tu próximo turno.",
+    ],
     pasos: 2,
   },
 };

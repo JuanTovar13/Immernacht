@@ -177,7 +177,18 @@ function Explicacion({ id, caja }: { id: HabilidadId; caja: DOMRect }) {
       <p className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-[color:var(--color-muted)]">
         {etiquetaTipo(id)}
       </p>
-      <p className="mt-1 text-xs leading-snug text-[color:var(--color-parchment-dim)]">{h.efecto}</p>
+      <ListaEfecto puntos={h.efecto} className="mt-1" />
     </div>
+  );
+}
+
+/** Lo que hace una habilidad, como lista de puntos. */
+export function ListaEfecto({ puntos, className }: { puntos: string[]; className?: string }) {
+  return (
+    <ul className={`list-disc space-y-0.5 pl-4 text-xs leading-snug text-[color:var(--color-parchment-dim)] marker:text-[color:var(--color-muted)] ${className ?? ""}`}>
+      {puntos.map((t) => (
+        <li key={t}>{t}</li>
+      ))}
+    </ul>
   );
 }

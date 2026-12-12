@@ -1207,6 +1207,7 @@ const COLOR_AURA = {
   runa: "#b98cf0", // Runa Guardiana (violeta)
   guadana: "#c9a2e0", // Guadaña Espectral (sombra violeta)
   formacion: "#9fc8ee", // Formación de Escudos de los Humanos (acero azulado)
+  agilidad: "#7fe0b0", // Agilidad Élfica (verde hoja)
 } as const;
 
 function AuraProteccion({ color, r }: { color: string; r: number }) {

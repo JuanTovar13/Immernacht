@@ -163,7 +163,7 @@ export interface Ficha {
   /** null = en la base; -4..71 = recorrido; 72..75 = carril final */
   rel: number | null;
   /** Escudo de Luz, Tormenta de Arena, Formación de Escudos o Guadaña Espectral: no puede ser comida hasta el próximo turno de su dueño. */
-  escudo: false | "luz" | "arena" | "formacion" | "guadana";
+  escudo: false | "luz" | "arena" | "formacion" | "guadana" | "agilidad";
   /** Simbiosis de Enredaderas o Runa Guardiana: anula el primer ataque o trampa de la ronda. */
   proteccion: false | "enredaderas" | "runa";
   /** Derrumbe de Rocas: turnos de su dueño que le quedan inmovilizada. */
@@ -1385,10 +1385,7 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   const seEsfuma = atraviesaObstaculo(p, f, mov.destino);
   f.rel = mov.destino;
   if (seEsfuma) {
-    // Invisible: no se mueve su próximo turno y nadie la come hasta el inicio del siguiente.
-    f.congelada = Math.max(f.congelada ?? 0, AJUSTE_HABILIDADES.turnosInvisible + 1);
-    f.invisible = AJUSTE_HABILIDADES.turnosInvisible + 1;
-    const texto = `¡Agilidad Élfica! La ficha de los ${nombre(j.raza)} atraviesa el obstáculo y se vuelve invisible.`;
+    const texto = `¡Agilidad Élfica! La ficha de los ${nombre(j.raza)} atraviesa el obstáculo y salta al refugio más cercano con un escudo.`;
     registrar(p, texto, j.raza);
     avisar(p, "¡Agilidad Élfica!");
     p.sonido = { id: ++p.contador, sonido: "atravesar-muro" };
@@ -1422,6 +1419,13 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   } else if (origen < REL_META_INI) {
     registrar(p, `Una ficha de los ${nombre(j.raza)} entra al carril del Portal.`, j.raza);
   }
+  if (seEsfuma && f.rel !== null && f.rel <= REL_ENTRADA) {
+    // Agilidad Élfica: impulso hasta el Refugio o la Salida más cercana por delante, con escudo hasta su próximo turno.
+    const antes = f.rel;
+    f.rel = impulsoAgilidad(p, f);
+    e.casillas += f.rel - antes;
+    f.escudo = "agilidad";
+  }
   sincronizarFortalezas(p);
   if (esBono) registrar(p, `Premio: una ficha de los ${nombre(j.raza)} avanza ${mov.valor} casillas.`, j.raza);
   else if (opcion === "extra") registrar(p, `Paso Firme: una ficha de los ${nombre(j.raza)} avanza ${mov.valor} con el dado extra.`, j.raza);
@@ -1447,6 +1451,18 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   if (p.bonos.length) return entrarBono(p, esBono ? p.trasBono : "continuar");
   if (esBono) return salirBono(p);
   return continuar(p);
+}
+
+/**
+ * Agilidad Élfica: la casilla segura (Refugio o Salida, de cualquier raza) más cercana por delante
+ * a la que puede llegar la ficha, sin entrar al carril final. Si ya está en una, o no llega a ninguna, se queda.
+ */
+function impulsoAgilidad(p: Partida, f: Ficha): number {
+  for (let d = f.rel!; d <= REL_ENTRADA; d++) {
+    if (!esRefugio(loopIndex(f.raza, d))) continue;
+    if (d === f.rel || destinoValido(p, f, d)) return d;
+  }
+  return f.rel!;
 }
 
 /** Abre la fase de premio. Si ninguna ficha puede usar un premio, ese premio se pierde. */
@@ -2248,7 +2264,8 @@ function motivoGuadana(p: Partida, a: Ficha, b: Ficha): string | null {
   const alcance = AJUSTE_HABILIDADES.alcanceGuadana;
   if (d < 1 || d > alcance || a.rel! + d > REL_ENTRADA) return `No está a ${casillas(alcance)} o menos por delante de tu ficha.`;
   const idx = loopIndex(b.raza, b.rel!);
-  if (casillaSegura(p, idx)) return "Está en un refugio.";
+  // La guadaña alcanza también en los Refugios; solo las Salidas siguen a salvo.
+  if (casillaSegura(p, idx) && tipoCasilla(idx).tipo === "salida") return "Está en una Salida.";
   if (niebla(p)) return "La Niebla Espesa no deja comer a nadie.";
   if (fortalezaEn(p, idx)) return "Está en una fortaleza.";
   if (derrumbeEn(p, idx)) return "Está bajo un bloqueo.";
