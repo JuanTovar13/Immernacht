@@ -63,7 +63,7 @@ export function DigitalGameScreen() {
 
   const [seleccion, setSeleccion] = useState<string | null>(null);
   /** Eligiendo objetivo de la habilidad activa (con `primera`, ya se eligió la ficha propia). */
-  const [apuntando, setApuntando] = useState<{ primera?: string } | null>(null);
+  const [apuntando, setApuntando] = useState<{ primera?: string; objetivo?: string } | null>(null);
   const ultimoAvisoObjetivo = useRef(0);
   const [eventoVisible, setEventoVisible] = useState(false);
   const [salirAbierto, setSalirAbierto] = useState(false);
@@ -313,6 +313,29 @@ export function DigitalGameScreen() {
   }, [partida, objetivos, apuntandoActivo, sel]);
   const sacarDisponible = !!partida && puedoJugar && puedeSacar(partida);
 
+  /** Objetivo de la habilidad elegido: "¿Usar … en …?" junto a su ficha. */
+  const objetivoHab = apuntandoActivo?.objetivo ? partida?.fichas.find((f) => f.id === apuntandoActivo.objetivo) : undefined;
+  const confirmacion =
+    activa && apuntandoActivo && objetivoHab
+      ? {
+          fichaId: objetivoHab.id,
+          texto: `¿Usar ${HABILIDADES[activa].nombre} en ${RAZAS[objetivoHab.raza].nombre}?`,
+          color: COLOR_TABLERO[HABILIDADES[activa].raza].claro,
+          onSi: () => {
+            audioManager.playSfxBoton();
+            const { primera, objetivo } = apuntandoActivo;
+            setApuntando(null);
+            // Raíces: la ficha propia solo sirve para medir el alcance; al motor va la rival.
+            if (primera && HABILIDADES[activa].pasos === 2) usarHabilidad(primera, objetivo!);
+            else usarHabilidad(objetivo!);
+          },
+          onNo: () => {
+            audioManager.playSfxBoton();
+            setApuntando({ primera: apuntandoActivo.primera });
+          },
+        }
+      : null;
+
   // Si solo hay una jugada posible (una ficha con un único destino, o solo sacar de la base), se hace sola.
   // Con dados iguales, mover con uno u otro es la misma jugada: se cuentan por ficha y destino.
   const jugadaUnica = useMemo((): Movimiento | "sacar" | null => {
@@ -355,7 +378,7 @@ export function DigitalGameScreen() {
   const onFicha = (id: string) => {
     if (!puedoJugar) return;
     if (apuntandoActivo && activa) {
-      if (id === apuntandoActivo.primera) {
+      if (id === apuntandoActivo.primera && sel?.pasos === 2) {
         // Tocar otra vez la ficha propia la suelta: se vuelve a elegir desde el principio.
         audioManager.playSfxBoton();
         setApuntando({});
@@ -376,10 +399,8 @@ export function DigitalGameScreen() {
         setApuntando({ primera: id });
         return;
       }
-      setApuntando(null);
-      // Raíces: la ficha propia solo sirve para medir el alcance; al motor va la rival.
-      if (apuntandoActivo.primera && HABILIDADES[activa].pasos === 2) usarHabilidad(apuntandoActivo.primera, id);
-      else usarHabilidad(id);
+      // Objetivo elegido: se confirma en la ventanita junto a su ficha.
+      setApuntando({ primera: apuntandoActivo.primera, objetivo: id });
       return;
     }
     const f = partida.fichas.find((x) => x.id === id);
@@ -528,6 +549,7 @@ export function DigitalGameScreen() {
               efecto={partida.efectoTablero ?? null}
               tachadas={tachadas}
               atenuar={!!apuntandoActivo}
+              confirmar={confirmacion}
               rango={sel?.rango}
               dadosEnBases={!enLinea}
               onFicha={onFicha}

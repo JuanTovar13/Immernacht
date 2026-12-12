@@ -551,6 +551,8 @@ export interface Movimiento {
   valor: number;
   destino: number;
   capturas: number;
+  /** Paso Firme: casilla a la que lleva el dado antes de las casillas extra (ahí también se come). */
+  paso?: number;
 }
 
 /* ---------------- Utilidades ---------------- */
@@ -1076,8 +1078,12 @@ function movimientosSinObligacion(p: Partida): Movimiento[] {
     for (const { opcion, valor } of libres) {
       const destino = destinoConDado(p, f, opcion, valor);
       if (!destinoValido(p, f, destino)) continue;
-      const capturas = destino <= REL_ENTRADA ? capturasPosibles(p, raza, loopIndex(raza, destino)) : 0;
-      res.push({ fichaId: f.id, opcion, valor, destino, capturas });
+      const comeEn = (d: number) => (d <= REL_ENTRADA ? capturasPosibles(p, raza, loopIndex(raza, d)) : 0);
+      const base = f.rel + valor;
+      if (destino !== base) {
+        // Paso Firme: mueve lo del dado (y come ahí) y luego las casillas extra.
+        res.push({ fichaId: f.id, opcion, valor, destino, capturas: comeEn(base) + comeEn(destino), paso: base });
+      } else res.push({ fichaId: f.id, opcion, valor, destino, capturas: comeEn(destino) });
     }
   }
   return res;
@@ -1093,8 +1099,16 @@ function destinoConDado(p: Partida, f: Ficha, opcion: OpcionDado, valor: number)
   if (a.pasoFirmeModo !== "casillas" || typeof opcion !== "number" || !tiene(p, f.raza, "paso-firme")) return base;
   const orig = p.dadosOriginales?.[opcion];
   if (orig === undefined || orig > a.pasoFirmeHasta || valor > a.pasoFirmeHasta || base >= REL_ENTRADA) return base;
-  for (let d = Math.min(base + a.pasoFirmeCasillas, REL_ENTRADA); d > base; d--) if (destinoValido(p, f, d)) return d;
-  return base;
+  // Primero tiene que poder mover lo del dado, como siempre.
+  if (!destinoValido(p, f, base)) return base;
+  return extraPasoFirme(p, f, base);
+}
+
+/** Paso Firme: desde `desde`, hasta 2 casillas más (las que se pueda), sin entrar al carril final. */
+function extraPasoFirme(p: Partida, f: Ficha, desde: number): number {
+  const a = AJUSTE_HABILIDADES;
+  for (let d = Math.min(desde + a.pasoFirmeCasillas, REL_ENTRADA); d > desde; d--) if (destinoValido(p, f, d)) return d;
+  return desde;
 }
 
 /**
@@ -1393,7 +1407,17 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   if (origen < REL_META_INI && mov.destino >= REL_META_INI) e.llegadas += 1;
 
   let premios: number[] = [];
-  if (mov.destino <= REL_ENTRADA) {
+  if (mov.paso !== undefined && mov.paso !== mov.destino) {
+    // Paso Firme: primero lo del dado (y come ahí), luego las casillas extra (y come donde acabe).
+    f.rel = mov.paso;
+    premios = atacar(p, j.raza, loopIndex(j.raza, mov.paso), f).premios;
+    if (f.rel === mov.paso) {
+      const fin = extraPasoFirme(p, f, mov.paso);
+      f.rel = fin;
+      if (fin !== mov.paso) premios.push(...atacar(p, j.raza, loopIndex(j.raza, fin), f).premios);
+    }
+    e.casillas += f.rel! - mov.destino;
+  } else if (mov.destino <= REL_ENTRADA) {
     premios = atacar(p, j.raza, loopIndex(j.raza, mov.destino), f).premios;
   } else if (origen < REL_META_INI) {
     registrar(p, `Una ficha de los ${nombre(j.raza)} entra al carril del Portal.`, j.raza);
@@ -1401,8 +1425,8 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   sincronizarFortalezas(p);
   if (esBono) registrar(p, `Premio: una ficha de los ${nombre(j.raza)} avanza ${mov.valor} casillas.`, j.raza);
   else if (opcion === "extra") registrar(p, `Paso Firme: una ficha de los ${nombre(j.raza)} avanza ${mov.valor} con el dado extra.`, j.raza);
-  else if (mov.destino - origen > mov.valor) {
-    const mas = mov.destino - origen - mov.valor;
+  else if (f.rel !== null && f.rel - origen > mov.valor) {
+    const mas = f.rel - origen - mov.valor;
     registrar(p, `Paso Firme: la ficha de los ${nombre(j.raza)} avanza ${mas === 1 ? "una casilla" : `${mas} casillas`} más.`, j.raza);
   }
 

@@ -71,6 +71,8 @@ interface BoardProps {
   atenuar?: boolean;
   /** Casillas al alcance de la ficha que usa la habilidad: se resaltan. */
   rango?: number[];
+  /** Objetivo de la habilidad elegido: ventanita junto a su ficha para confirmar. */
+  confirmar?: { fichaId: string; texto: string; color: string; onSi: () => void; onNo: () => void } | null;
 }
 
 /** Giro de la vista: los textos, emblemas y fichas lo deshacen para verse siempre derechos. */
@@ -90,10 +92,11 @@ const ID_BRILLO_SEL = "brillo-sel";
 const idBrillo = (raza: RazaId) => `brillo-${raza}`;
 
 export function Board(props: BoardProps) {
-  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, bloqueados = [], baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null, tachadas, atenuar = false, rango = [] } = props;
+  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, bloqueados = [], baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null, tachadas, atenuar = false, rango = [], confirmar = null } = props;
   const bajoRendimiento = useAjustes((s) => s.bajoRendimiento);
   const lugares = useLugares(fichas);
   const fichaSel = fichas.find((f) => f.id === seleccion);
+  const fichaConfirmar = confirmar ? fichas.find((f) => f.id === confirmar.fichaId) : undefined;
 
   return (
     <GiroVista.Provider value={giro}>
@@ -296,6 +299,18 @@ export function Board(props: BoardProps) {
             />
           )}
         </AnimatePresence>
+
+        {/* Habilidad: confirmar el objetivo elegido, señalando su casilla */}
+        <AnimatePresence>
+          {confirmar && fichaConfirmar && (
+            <VentanaConfirmar
+              key={confirmar.fichaId}
+              punto={sumar(puntoFicha(fichaConfirmar.raza, fichaConfirmar.rel, fichaConfirmar.n), lugares.get(fichaConfirmar.id) ?? { x: 0, y: 0 })}
+              giro={giro}
+              {...confirmar}
+            />
+          )}
+        </AnimatePresence>
       </div>
     </GiroVista.Provider>
   );
@@ -343,8 +358,45 @@ function MenuMovimientos({
 
   useLayoutEffect(() => {
     const el = caja.current;
-    const tablero = el?.parentElement;
-    if (!el || !tablero) return;
+    if (el) setPos(posicionJunto(el, punto, casillas, giro));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave]);
+
+  return (
+    <motion.div
+      ref={caja}
+      className="pointer-events-auto absolute z-20 flex items-stretch gap-[clamp(3px,1.2cqw,6px)] rounded-lg border border-[#fff3c4]/60 bg-[#141020]/90 p-[clamp(3px,1.2cqw,6px)] shadow-[0_6px_20px_rgba(0,0,0,0.6)] backdrop-blur-sm"
+      style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden", transformOrigin: pos?.origen ?? "center" }}
+      initial={{ opacity: 0, scale: 0.8 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.8 }}
+      transition={{ duration: 0.15 }}
+      role="menu"
+      aria-label="Movimientos posibles"
+    >
+      {unicas.map((m) => (
+        <button
+          key={m.destino}
+          role="menuitem"
+          onClick={() => onDestino(m)}
+          className="flex min-h-[clamp(28px,12cqw,44px)] min-w-[clamp(28px,12cqw,44px)] flex-col items-center justify-center rounded-md border border-[#fff3c4]/40 bg-[#ffe9a8]/15 px-[clamp(4px,1.6cqw,8px)] py-0.5 leading-none text-white transition-colors hover:bg-[#ffe9a8]/30 active:bg-[#ffe9a8]/40"
+          aria-label={`Mover ${m.valor} ${m.valor === 1 ? "casilla" : "casillas"}${m.capturas ? " y comer" : ""}`}
+        >
+          <span className="font-display text-[clamp(13px,4.8cqw,18px)] font-bold">{m.valor}</span>
+          {notaJugada(m) && <span className="mt-0.5 text-[9px] uppercase tracking-wider text-[#fff3c4]/80">{notaJugada(m)}</span>}
+        </button>
+      ))}
+    </motion.div>
+  );
+}
+
+/**
+ * Dónde poner una ventanita (el elemento `el`, dentro de la caja del tablero) junto a la ficha
+ * en `punto`: arriba, abajo, a un lado o en diagonal, donde tape menos casillas marcadas.
+ */
+function posicionJunto(el: HTMLElement, punto: Punto, casillas: Punto[][], giro: number): { left: number; top: number; origen: string; fx: number; fy: number } | null {
+    const tablero = el.parentElement;
+    if (!tablero) return null;
     // Del sistema del tablero (girado como se ve) a píxeles dentro de su caja.
     const W = tablero.clientWidth;
     const H = tablero.clientHeight;
@@ -399,37 +451,65 @@ function MenuMovimientos({
         mejor = o;
       }
     }
-    setPos({ left: mejor.x, top: mejor.y, origen: mejor.origen });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clave]);
+    return { left: mejor.x, top: mejor.y, origen: mejor.origen, fx: ficha.x, fy: ficha.y };
+}
 
+/**
+ * Confirmar el objetivo de una habilidad: "¿Usar … en …?" con Sí y No, junto a la ficha
+ * elegida y con un piquito que la señala.
+ */
+function VentanaConfirmar({ punto, giro, texto, color, onSi, onNo }: { punto: Punto; giro: number; texto: string; color: string; onSi: () => void; onNo: () => void }) {
+  const caja = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; origen: string; fx: number; fy: number } | null>(null);
+  useLayoutEffect(() => {
+    if (caja.current) setPos(posicionJunto(caja.current, punto, [], giro));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [punto.x, punto.y, giro]);
+  // El piquito va del lado que mira a la ficha.
+  const lado = (pos?.origen ?? "bottom").split(" ")[0];
+  // Frente a la ficha (aunque la ventanita se haya corrido para no salirse del tablero).
+  const w = caja.current?.offsetWidth ?? 0;
+  const h = caja.current?.offsetHeight ?? 0;
+  const px = pos ? Math.min(w - 14, Math.max(14, pos.fx - pos.left)) : 0;
+  const py = pos ? Math.min(h - 14, Math.max(14, pos.fy - pos.top)) : 0;
+  const pico: CSSProperties =
+    lado === "bottom" ? { left: px, bottom: -7, transform: "translateX(-50%) rotate(45deg)", borderTop: "none", borderLeft: "none" }
+    : lado === "top" ? { left: px, top: -7, transform: "translateX(-50%) rotate(45deg)", borderBottom: "none", borderRight: "none" }
+    : lado === "left" ? { top: py, left: -7, transform: "translateY(-50%) rotate(45deg)", borderTop: "none", borderRight: "none" }
+    : { top: py, right: -7, transform: "translateY(-50%) rotate(45deg)", borderBottom: "none", borderLeft: "none" };
   return (
     <motion.div
       ref={caja}
-      className="pointer-events-auto absolute z-20 flex items-stretch gap-[clamp(3px,1.2cqw,6px)] rounded-lg border border-[#fff3c4]/60 bg-[#141020]/90 p-[clamp(3px,1.2cqw,6px)] shadow-[0_6px_20px_rgba(0,0,0,0.6)] backdrop-blur-sm"
-      style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden", transformOrigin: pos?.origen ?? "center" }}
+      className="pointer-events-auto absolute z-20 w-max max-w-[60%] rounded-lg border bg-[#141020]/95 p-2 text-center shadow-[0_6px_20px_rgba(0,0,0,0.6)] backdrop-blur-sm"
+      style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden", transformOrigin: pos?.origen ?? "center", borderColor: color }}
       initial={{ opacity: 0, scale: 0.8 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.8 }}
       transition={{ duration: 0.15 }}
-      role="menu"
-      aria-label="Movimientos posibles"
+      role="dialog"
+      aria-label={texto}
     >
-      {unicas.map((m) => (
+      <span aria-hidden className="absolute h-3 w-3 border bg-[#141020]" style={{ ...pico, borderColor: color }} />
+      <p className="px-1 text-[clamp(11px,2.6cqw,14px)] leading-snug text-[color:var(--color-parchment)]">{texto}</p>
+      <div className="mt-2 flex justify-center gap-2">
         <button
-          key={m.destino}
-          role="menuitem"
-          onClick={() => onDestino(m)}
-          className="flex min-h-[clamp(28px,12cqw,44px)] min-w-[clamp(28px,12cqw,44px)] flex-col items-center justify-center rounded-md border border-[#fff3c4]/40 bg-[#ffe9a8]/15 px-[clamp(4px,1.6cqw,8px)] py-0.5 leading-none text-white transition-colors hover:bg-[#ffe9a8]/30 active:bg-[#ffe9a8]/40"
-          aria-label={`Mover ${m.valor} ${m.valor === 1 ? "casilla" : "casillas"}${m.capturas ? " y comer" : ""}`}
+          onClick={onSi}
+          className="rounded-sm border px-4 py-1 font-display text-[clamp(11px,2.6cqw,13px)] tracking-wide text-[#fff6e6]"
+          style={{ borderColor: color, background: `color-mix(in srgb, ${color} 45%, #141020)` }}
         >
-          <span className="font-display text-[clamp(13px,4.8cqw,18px)] font-bold">{m.valor}</span>
-          {notaJugada(m) && <span className="mt-0.5 text-[9px] uppercase tracking-wider text-[#fff3c4]/80">{notaJugada(m)}</span>}
+          Sí
         </button>
-      ))}
+        <button
+          onClick={onNo}
+          className="rounded-sm border border-white/30 px-4 py-1 font-display text-[clamp(11px,2.6cqw,13px)] tracking-wide text-[color:var(--color-parchment-dim)]"
+        >
+          No
+        </button>
+      </div>
     </motion.div>
   );
 }
+
 
 function DegradadoBrillo({ id, color }: { id: string; color: string }) {
   return (
@@ -1209,8 +1289,8 @@ function FichaToken({
       transition={{ duration: pasos > 1 ? Math.min(0.13 * pasos, 2.2) : 0.45, ease: pasos > 1 ? "linear" : "easeInOut" }}
       onClick={onClick}
       className={movible ? "ficha-movible cursor-pointer" : tachada ? "cursor-not-allowed" : undefined}
-      style={{ opacity: atenuada ? 0.35 : 1, transition: "opacity 0.25s" }}
     >
+     <g style={{ opacity: atenuada ? 0.45 : 1, filter: atenuada ? "brightness(0.4) grayscale(0.5)" : "none", transition: "opacity 0.25s, filter 0.25s" }}>
      <motion.g initial={false} animate={{ x: offset.x, y: offset.y }} transition={{ duration: 0.3, ease: "easeOut" }}>
       {/* Zona de toque más grande que la ficha */}
       <circle r={movible ? 24 : 20} fill="transparent" />
@@ -1256,6 +1336,7 @@ function FichaToken({
       </motion.g>
       </g>
      </motion.g>
+     </g>
     </motion.g>
   );
 }

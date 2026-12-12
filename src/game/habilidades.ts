@@ -79,7 +79,7 @@ function textoPasoFirme(): string {
   if (a.pasoFirmeModo === "dadoExtra")
     return `Además de tus 2 dados, lanzas un dado extra de 1 a ${a.dadoExtraMax} que solo sirve para avanzar una ficha que ya está en el recorrido.`;
   const caras = a.pasoFirmeHasta === 1 ? "1" : a.pasoFirmeHasta === 2 ? "1 o 2" : `${a.pasoFirmeHasta} o menos`;
-  return `Al mover con un dado que sacó ${caras}, la ficha avanza ${a.pasoFirmeCasillas === 1 ? "1 casilla" : `${a.pasoFirmeCasillas} casillas`} más.`;
+  return `Al mover con un dado que sacó ${caras}, la ficha mueve lo del dado y luego avanza ${a.pasoFirmeCasillas === 1 ? "1 casilla" : `${a.pasoFirmeCasillas} casillas`} más.`;
 }
 
 export const HABILIDADES: Record<HabilidadId, HabilidadDef> = {
