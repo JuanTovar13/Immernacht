@@ -214,7 +214,18 @@ export function BotonVolverEsquina({ onClick, texto = "Menú", etiqueta = "Volve
 }
 
 /** Fondo de las pantallas de cuenta, con el contenido centrado en una columna (`ancho`: más espacio, p. ej. para dos columnas). */
-export function FondoCuenta({ children, esquina, ancho = false }: { children: ReactNode; esquina?: ReactNode; ancho?: boolean }) {
+export function FondoCuenta({
+  children,
+  esquina,
+  ancho = false,
+  fijo = false,
+}: {
+  children: ReactNode;
+  esquina?: ReactNode;
+  ancho?: boolean;
+  /** El contenido ocupa exactamente la pantalla y nunca hace scroll (lo que no quepa va en ventanas). */
+  fijo?: boolean;
+}) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: "var(--color-void-deep)" }}>
       <div
@@ -223,9 +234,15 @@ export function FondoCuenta({ children, esquina, ancho = false }: { children: Re
       />
       <StarField count={40} />
       <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 140px 40px rgba(0,0,0,0.75)" }} />
-      <div className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-none">
-        <div className={`relative mx-auto flex min-h-full w-full ${ancho ? "max-w-3xl" : "max-w-md"} flex-col items-center justify-center px-5 pb-10 pt-20`}>{children}</div>
-      </div>
+      {fijo ? (
+        <div className="absolute inset-0 overflow-hidden">
+          <div className={`relative mx-auto flex h-full w-full ${ancho ? "max-w-3xl" : "max-w-md"} flex-col items-center px-5 pb-4 pt-16 sm:pb-6 sm:pt-20 bajita:pb-3 bajita:pt-14`}>{children}</div>
+        </div>
+      ) : (
+        <div className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-none">
+          <div className={`relative mx-auto flex min-h-full w-full ${ancho ? "max-w-3xl" : "max-w-md"} flex-col items-center justify-center px-5 pb-10 pt-20`}>{children}</div>
+        </div>
+      )}
       {esquina}
     </div>
   );

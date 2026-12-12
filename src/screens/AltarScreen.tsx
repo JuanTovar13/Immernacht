@@ -25,7 +25,17 @@ import {
   type TipoObjeto,
 } from "../game/objetos";
 import { audioManager } from "../audio/audioManager";
-import { Avatar, BOTON_PRINCIPAL, BotonVolverEsquina, ErrorCuenta, ESTILO_PRINCIPAL, FondoCuenta } from "../components/cuenta/piezas";
+import {
+  Avatar,
+  BOTON_PRINCIPAL,
+  BOTON_SECUNDARIO,
+  BotonVolverEsquina,
+  ErrorCuenta,
+  ESTILO_PRINCIPAL,
+  ESTILO_SECUNDARIO,
+  FondoCuenta,
+} from "../components/cuenta/piezas";
+import { InfoModal } from "../components/InfoModal";
 import { Esquirlas } from "../components/cuenta/Insignias";
 import { Dado } from "../components/digital/Dice";
 
@@ -54,7 +64,7 @@ export function AltarScreen() {
   );
 
   return (
-    <FondoCuenta esquina={volver} ancho>
+    <FondoCuenta esquina={volver} ancho fijo>
       <ContenidoAltar activo />
     </FondoCuenta>
   );
@@ -69,6 +79,7 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
   const { usuario, altar, cargarAltar, ofrendar } = useCuenta();
   const [resultados, setResultados] = useState<ResultadoOfrenda[] | null>(null);
   const [ofrendando, setOfrendando] = useState(false);
+  const [ventana, setVentana] = useState<"coleccion" | "reglas" | null>(null);
 
   useEffect(() => {
     if (activo) void cargarAltar();
@@ -85,9 +96,11 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
 
   if (!usuario) {
     return (
-      <div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
+      <div className="flex h-full w-full max-w-md flex-col items-center justify-center gap-5 text-center">
         <h1 className="font-decorative text-2xl tracking-wide text-[color:var(--color-eclipse-gold)] sm:text-3xl">Altar del Eclipse</h1>
-        <PortalAltar activo={false} />
+        <div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ maxHeight: "11rem" }}>
+          <PortalAltar activo={false} />
+        </div>
         <p className="text-sm text-[color:var(--color-parchment-dim)]">
           Ofrenda Esquirlas Lunares al Portal y recibe marcos, títulos y dados. Inicia sesión para ofrendar.
         </p>
@@ -106,53 +119,97 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
   }
 
   const esquirlas = altar?.esquirlas ?? usuario.esquirlas;
+  const mios = altar ? OBJETOS.filter((o) => altar.objetos.includes(o.id)).length : 0;
   return (
     <>
-      <div className="flex w-full flex-col items-center gap-5">
-        <div className="text-center">
-          <h1 className="font-decorative text-2xl tracking-wide text-[color:var(--color-eclipse-gold)] sm:text-3xl">Altar del Eclipse</h1>
-          <p className="mt-1 text-xs italic text-[color:var(--color-parchment-dim)]">Ofrenda Esquirlas Lunares al Portal y recibe un eco del Reino.</p>
-        </div>
-        <ErrorCuenta />
-
-        <div className="flex w-full max-w-md items-center justify-around rounded-md border border-white/10 bg-black/30 px-4 py-2.5">
-          <div className="flex flex-col items-center">
-            <Esquirlas n={esquirlas} className="text-base" />
-            <span className="text-[10px] text-[color:var(--color-muted)]">Esquirlas</span>
+      {/* Todo cabe en la pantalla: el eclipse se encoge si falta alto, y la colección y las reglas van en ventanas. */}
+      <div className="flex h-full w-full max-w-md flex-col items-center gap-3 sm:gap-4 bajita:max-w-3xl bajita:flex-row bajita:items-stretch bajita:gap-6">
+        {/* Arriba (o a la izquierda en un celular acostado): el título, el saldo y el eclipse. */}
+        <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 sm:gap-4">
+          <div className="shrink-0 text-center">
+            <h1 className="font-decorative text-2xl tracking-wide text-[color:var(--color-eclipse-gold)] sm:text-3xl">Altar del Eclipse</h1>
+            <p className="mt-1 text-xs italic text-[color:var(--color-parchment-dim)] [@media(max-height:620px)]:hidden">Ofrenda Esquirlas Lunares al Portal y recibe un eco del Reino.</p>
           </div>
-          <div className="h-8 w-px bg-white/10" />
-          <div className="flex flex-col items-center">
-            <span className="font-display text-base" style={{ color: "#bfe0ff" }}>
-              ◈ {altar?.ecos ?? 0}
-            </span>
-            <span className="text-[10px] text-[color:var(--color-muted)]">Ecos</span>
+          <ErrorCuenta />
+
+          <div className="flex w-full shrink-0 items-center justify-around rounded-md border border-white/10 bg-black/30 px-4 py-2">
+            <div className="flex flex-col items-center">
+              <Esquirlas n={esquirlas} className="text-base" />
+              <span className="text-[10px] text-[color:var(--color-muted)]">Esquirlas</span>
+            </div>
+            <div className="h-8 w-px bg-white/10" />
+            <div className="flex flex-col items-center">
+              <span className="font-display text-base" style={{ color: "#bfe0ff" }}>
+                ◈ {altar?.ecos ?? 0}
+              </span>
+              <span className="text-[10px] text-[color:var(--color-muted)]">Ecos</span>
+            </div>
+          </div>
+
+          <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+            <PortalAltar activo={ofrendando} />
           </div>
         </div>
 
-        <PortalAltar activo={ofrendando} />
+        {/* Abajo (o a la derecha): ofrendar, la piedad y las ventanas de colección y reglas. */}
+        <div className="flex w-full shrink-0 flex-col gap-3 sm:gap-4 bajita:flex-1 bajita:justify-center">
+          <div className="flex w-full shrink-0 gap-3">
+            {([1, 10] as const).map((n) => {
+              const precio = n === 10 ? PRECIO_DIEZ : PRECIO_OFRENDA;
+              return (
+                <button
+                  key={n}
+                  disabled={!altar || ofrendando || esquirlas < precio}
+                  onClick={() => void ofrecer(n)}
+                  className={`${BOTON_PRINCIPAL} flex flex-1 flex-col items-center gap-0.5`}
+                  style={ESTILO_PRINCIPAL}
+                >
+                  <span>Ofrendar ×{n}</span>
+                  <Esquirlas n={precio} className="text-xs" />
+                </button>
+              );
+            })}
+          </div>
 
-        <div className="flex w-full max-w-md gap-3">
-          {([1, 10] as const).map((n) => {
-            const precio = n === 10 ? PRECIO_DIEZ : PRECIO_OFRENDA;
-            return (
-              <button
-                key={n}
-                disabled={!altar || ofrendando || esquirlas < precio}
-                onClick={() => void ofrecer(n)}
-                className={`${BOTON_PRINCIPAL} flex flex-1 flex-col items-center gap-0.5`}
-                style={ESTILO_PRINCIPAL}
-              >
-                <span>Ofrendar ×{n}</span>
-                <Esquirlas n={precio} className="text-xs" />
-              </button>
-            );
-          })}
+          {altar && <Piedad sinEpico={altar.piedad.sinEpico} sinLegendario={altar.piedad.sinLegendario} />}
+
+          <div className="flex w-full shrink-0 gap-3">
+            <button
+              disabled={!altar}
+              onClick={() => {
+                audioManager.playSfxBoton();
+                setVentana("coleccion");
+              }}
+              className={`${BOTON_SECUNDARIO} flex-1`}
+              style={ESTILO_SECUNDARIO}
+            >
+              Colección · {mios}/{OBJETOS.length}
+            </button>
+            <button
+              onClick={() => {
+                audioManager.playSfxBoton();
+                setVentana("reglas");
+              }}
+              className={`${BOTON_SECUNDARIO} flex-1`}
+              style={ESTILO_SECUNDARIO}
+            >
+              Probabilidades
+            </button>
+          </div>
         </div>
-
-        {altar && <Piedad sinEpico={altar.piedad.sinEpico} sinLegendario={altar.piedad.sinLegendario} />}
-        <Probabilidades />
-        <Coleccion />
       </div>
+
+      {createPortal(
+        <>
+          <InfoModal open={ventana === "coleccion"} onClose={() => setVentana(null)} capa="z-50" ancho>
+            <Coleccion />
+          </InfoModal>
+          <InfoModal open={ventana === "reglas"} onClose={() => setVentana(null)} capa="z-50">
+            <Probabilidades />
+          </InfoModal>
+        </>,
+        document.body,
+      )}
 
       {/* Fuera del contenido: dentro del menú deslizable, "fixed" quedaría atado al panel que se mueve. */}
       {createPortal(
@@ -167,7 +224,7 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
 function PortalAltar({ activo }: { activo: boolean }) {
   return (
     <motion.div
-      className="relative h-36 w-36 sm:h-44 sm:w-44"
+      className="relative aspect-square h-full max-h-44 min-h-12"
       animate={activo ? { scale: [1, 1.08, 1] } : { scale: 1 }}
       transition={activo ? { duration: 0.9, repeat: Infinity } : { duration: 0.3 }}
     >
@@ -186,14 +243,14 @@ function Piedad({ sinEpico, sinLegendario }: { sinEpico: number; sinLegendario: 
   const prob = probabilidadLegendario(sinLegendario);
   const suave = sinLegendario + 1 >= SUAVE_LEGENDARIO;
   return (
-    <div className="grid w-full max-w-md grid-cols-2 gap-2 text-center">
-      <div className="rounded-sm border border-white/10 bg-black/30 px-2 py-2">
+    <div className="grid w-full shrink-0 grid-cols-2 gap-2 text-center">
+      <div className="rounded-sm border border-white/10 bg-black/30 px-2 py-1.5">
         <p className="font-display text-sm" style={{ color: INFO_RAREZA.epico.claro }}>
           {faltaEpico <= 1 ? "¡La próxima!" : `en ${faltaEpico}`}
         </p>
         <p className="text-[10px] text-[color:var(--color-muted)]">Épico garantizado</p>
       </div>
-      <div className="rounded-sm border border-white/10 bg-black/30 px-2 py-2">
+      <div className="rounded-sm border border-white/10 bg-black/30 px-2 py-1.5">
         <p className="font-display text-sm" style={{ color: INFO_RAREZA.legendario.claro }}>
           {sinLegendario}/{TOPE_LEGENDARIO} · {pct(prob)}
         </p>
@@ -205,8 +262,8 @@ function Piedad({ sinEpico, sinLegendario }: { sinEpico: number; sinLegendario: 
 
 function Probabilidades() {
   return (
-    <details className="w-full max-w-md rounded-md border border-white/10 bg-black/25 px-4 py-2 text-xs text-[color:var(--color-parchment-dim)]">
-      <summary className="font-display text-sm tracking-wide text-[color:var(--color-parchment)]">Probabilidades y reglas</summary>
+    <div className="text-xs text-[color:var(--color-parchment-dim)]">
+      <h2 className="font-display text-base tracking-wide text-[color:var(--color-eclipse-gold)]">Probabilidades y reglas</h2>
       <table className="mt-2 w-full text-left">
         <thead>
           <tr className="text-[10px] text-[color:var(--color-muted)]">
@@ -239,7 +296,7 @@ function Probabilidades() {
         <li>Un objeto repetido se convierte en Ecos, y con Ecos puedes canjear el objeto que elijas.</li>
         <li>Todo es estético: nada de esto da ventaja en la partida.</li>
       </ul>
-    </details>
+    </div>
   );
 }
 
@@ -275,14 +332,14 @@ function Coleccion() {
   const sel = elegido ? OBJETO_POR_ID[elegido] : null;
 
   return (
-    <section className="flex w-full flex-col gap-3">
-      <div className="flex items-end justify-between">
+    <section className="flex min-h-0 w-full flex-1 flex-col gap-3 px-4 pt-4">
+      <div className="flex shrink-0 items-end justify-between">
         <h2 className="font-display text-base tracking-wide text-[color:var(--color-eclipse-gold)]">Colección</h2>
         <span className="text-[11px] text-[color:var(--color-muted)]">
           {mios}/{total} objetos
         </span>
       </div>
-      <div className="flex gap-2">
+      <div className="flex shrink-0 gap-2">
         {TIPOS.map((t) => (
           <button
             key={t}
@@ -291,7 +348,7 @@ function Coleccion() {
               setTipo(t);
               setElegido(null);
             }}
-            className="flex-1 rounded-sm border px-3 py-1.5 font-display text-xs tracking-wide"
+            className="flex-1 rounded-sm border px-2 py-1.5 font-display text-[11px] tracking-wide sm:text-xs"
             style={{
               borderColor: t === tipo ? "rgba(232,196,104,0.7)" : "rgba(255,255,255,0.12)",
               color: t === tipo ? "var(--color-eclipse-gold)" : "var(--color-parchment-dim)",
@@ -303,7 +360,7 @@ function Coleccion() {
         ))}
       </div>
 
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 gap-2 overflow-y-auto overscroll-contain pb-1 sm:grid-cols-4">
         {lista.map((o) => {
           const lo = tengo.has(o.id);
           const puesto = altar.equipado[o.tipo] === o.id;
@@ -343,7 +400,7 @@ function Coleccion() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="sticky bottom-3 flex items-center gap-3 rounded-md border bg-[color:var(--color-panel)]/95 px-3 py-3 backdrop-blur-sm"
+            className="mb-3 flex shrink-0 items-center gap-3 rounded-md border bg-[color:var(--color-panel)]/95 px-3 py-3"
             style={{ borderColor: INFO_RAREZA[sel.rareza].color }}
           >
             <VistaObjeto o={sel} tam={48} />
@@ -407,7 +464,7 @@ function Revelacion({ resultados, onCerrar }: { resultados: ResultadoOfrenda[]; 
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 overflow-y-auto px-4 py-10"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 overflow-hidden px-3 py-6 sm:gap-5 bajita:gap-2 bajita:py-2"
       style={{ background: `radial-gradient(circle at 50% 45%, color-mix(in srgb, ${INFO_RAREZA[mejor].color} 30%, #07050d) 0%, rgba(5,7,16,0.97) 65%)` }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -422,7 +479,7 @@ function Revelacion({ resultados, onCerrar }: { resultados: ResultadoOfrenda[]; 
       >
         {mejor === "legendario" ? "¡El Eclipse te responde!" : "El Portal te devuelve…"}
       </motion.p>
-      <div className={uno ? "flex justify-center" : "grid grid-cols-2 gap-2 sm:grid-cols-5"}>
+      <div className={uno ? "flex justify-center" : "grid w-full max-w-2xl grid-cols-4 gap-1.5 sm:grid-cols-5 sm:gap-2"}>
         {resultados.map((r, i) => {
           const o = OBJETO_POR_ID[r.objeto];
           const info = INFO_RAREZA[r.rareza];
@@ -430,21 +487,21 @@ function Revelacion({ resultados, onCerrar }: { resultados: ResultadoOfrenda[]; 
           return (
             <motion.div
               key={i}
-              className={`flex flex-col items-center gap-1.5 rounded-md border-2 bg-black/50 px-2 py-3 ${uno ? "w-48 py-6" : "w-32 sm:w-28"}`}
+              className={`flex flex-col items-center gap-1 rounded-md border-2 bg-black/50 ${uno ? "w-48 px-2 py-6" : "w-full px-1 py-2"}`}
               style={{ borderColor: info.color, boxShadow: `0 0 ${ORDEN_RAREZA[r.rareza] >= 2 ? 24 : 10}px color-mix(in srgb, ${info.color} 60%, transparent)` }}
               initial={{ opacity: 0, rotateY: 90, scale: 0.8 }}
               animate={{ opacity: 1, rotateY: 0, scale: 1 }}
               transition={{ delay: espera + i * paso, duration: 0.45, ease: "easeOut" }}
             >
-              <div className="flex items-center justify-center" style={{ height: uno ? 96 : 60 }}>
-                <VistaObjeto o={o} tam={uno ? 92 : 56} />
+              <div className="flex items-center justify-center" style={{ height: uno ? 96 : 50 }}>
+                <VistaObjeto o={o} tam={uno ? 92 : 46} />
               </div>
               {o.tipo !== "titulo" && <span className="text-center font-display text-[11px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>}
-              <span className="text-[10px]" style={{ color: info.claro }}>
-                {info.nombre} · {INFO_TIPO[o.tipo].nombre}
+              <span className="text-center text-[10px] leading-tight" style={{ color: info.claro }}>
+                {uno ? `${info.nombre} · ${INFO_TIPO[o.tipo].nombre}` : info.nombre}
               </span>
-              <span className="text-[10px]" style={{ color: r.repetido ? "#bfe0ff" : "#ffe9a8" }}>
-                {r.repetido ? `Repetido · +${r.ecos} Ecos` : "¡Nuevo!"}
+              <span className="text-center text-[10px] leading-tight" style={{ color: r.repetido ? "#bfe0ff" : "#ffe9a8" }}>
+                {r.repetido ? (uno ? `Repetido · +${r.ecos} Ecos` : `+${r.ecos} ◈`) : "¡Nuevo!"}
               </span>
             </motion.div>
           );
