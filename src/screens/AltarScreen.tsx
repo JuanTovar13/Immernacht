@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useGameStore } from "../game/store";
 import { useCuenta } from "../game/cuenta";
 import {
@@ -32,17 +33,14 @@ const ORDEN_RAREZA: Record<Rareza, number> = { comun: 0, raro: 1, epico: 2, lege
 const TIPOS: TipoObjeto[] = ["marco", "titulo", "dado"];
 const pct = (p: number) => `${(p * 100).toLocaleString("es-CO", { maximumFractionDigits: 1 })} %`;
 
-/** Altar del Eclipse: ofrendar Esquirlas, ver la colección, canjear con Ecos y equipar. */
+/** Altar del Eclipse como pantalla propia (desde la cuenta y el perfil). */
 export function AltarScreen() {
   const irA = useGameStore((s) => s.irA);
-  const { usuario, altar, cargarAltar, ofrendar } = useCuenta();
-  const [resultados, setResultados] = useState<ResultadoOfrenda[] | null>(null);
-  const [ofrendando, setOfrendando] = useState(false);
+  const usuario = useCuenta((s) => s.usuario);
 
   useEffect(() => {
     audioManager.playMusicaAmbiental("/audio/musica/intro-loop.mp3");
-    void cargarAltar();
-  }, [cargarAltar]);
+  }, []);
 
   const volver = (
     <BotonVolverEsquina
@@ -55,6 +53,27 @@ export function AltarScreen() {
     />
   );
 
+  return (
+    <FondoCuenta esquina={volver} ancho>
+      <ContenidoAltar activo />
+    </FondoCuenta>
+  );
+}
+
+/**
+ * Ofrendar Esquirlas, ver la colección, canjear con Ecos y equipar. Solo con `activo` se carga
+ * del servidor (el panel deslizable del menú lo monta antes de que se abra).
+ */
+export function ContenidoAltar({ activo }: { activo: boolean }) {
+  const irA = useGameStore((s) => s.irA);
+  const { usuario, altar, cargarAltar, ofrendar } = useCuenta();
+  const [resultados, setResultados] = useState<ResultadoOfrenda[] | null>(null);
+  const [ofrendando, setOfrendando] = useState(false);
+
+  useEffect(() => {
+    if (activo) void cargarAltar();
+  }, [activo, cargarAltar]);
+
   const ofrecer = async (cantidad: 1 | 10) => {
     if (ofrendando) return;
     setOfrendando(true);
@@ -66,15 +85,29 @@ export function AltarScreen() {
 
   if (!usuario) {
     return (
-      <FondoCuenta esquina={volver}>
-        <p className="text-center text-sm text-[color:var(--color-parchment-dim)]">Inicia sesión para ofrendar en el Altar del Eclipse.</p>
-      </FondoCuenta>
+      <div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
+        <h1 className="font-decorative text-2xl tracking-wide text-[color:var(--color-eclipse-gold)] sm:text-3xl">Altar del Eclipse</h1>
+        <PortalAltar activo={false} />
+        <p className="text-sm text-[color:var(--color-parchment-dim)]">
+          Ofrenda Esquirlas Lunares al Portal y recibe marcos, títulos y dados. Inicia sesión para ofrendar.
+        </p>
+        <button
+          onClick={() => {
+            audioManager.playSfxBoton();
+            irA("cuenta");
+          }}
+          className={BOTON_PRINCIPAL}
+          style={ESTILO_PRINCIPAL}
+        >
+          Iniciar sesión
+        </button>
+      </div>
     );
   }
 
   const esquirlas = altar?.esquirlas ?? usuario.esquirlas;
   return (
-    <FondoCuenta esquina={volver} ancho>
+    <>
       <div className="flex w-full flex-col items-center gap-5">
         <div className="text-center">
           <h1 className="font-decorative text-2xl tracking-wide text-[color:var(--color-eclipse-gold)] sm:text-3xl">Altar del Eclipse</h1>
@@ -121,8 +154,12 @@ export function AltarScreen() {
         <Coleccion />
       </div>
 
-      <AnimatePresence>{resultados && <Revelacion resultados={resultados} onCerrar={() => setResultados(null)} />}</AnimatePresence>
-    </FondoCuenta>
+      {/* Fuera del contenido: dentro del menú deslizable, "fixed" quedaría atado al panel que se mueve. */}
+      {createPortal(
+        <AnimatePresence>{resultados && <Revelacion resultados={resultados} onCerrar={() => setResultados(null)} />}</AnimatePresence>,
+        document.body,
+      )}
+    </>
   );
 }
 

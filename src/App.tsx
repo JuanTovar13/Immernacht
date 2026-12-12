@@ -12,7 +12,7 @@ import { CuentaScreen } from "./screens/CuentaScreen";
 import { PerfilScreen } from "./screens/PerfilScreen";
 import { LogrosScreen } from "./screens/LogrosScreen";
 import { AltarScreen } from "./screens/AltarScreen";
-import { DeslizadorLogros } from "./components/DeslizadorLogros";
+import { DeslizadorMenu } from "./components/DeslizadorMenu";
 import { leerGrupoDelEnlace, useCuenta } from "./game/cuenta";
 import { ControlesFlotantes, PanelAjustes } from "./components/ControlesAjustes";
 import { PanelReglas } from "./components/ReglasJuego";
@@ -41,9 +41,9 @@ function App() {
         >
           {estado === "inicio" && <IntroScreen />}
           {estado === "preparacion" && (
-            <DeslizadorLogros>
+            <DeslizadorMenu>
               <PreparationScreen />
-            </DeslizadorLogros>
+            </DeslizadorMenu>
           )}
           {estado === "partida" && <GameScreen />}
           {estado === "evento" && <EventRevealScreen />}
