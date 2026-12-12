@@ -154,6 +154,8 @@ export interface Jugador {
   enfriamiento?: number;
   /** Regreso de la Tumba: turnos propios que faltan para que vuelva a funcionar. */
   tumba?: number;
+  /** La activa acaba de salir del CD: se avisa al empezar su próximo turno en que se pueda usar. */
+  avisoLista?: boolean;
 }
 
 export interface Ficha {
@@ -1531,7 +1533,10 @@ function terminarTurno(p: Partida): Partida {
   if ((j.respiro ?? 0) > 0) j.respiro = j.respiro! - 1;
   if (j.maldicion > 0) j.maldicion -= 1;
   if ((j.fortuna ?? 0) > 0) j.fortuna = j.fortuna! - 1;
-  if ((j.enfriamiento ?? 0) > 0) j.enfriamiento = j.enfriamiento! - 1;
+  if ((j.enfriamiento ?? 0) > 0) {
+    j.enfriamiento = j.enfriamiento! - 1;
+    if (j.enfriamiento === 0) j.avisoLista = true;
+  }
   if ((j.tumba ?? 0) > 0) j.tumba = j.tumba! - 1;
   // Los efectos de los eventos sobre sus fichas gastan un turno de su dueño.
   for (const f of fichasDe(p, j.raza)) {
@@ -1667,6 +1672,14 @@ function avanzarTurno(p: Partida): Partida {
   p.bonos = [];
   p.trasBono = "continuar";
   p.intentos = intentosIniciales(p, j.raza);
+  // Recordatorio: la activa volvió a estar lista (solo a personas, y cuando alguna ficha puede usarla).
+  if (j.avisoLista) {
+    if (j.tipo !== "humano" || !j.habilidad) j.avisoLista = false;
+    else if (seleccionHabilidad(p).objetivos.some((o) => o.valido)) {
+      avisar(p, `Habilidad lista: ${HABILIDADES[j.habilidad].nombre}`);
+      j.avisoLista = false;
+    }
+  }
   return p;
 }
 

@@ -312,6 +312,34 @@ export function DigitalGameScreen() {
     );
   }, [partida, objetivos, apuntandoActivo, sel]);
   const sacarDisponible = !!partida && puedoJugar && puedeSacar(partida);
+  const usarActiva = () => {
+    audioManager.playSfxBoton();
+    setSeleccion(null);
+    setApuntando((a) => (a ? null : {}));
+  };
+
+  // Atajos de teclado: Espacio lanza los dados, E usa (o cancela) la habilidad activa.
+  const puedeLanzar = !!partida && puedoJugar && partida.fase === "tirar" && !turnoTomado && !apuntandoActivo;
+  const puedeHabilidad = !!activa && (activaUtil || !!apuntandoActivo);
+  useEffect(() => {
+    if (reglasAbiertas || salirAbierto || ajustesAbiertos) return;
+    const alTeclear = (ev: KeyboardEvent) => {
+      if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (ev.code === "Space" && puedeLanzar) {
+        ev.preventDefault();
+        audioManager.playSfxBoton();
+        tirar();
+      } else if (ev.code === "KeyE" && puedeHabilidad) {
+        ev.preventDefault();
+        usarActiva();
+      }
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puedeLanzar, puedeHabilidad, reglasAbiertas, salirAbierto, ajustesAbiertos, tirar]);
 
   /** Objetivo de la habilidad elegido: "¿Usar … en …?" junto a su ficha. */
   const objetivoHab = apuntandoActivo?.objetivo ? partida?.fichas.find((f) => f.id === apuntandoActivo.objetivo) : undefined;
@@ -431,12 +459,25 @@ export function DigitalGameScreen() {
   };
 
   /** Sin conexión: los dados de cada raza en las franjas de arriba y abajo del tablero. */
+  /** La activa lista, también junto a los dados (donde se mira al empezar el turno). */
+  const habilidadJuntoDados = (
+    <BotonHabilidad
+      jugador={jugador}
+      controla={puedoJugar}
+      usable={!!activa && activaUtil}
+      apuntando={!!apuntandoActivo}
+      onUsar={usarActiva}
+      tam={30}
+      soloSiLate
+    />
+  );
   const jugadoresDados = partida.jugadores.map((j) => ({
     raza: j.raza,
     dados: dadosDe(j.raza),
     activos: j.raza === raza && j.tipo === "humano" && !turnoTomado && partida.fase === "tirar",
     turno: j.raza === raza,
     fortuna: j.fortuna ?? 0,
+    habilidad: j.raza === raza ? habilidadJuntoDados : undefined,
   }));
 
   const confirmarSalida = () => {
@@ -606,11 +647,7 @@ export function DigitalGameScreen() {
                 controla={puedoJugar}
                 usable={!!activa && activaUtil}
                 apuntando={!!apuntandoActivo}
-                onUsar={() => {
-                  audioManager.playSfxBoton();
-                  setSeleccion(null);
-                  setApuntando((a) => (a ? null : {}));
-                }}
+                onUsar={usarActiva}
               />
               <OrdenTurnos razas={partida.jugadores.map((j) => j.raza)} activa={raza} giro={giro} />
             </div>
@@ -648,9 +685,10 @@ export function DigitalGameScreen() {
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               {enLinea && partida.fase === "tirar" && puedoJugar ? (
+                <div className="flex items-center gap-2">
                 <motion.button
                   onClick={lanzar}
-                  className="relative rounded-sm border px-4 py-2.5 font-display text-sm tracking-wide"
+                  className="relative flex-1 rounded-sm border px-4 py-2.5 font-display text-sm tracking-wide"
                   style={{ borderColor: color.claro, color: "#fff6e6", background: `linear-gradient(180deg, ${color.base}, ${color.oscuro})` }}
                   whileTap={{ scale: 0.95 }}
                 >
@@ -664,6 +702,8 @@ export function DigitalGameScreen() {
                   />
                   Lanzar dados
                 </motion.button>
+                {habilidadJuntoDados}
+                </div>
               ) : null}
               <p className="text-xs leading-snug text-[color:var(--color-parchment-dim)]">{pista}</p>
             </div>
@@ -738,12 +778,17 @@ function BotonHabilidad({
   usable,
   apuntando,
   onUsar,
+  tam = 46,
+  soloSiLate = false,
 }: {
   jugador: Jugador;
   controla: boolean;
   usable: boolean;
   apuntando: boolean;
   onUsar: () => void;
+  tam?: number;
+  /** Solo se muestra cuando se puede usar (la copia junto a los dados). */
+  soloSiLate?: boolean;
 }) {
   const quieta = useAjustes((s) => s.bajoRendimiento);
   if (!jugador.habilidad) return null;
@@ -753,7 +798,8 @@ function BotonHabilidad({
   const late = controla && (usable || apuntando);
   // En blanco y negro: recargándose, o es tu turno y ahora no se puede usar.
   const byn = espera > 0 || (activa && controla && !late);
-  const icono = <IconoHabilidad id={h.id} tam={46} contador={espera || undefined} brillo={late} style={byn ? BYN : undefined} />;
+  if (soloSiLate && !(activa && late)) return null;
+  const icono = <IconoHabilidad id={h.id} tam={tam} contador={espera || undefined} brillo={late} style={byn ? BYN : undefined} />;
   if (!activa || !controla || !late) return <span className="shrink-0" aria-label={h.nombre}>{icono}</span>;
   return (
     <motion.button

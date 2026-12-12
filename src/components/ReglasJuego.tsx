@@ -185,6 +185,9 @@ function Reglas() {
           el Portal pone un <T>botín</T> sobre tu raza: todas tus fichas quedan <T>marcadas</T> durante tus próximos {TURNOS_BOTIN} turnos
           (quien coma una gana {BONO_CAPTURA + EXTRA_BOTIN} casillas). En cuanto comen a una, el botín desaparece de las demás.
         </li>
+        <li>
+          Con teclado: <T>Espacio</T> lanza los dados y <T>E</T> usa tu habilidad activa (o cancela la elección).
+        </li>
       </Seccion>
 
       <Seccion icono={<IcPuerta />} titulo="Sacar fichas">
