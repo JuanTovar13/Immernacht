@@ -1,8 +1,9 @@
 import { motion } from "framer-motion";
 
-export function EclipseEmblem() {
+/** El eclipse de la portada. `className` cambia su tamaño (por defecto, el de la portada). */
+export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { className?: string }) {
   return (
-    <div className="relative h-44 w-44 sm:h-56 sm:w-56">
+    <div className={`relative ${className}`}>
       {/* Corona: rayos radiantes detrás del disco */}
       <motion.svg
         viewBox="0 0 200 200"

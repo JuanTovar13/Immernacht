@@ -32,10 +32,10 @@ import {
   BotonVolverEsquina,
   ErrorCuenta,
   ESTILO_PRINCIPAL,
-  ESTILO_SECUNDARIO,
   FondoCuenta,
 } from "../components/cuenta/piezas";
 import { InfoModal } from "../components/InfoModal";
+import { EclipseEmblem } from "../components/EclipseEmblem";
 import { Esquirlas } from "../components/cuenta/Insignias";
 import { Dado } from "../components/digital/Dice";
 
@@ -64,7 +64,7 @@ export function AltarScreen() {
   );
 
   return (
-    <FondoCuenta esquina={volver} ancho fijo>
+    <FondoCuenta esquina={volver} ancho fijo santuario>
       <ContenidoAltar activo />
     </FondoCuenta>
   );
@@ -97,8 +97,8 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
   if (!usuario) {
     return (
       <div className="flex h-full w-full max-w-md flex-col items-center justify-center gap-5 text-center">
-        <h1 className="font-decorative text-2xl tracking-wide text-[color:var(--color-eclipse-gold)] sm:text-3xl">Altar del Eclipse</h1>
-        <div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ maxHeight: "11rem" }}>
+        <TituloAltar />
+        <div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ maxHeight: "13rem" }}>
           <PortalAltar activo={false} />
         </div>
         <p className="text-sm text-[color:var(--color-parchment-dim)]">
@@ -127,12 +127,14 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
         {/* Arriba (o a la izquierda en un celular acostado): el título, el saldo y el eclipse. */}
         <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 sm:gap-4">
           <div className="shrink-0 text-center">
-            <h1 className="font-decorative text-2xl tracking-wide text-[color:var(--color-eclipse-gold)] sm:text-3xl">Altar del Eclipse</h1>
-            <p className="mt-1 text-xs italic text-[color:var(--color-parchment-dim)] [@media(max-height:620px)]:hidden">Ofrenda Esquirlas Lunares al Portal y recibe un eco del Reino.</p>
+            <TituloAltar />
+            <p className="mt-1.5 font-display text-[11px] tracking-[0.18em] text-[color:var(--color-parchment-dim)] sm:text-xs [@media(max-height:620px)]:hidden">
+              Ofrenda Esquirlas al Portal
+            </p>
           </div>
           <ErrorCuenta />
 
-          <div className="flex w-full shrink-0 items-center justify-around rounded-md border border-white/10 bg-black/30 px-4 py-2">
+          <div className="flex w-full shrink-0 items-center justify-around rounded-sm border px-4 py-2" style={PANEL}>
             <div className="flex flex-col items-center">
               <Esquirlas n={esquirlas} className="text-base" />
               <span className="text-[10px] text-[color:var(--color-muted)]">Esquirlas</span>
@@ -161,8 +163,8 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
                   key={n}
                   disabled={!altar || ofrendando || esquirlas < precio}
                   onClick={() => void ofrecer(n)}
-                  className={`${BOTON_PRINCIPAL} flex flex-1 flex-col items-center gap-0.5`}
-                  style={ESTILO_PRINCIPAL}
+                  className={`${BOTON_PRINCIPAL} flex flex-1 flex-col items-center gap-0.5 py-3`}
+                  style={{ ...ESTILO_PRINCIPAL, boxShadow: "0 0 24px rgba(232,196,104,0.15)" }}
                 >
                   <span>Ofrendar ×{n}</span>
                   <Esquirlas n={precio} className="text-xs" />
@@ -180,8 +182,8 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
                 audioManager.playSfxBoton();
                 setVentana("coleccion");
               }}
-              className={`${BOTON_SECUNDARIO} flex-1`}
-              style={ESTILO_SECUNDARIO}
+              className={`${BOTON_SECUNDARIO} flex-1 py-3 text-sm`}
+              style={ESTILO_COLECCION}
             >
               Colección · {mios}/{OBJETOS.length}
             </button>
@@ -190,8 +192,8 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
                 audioManager.playSfxBoton();
                 setVentana("reglas");
               }}
-              className={`${BOTON_SECUNDARIO} flex-1`}
-              style={ESTILO_SECUNDARIO}
+              className="flex-1 rounded-sm border px-4 py-3 font-display text-xs tracking-wide"
+              style={{ borderColor: "color-mix(in srgb, var(--color-eclipse-gold) 45%, transparent)", color: "var(--color-eclipse-gold)", background: "rgba(5,7,15,0.45)" }}
             >
               Probabilidades
             </button>
@@ -220,20 +222,47 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
   );
 }
 
+/** Fondo de los recuadros del Altar: el de las ventanas del juego, con borde dorado tenue. */
+const PANEL = { background: "rgba(9,11,22,0.72)", borderColor: "color-mix(in srgb, var(--color-eclipse-gold) 22%, transparent)" };
+
+/** Igual que "Crear Sala Online" en el inicio. */
+const ESTILO_COLECCION = {
+  borderColor: "color-mix(in srgb, var(--arcano-bright) 70%, transparent)",
+  background: "linear-gradient(180deg, rgba(178,127,232,0.14) 0%, rgba(178,127,232,0.03) 100%)",
+};
+
+/** El título con la letra y el dorado del de la portada. */
+function TituloAltar() {
+  return (
+    <h1
+      className="text-center text-2xl leading-tight tracking-wide sm:text-3xl"
+      style={{
+        fontFamily: "var(--font-decorative)",
+        background: "linear-gradient(180deg, #fff3d1 0%, var(--color-eclipse-gold) 55%, var(--color-eclipse-gold-soft) 100%)",
+        WebkitBackgroundClip: "text",
+        backgroundClip: "text",
+        color: "transparent",
+        filter: "drop-shadow(0 2px 14px rgba(232,196,104,0.4))",
+      }}
+    >
+      Altar del Eclipse
+    </h1>
+  );
+}
+
 /** El eclipse del altar: se aviva mientras el Portal responde a la ofrenda. */
 function PortalAltar({ activo }: { activo: boolean }) {
   return (
     <motion.div
-      className="relative aspect-square h-full max-h-44 min-h-12"
-      animate={activo ? { scale: [1, 1.08, 1] } : { scale: 1 }}
+      className="relative flex aspect-square h-full max-h-52 min-h-20 items-center justify-center p-3"
+      animate={activo ? { scale: [1, 1.07, 1] } : { scale: 1 }}
       transition={activo ? { duration: 0.9, repeat: Infinity } : { duration: 0.3 }}
     >
       <div
-        className="absolute inset-0 rounded-full"
-        style={{ boxShadow: activo ? "0 0 70px 18px rgba(242,201,76,0.55)" : "0 0 40px 8px rgba(242,201,76,0.25)", transition: "box-shadow 0.4s" }}
+        className="absolute inset-[12%] rounded-full"
+        style={{ boxShadow: activo ? "0 0 80px 22px rgba(232,196,104,0.55)" : "0 0 0 0 rgba(232,196,104,0)", transition: "box-shadow 0.4s" }}
       />
-      <div className="absolute inset-0 rounded-full" style={{ background: "radial-gradient(circle, #ffe9a8 0%, #f2c94c 58%, #a8782a 70%, transparent 72%)" }} />
-      <div className="absolute inset-[9%] rounded-full" style={{ background: "radial-gradient(circle at 42% 40%, #2b2140 0%, #120d20 70%, #07050d 100%)" }} />
+      <EclipseEmblem className="h-full w-full" />
     </motion.div>
   );
 }
@@ -244,13 +273,13 @@ function Piedad({ sinEpico, sinLegendario }: { sinEpico: number; sinLegendario: 
   const suave = sinLegendario + 1 >= SUAVE_LEGENDARIO;
   return (
     <div className="grid w-full shrink-0 grid-cols-2 gap-2 text-center">
-      <div className="rounded-sm border border-white/10 bg-black/30 px-2 py-1.5">
+      <div className="rounded-sm border px-2 py-1.5" style={PANEL}>
         <p className="font-display text-sm" style={{ color: INFO_RAREZA.epico.claro }}>
           {faltaEpico <= 1 ? "¡La próxima!" : `en ${faltaEpico}`}
         </p>
         <p className="text-[10px] text-[color:var(--color-muted)]">Épico garantizado</p>
       </div>
-      <div className="rounded-sm border border-white/10 bg-black/30 px-2 py-1.5">
+      <div className="rounded-sm border px-2 py-1.5" style={PANEL}>
         <p className="font-display text-sm" style={{ color: INFO_RAREZA.legendario.claro }}>
           {sinLegendario}/{TOPE_LEGENDARIO} · {pct(prob)}
         </p>
@@ -471,8 +500,8 @@ function Revelacion({ resultados, onCerrar }: { resultados: ResultadoOfrenda[]; 
       exit={{ opacity: 0 }}
     >
       <motion.p
-        className="font-decorative text-xl tracking-wide sm:text-2xl"
-        style={{ color: INFO_RAREZA[mejor].claro, textShadow: `0 0 18px ${INFO_RAREZA[mejor].color}` }}
+        className="text-xl tracking-wide sm:text-2xl"
+        style={{ fontFamily: "var(--font-decorative)", color: INFO_RAREZA[mejor].claro, textShadow: `0 0 18px ${INFO_RAREZA[mejor].color}` }}
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: espera }}

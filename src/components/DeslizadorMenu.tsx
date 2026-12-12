@@ -92,7 +92,7 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
         {panel(
           -1,
           <>
-            <FondoCuenta ancho fijo>
+            <FondoCuenta ancho fijo santuario>
               <ContenidoAltar activo={lado === -1} />
             </FondoCuenta>
             <FlechaVolver lado="derecha" opacidad={opacidadVolverAltar} onClick={() => ir(0)} />
