@@ -9,6 +9,8 @@ import { audioManager } from "../audio/audioManager";
 import { FondoCuenta } from "./cuenta/piezas";
 import { ContenidoLogros } from "../screens/LogrosScreen";
 import { ContenidoAltar } from "../screens/AltarScreen";
+import { PanoramaValle, soportaWebGL } from "./PanoramaValle";
+import { PanoramaActivo } from "../escena/contexto";
 
 /** Parte del ancho (o velocidad, px/s) que hay que arrastrar para cambiar de panel. */
 const UMBRAL = 0.22;
@@ -22,6 +24,8 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(0);
   const [lado, setLado] = useState<Lado>(0);
+  /** Sin WebGL (o si falla al crearse) cada panel vuelve a pintar su propio fondo. */
+  const [sinValle, setSinValle] = useState(() => !soportaWebGL());
   /** Posición de la tira de tres paneles: 0 muestra el Altar, -ancho el menú y -2·ancho los logros. */
   const x = useMotionValue(0);
   /** Cuánto se ha movido desde el menú: positivo hacia el Altar, negativo hacia los logros. */
@@ -78,7 +82,9 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div ref={caja} className="relative h-full w-full overflow-hidden">
+    <PanoramaActivo.Provider value={!sinValle}>
+    <div ref={caja} className="relative h-full w-full overflow-hidden" style={{ background: "var(--color-void-deep)" }}>
+      {!sinValle && <PanoramaValle desplazamiento={desdeMenu} onFalla={() => setSinValle(true)} />}
       <motion.div
         className="absolute inset-y-0 left-0 flex"
         style={{ x, width: ancho ? ancho * 3 : "300%" }}
@@ -114,6 +120,7 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
       <FlechaIr lado="izquierda" opacidad={opacidadMenu} activa={lado === 0} onClick={() => ir(-1)} etiqueta="Ver el Altar del Eclipse" titulo="Altar del Eclipse" />
       <FlechaIr lado="derecha" opacidad={opacidadMenu} activa={lado === 0} onClick={() => ir(1)} etiqueta="Ver los logros" titulo="Logros" />
     </div>
+    </PanoramaActivo.Provider>
   );
 }
 

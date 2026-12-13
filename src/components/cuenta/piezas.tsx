@@ -1,8 +1,9 @@
 /* Piezas comunes de las pantallas de cuenta: avatar, botón de amistad, estilos y fondo. */
 import { motion } from "framer-motion";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode, useContext } from "react";
 import { StarField } from "../StarField";
 import { FondoEscena, Vineta, type Escena } from "../EscenasLaterales";
+import { PanoramaActivo } from "../../escena/contexto";
 import { urlFoto, useCuenta } from "../../game/cuenta";
 import type { RelacionAmistad } from "../../game/online/protocolo";
 import { audioManager } from "../../audio/audioManager";
@@ -233,9 +234,11 @@ export function FondoCuenta({
   /** El lado que toca el menú en el panel deslizable: ahí la viñeta casi no oscurece. */
   unido?: "izquierda" | "derecha";
 }) {
+  // En el menú deslizable, el valle de WebGL ya pinta el fondo de los paneles con escena.
+  const valle = useContext(PanoramaActivo) && !!escena;
   return (
-    <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: "var(--color-void-deep)" }}>
-      {escena ? (
+    <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: valle ? "transparent" : "var(--color-void-deep)" }}>
+      {valle ? null : escena ? (
         <FondoEscena escena={escena} />
       ) : (
         <>

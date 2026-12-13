@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { PanoramaActivo } from "../escena/contexto";
 import { StarField } from "../components/StarField";
 import { SanctuaryScene } from "../components/SanctuaryScene";
 import { RuneCircle } from "../components/RuneCircle";
@@ -33,6 +34,8 @@ export function PreparationScreen() {
   const iniciarPartida = useGameStore((s) => s.iniciarPartida);
   const conSesion = useCuenta((s) => !!s.token);
   const [historiaAbierta, setHistoriaAbierta] = useState(false);
+  /** Detrás del menú deslizable ya está el valle de WebGL: entonces no se pinta el fondo aquí. */
+  const valle = useContext(PanoramaActivo);
   const [razaAbierta, setRazaAbierta] = useState<RazaId | null>(null);
 
   const comenzarPartida = () => {
@@ -81,19 +84,27 @@ export function PreparationScreen() {
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: "var(--color-void-deep)" }}>
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(140% 90% at 50% 15%, #171c38 0%, var(--color-void) 55%, var(--color-void-deep) 100%)",
-        }}
-      />
-      <StarField count={40} />
-      <SanctuaryScene />
+    <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: valle ? "transparent" : "var(--color-void-deep)" }}>
+      {!valle && (
+        <>
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(140% 90% at 50% 15%, #171c38 0%, var(--color-void) 55%, var(--color-void-deep) 100%)",
+            }}
+          />
+          <StarField count={40} />
+          <SanctuaryScene />
+        </>
+      )}
       <RuneCircle size={380} />
-      <Brazier />
-      <Brazier flip />
+      {!valle && (
+        <>
+          <Brazier />
+          <Brazier flip />
+        </>
+      )}
 
       {/* Siempre va en el menú deslizable, con el Altar y los Logros a los lados: bordes suaves. */}
       <Vineta unidos={["izquierda", "derecha"]} />
