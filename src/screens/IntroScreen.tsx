@@ -5,12 +5,15 @@ import { SanctuaryScene } from "../components/SanctuaryScene";
 import { EclipseEmblem } from "../components/EclipseEmblem";
 import { ParticleField } from "../components/ParticleField";
 import { BotonInstalar } from "../components/BotonInstalar";
+import { PanoramaValle, soportaWebGL } from "../components/PanoramaValle";
 import { useGameStore } from "../game/store";
 import { audioManager } from "../audio/audioManager";
 
 export function IntroScreen() {
   const irA = useGameStore((s) => s.irA);
   const [listo, setListo] = useState(false);
+  /** Sin WebGL (o si falla al crearse) se pinta el Santuario de siempre. */
+  const [sinValle, setSinValle] = useState(() => !soportaWebGL());
 
   useEffect(() => {
     const iniciarMusica = () => audioManager.playMusicaAmbiental("/audio/musica/intro-loop.mp3");
@@ -38,19 +41,26 @@ export function IntroScreen() {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: "var(--color-void-deep)" }}>
-      {/* Cielo de fondo */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(140% 80% at 50% 20%, #1a2040 0%, var(--color-void) 50%, var(--color-void-deep) 100%)",
-        }}
-      />
-      <StarField count={70} />
-      <ParticleField color="var(--color-eclipse-gold)" count={14} />
+      {sinValle ? (
+        <>
+          {/* Cielo de fondo */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(140% 80% at 50% 20%, #1a2040 0%, var(--color-void) 50%, var(--color-void-deep) 100%)",
+            }}
+          />
+          <StarField count={70} />
+          <ParticleField color="var(--color-eclipse-gold)" count={14} />
 
-      {/* Escenario: montañas, ruinas y suelo del Santuario Atávico */}
-      <SanctuaryScene />
+          {/* Escenario: montañas, ruinas y suelo del Santuario Atávico */}
+          <SanctuaryScene />
+        </>
+      ) : (
+        // El mismo valle de WebGL que hay detrás del menú, con la cámara meciéndose.
+        <PanoramaValle deriva onFalla={() => setSinValle(true)} />
+      )}
 
       {/* Viñeta para enmarcar y dar profundidad de "pantalla de juego" */}
       <div

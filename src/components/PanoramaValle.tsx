@@ -18,7 +18,16 @@ export function soportaWebGL() {
  * los Logros) para mover cada capa a su ritmo. Si algo falla al crearlo, avisa con `onFalla`.
  * Con "reducir movimiento" activado en el sistema se dibuja quieto.
  */
-export function PanoramaValle({ desplazamiento, onFalla }: { desplazamiento: MotionValue<number>; onFalla: () => void }) {
+export function PanoramaValle({
+  desplazamiento,
+  deriva = false,
+  onFalla,
+}: {
+  /** Sin él (en la portada) se muestra el Santuario y, con `deriva`, la cámara se mece sola. */
+  desplazamiento?: MotionValue<number>;
+  deriva?: boolean;
+  onFalla: () => void;
+}) {
   const caja = useRef<HTMLDivElement>(null);
   const falla = useRef(onFalla);
   falla.current = onFalla;
@@ -34,16 +43,16 @@ export function PanoramaValle({ desplazamiento, onFalla }: { desplazamiento: Mot
     // PixiJS se descarga aparte (no retrasa la primera carga de la página) y el valle aparece
     // con un fundido cuando está listo.
     import("../escena/valle")
-      .then(({ crearValle }) => crearValle(el, el.clientWidth, el.clientHeight, quieto))
+      .then(({ crearValle }) => crearValle(el, el.clientWidth, el.clientHeight, { quieto, deriva }))
       .then((v) => {
         if (!vivo) return v.destruir();
         valle = v;
-        v.camara(desplazamiento.get());
+        if (desplazamiento) v.camara(desplazamiento.get());
         el.style.opacity = "1";
       })
       .catch(() => vivo && falla.current());
 
-    const dejar = desplazamiento.on("change", (c) => valle?.camara(c));
+    const dejar = desplazamiento?.on("change", (c) => valle?.camara(c));
     const vigia = new ResizeObserver(() => {
       const nueva = `${el.clientWidth}x${el.clientHeight}`;
       if (nueva === medida || !el.clientWidth || !el.clientHeight) return;
@@ -54,11 +63,11 @@ export function PanoramaValle({ desplazamiento, onFalla }: { desplazamiento: Mot
 
     return () => {
       vivo = false;
-      dejar();
+      dejar?.();
       vigia.disconnect();
       valle?.destruir();
     };
-  }, [desplazamiento]);
+  }, [desplazamiento, deriva]);
 
   return <div ref={caja} className="pointer-events-none absolute inset-0 transition-opacity duration-700" style={{ opacity: 0 }} aria-hidden />;
 }

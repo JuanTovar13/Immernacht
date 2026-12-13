@@ -76,7 +76,14 @@ function colorRegion(p: number, altar: number, centro: number, boveda: number) {
   return p < 0 ? mezcla(centro, altar, suave(0, -1, p)) : mezcla(centro, boveda, suave(0, 1, p));
 }
 
-export async function crearValle(contenedor: HTMLElement, ancho: number, alto: number, quieto: boolean): Promise<Valle> {
+export interface OpcionesValle {
+  /** Dibujarlo una vez y no animarlo (con "reducir movimiento"). */
+  quieto?: boolean;
+  /** Sin menú que lo mueva: la cámara se mece sola un poco, para que se note la profundidad (portada). */
+  deriva?: boolean;
+}
+
+export async function crearValle(contenedor: HTMLElement, ancho: number, alto: number, { quieto = false, deriva = false }: OpcionesValle = {}): Promise<Valle> {
   const app = new Application();
   await app.init({
     width: ancho,
@@ -96,8 +103,10 @@ export async function crearValle(contenedor: HTMLElement, ancho: number, alto: n
   let mundo: Mundo | null = null;
   let camara = 0;
   let t = 0;
+  let anchoActual = ancho;
 
   const construir = (w: number, h: number) => {
+    anchoActual = w;
     mundo?.raiz.destroy({ children: true });
     mundo = construirMundo(w, h, tex);
     app.stage.addChild(mundo.raiz);
@@ -113,6 +122,10 @@ export async function crearValle(contenedor: HTMLElement, ancho: number, alto: n
     app.ticker.add((tk) => {
       const dt = Math.min(tk.deltaMS / 1000, 0.1);
       t += dt;
+      if (deriva) {
+        camara = Math.sin(t * 0.09) * anchoActual * 0.06;
+        mundo?.camara(camara);
+      }
       mundo?.mover(t, dt);
     });
   }
