@@ -39,12 +39,20 @@ export function FondoEscena({ escena }: { escena: Escena }) {
   const altar = escena === "altar";
   return (
     <>
+      {/* El cielo del inicio sigue tal cual: es el mismo degradado, con su centro en el panel del
+          medio (un ancho a la derecha del Altar, uno a la izquierda de los Logros). Así el color
+          de cada borde coincide con el del inicio. */}
+      <div
+        className="absolute inset-0"
+        style={{ background: `radial-gradient(140% 90% at ${altar ? "150%" : "-50%"} 15%, #171c38 0%, var(--color-void) 55%, var(--color-void-deep) 100%)` }}
+      />
+      {/* El tinte de cada lugar, que se apaga antes de llegar a la unión con el inicio. */}
       <div
         className="absolute inset-0"
         style={{
           background: altar
-            ? "radial-gradient(120% 80% at 50% 32%, #2a1f4c 0%, #151536 40%, var(--color-void) 72%, var(--color-void-deep) 100%)"
-            : "radial-gradient(120% 80% at 50% 20%, #142f4c 0%, #121b38 42%, var(--color-void) 72%, var(--color-void-deep) 100%)",
+            ? "radial-gradient(75% 60% at 40% 32%, rgba(74,48,132,0.55) 0%, rgba(44,30,90,0.3) 40%, transparent 72%)"
+            : "radial-gradient(75% 60% at 60% 20%, rgba(22,70,112,0.55) 0%, rgba(18,44,84,0.3) 40%, transparent 72%)",
         }}
       />
       {altar ? <AuroraAltar /> : <Constelaciones />}
@@ -64,7 +72,7 @@ function AuroraAltar() {
       className="pointer-events-none absolute inset-x-[-10%] top-[6%] h-[38%]"
       style={{
         background:
-          "radial-gradient(60% 50% at 30% 60%, rgba(178,127,232,0.22), transparent 70%), radial-gradient(50% 45% at 70% 40%, rgba(232,196,104,0.10), transparent 70%)",
+          "radial-gradient(55% 50% at 30% 60%, rgba(178,127,232,0.22), transparent 70%), radial-gradient(40% 45% at 52% 40%, rgba(232,196,104,0.10), transparent 70%)",
         filter: "blur(18px)",
       }}
       animate={{ x: ["-3%", "3%", "-3%"], opacity: [0.7, 1, 0.7] }}
