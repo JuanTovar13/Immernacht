@@ -80,9 +80,9 @@ function Constelaciones() {
 }
 
 /**
- * Montañas, suelo y montículos. Los extremos que tocan el inicio repiten sus alturas
- * (SanctuaryScene): cordillera lejana 70 a la izquierda y 60 a la derecha, montañas 55 y 30,
- * montículos 86 y 84.
+ * Montañas, suelo y montículos. El tramo que toca el inicio es el reflejo exacto del tramo
+ * vecino de SanctuaryScene (la cumbre redondeada de su borde derecho, el pico de su borde
+ * izquierdo y los montículos), así que la silueta sigue sin saltos al deslizar.
  */
 function Valle({ escena }: { escena: Escena }) {
   const altar = escena === "altar";
@@ -92,8 +92,8 @@ function Valle({ escena }: { escena: Escena }) {
         <path
           d={
             altar
-              ? "M0,120 L0,34 Q30,24 62,40 T130,48 Q180,60 232,56 T322,64 T400,70 L400,120 Z"
-              : "M0,120 L0,60 Q40,48 84,58 T170,52 Q220,44 262,56 T340,50 T400,40 L400,120 Z"
+              ? "M0,120 L0,34 Q30,24 62,40 T130,48 Q180,60 232,56 Q280,52 320,60 Q360,40 400,70 L400,120 Z"
+              : "M0,120 L0,60 Q40,-20 80,45 Q110,70 150,58 T230,50 Q280,44 320,58 T400,40 L400,120 Z"
           }
           fill="#232a4d"
         />
@@ -103,9 +103,9 @@ function Valle({ escena }: { escena: Escena }) {
           d={
             altar
               ? // Acantilados altos hacia el borde del mundo y un paso hondo donde se alza el Altar.
-                "M0,100 L0,12 L26,4 L48,30 L74,22 L104,50 L150,64 L250,64 L288,46 L318,58 L352,38 L400,55 L400,100 Z"
+                "M0,100 L0,12 L26,4 L48,30 L74,22 L104,50 L150,64 L250,64 L288,46 L325,58 L365,20 L400,55 L400,100 Z"
               : // Lomas suaves y, al fondo, la cúpula del observatorio de la Bóveda.
-                "M0,100 L0,30 L40,44 L80,26 L118,50 L160,40 L182,40 L182,28 Q200,10 218,28 L218,40 L246,40 L290,24 L330,46 L370,30 L400,42 L400,100 Z"
+                "M0,100 L0,30 L55,52 L84,30 L118,50 L160,40 L182,40 L182,28 Q200,10 218,28 L218,40 L246,40 L290,24 L330,46 L370,30 L400,42 L400,100 Z"
           }
           fill="#181d38"
         />
