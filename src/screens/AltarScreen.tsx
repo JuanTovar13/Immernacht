@@ -33,9 +33,10 @@ import {
   ErrorCuenta,
   ESTILO_PRINCIPAL,
   FondoCuenta,
+  TituloDorado,
 } from "../components/cuenta/piezas";
 import { InfoModal } from "../components/InfoModal";
-import { EclipseEmblem } from "../components/EclipseEmblem";
+import { PortalAltar } from "../components/EscenasLaterales";
 import { Esquirlas } from "../components/cuenta/Insignias";
 import { Dado } from "../components/digital/Dice";
 
@@ -64,7 +65,7 @@ export function AltarScreen() {
   );
 
   return (
-    <FondoCuenta esquina={volver} ancho fijo santuario>
+    <FondoCuenta esquina={volver} ancho fijo escena="altar">
       <ContenidoAltar activo />
     </FondoCuenta>
   );
@@ -97,7 +98,7 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
   if (!usuario) {
     return (
       <div className="flex h-full w-full max-w-md flex-col items-center justify-center gap-5 text-center">
-        <TituloAltar />
+        <TituloDorado>Altar del Eclipse</TituloDorado>
         <div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ maxHeight: "13rem" }}>
           <PortalAltar activo={false} />
         </div>
@@ -127,7 +128,7 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
         {/* Arriba (o a la izquierda en un celular acostado): el título, el saldo y el eclipse. */}
         <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 sm:gap-4">
           <div className="shrink-0 text-center">
-            <TituloAltar />
+            <TituloDorado>Altar del Eclipse</TituloDorado>
             <p className="mt-1.5 font-display text-[11px] tracking-[0.18em] text-[color:var(--color-parchment-dim)] sm:text-xs [@media(max-height:620px)]:hidden">
               Ofrenda Esquirlas al Portal
             </p>
@@ -231,41 +232,6 @@ const ESTILO_COLECCION = {
   background: "linear-gradient(180deg, rgba(178,127,232,0.14) 0%, rgba(178,127,232,0.03) 100%)",
 };
 
-/** El título con la letra y el dorado del de la portada. */
-function TituloAltar() {
-  return (
-    <h1
-      className="text-center text-2xl leading-tight tracking-wide sm:text-3xl"
-      style={{
-        fontFamily: "var(--font-decorative)",
-        background: "linear-gradient(180deg, #fff3d1 0%, var(--color-eclipse-gold) 55%, var(--color-eclipse-gold-soft) 100%)",
-        WebkitBackgroundClip: "text",
-        backgroundClip: "text",
-        color: "transparent",
-        filter: "drop-shadow(0 2px 14px rgba(232,196,104,0.4))",
-      }}
-    >
-      Altar del Eclipse
-    </h1>
-  );
-}
-
-/** El eclipse del altar: se aviva mientras el Portal responde a la ofrenda. */
-function PortalAltar({ activo }: { activo: boolean }) {
-  return (
-    <motion.div
-      className="relative flex aspect-square h-full max-h-52 min-h-20 items-center justify-center p-3"
-      animate={activo ? { scale: [1, 1.07, 1] } : { scale: 1 }}
-      transition={activo ? { duration: 0.9, repeat: Infinity } : { duration: 0.3 }}
-    >
-      <div
-        className="absolute inset-[12%] rounded-full"
-        style={{ boxShadow: activo ? "0 0 80px 22px rgba(232,196,104,0.55)" : "0 0 0 0 rgba(232,196,104,0)", transition: "box-shadow 0.4s" }}
-      />
-      <EclipseEmblem className="h-full w-full" />
-    </motion.div>
-  );
-}
 
 function Piedad({ sinEpico, sinLegendario }: { sinEpico: number; sinLegendario: number }) {
   const faltaEpico = TOPE_EPICO - sinEpico;

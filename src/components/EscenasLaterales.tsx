@@ -1,0 +1,283 @@
+import { motion } from "framer-motion";
+import { StarField } from "./StarField";
+import { ParticleField } from "./ParticleField";
+
+/**
+ * Los dos lados del valle del Santuario, para los paneles que se deslizan junto al menú:
+ * a la izquierda el Altar del Eclipse y a la derecha la Bóveda de las Hazañas (logros).
+ *
+ * Usan las mismas capas que SanctuaryScene (cordillera lejana, montañas, suelo de losas y
+ * montículos del primer plano) y sus bordes coinciden con los de la escena del inicio, así
+ * que al deslizar se ve un solo paisaje que sigue: el borde derecho del Altar empalma con el
+ * izquierdo del inicio, y el izquierdo de la Bóveda con el derecho del inicio.
+ */
+export type Escena = "altar" | "logros";
+
+/** Cielo, estrellas y paisaje de uno de los lados. Va detrás del contenido. */
+export function FondoEscena({ escena }: { escena: Escena }) {
+  const altar = escena === "altar";
+  return (
+    <>
+      <div
+        className="absolute inset-0"
+        style={{
+          background: altar
+            ? "radial-gradient(120% 80% at 50% 32%, #2a1f4c 0%, #151536 40%, var(--color-void) 72%, var(--color-void-deep) 100%)"
+            : "radial-gradient(120% 80% at 50% 20%, #142f4c 0%, #121b38 42%, var(--color-void) 72%, var(--color-void-deep) 100%)",
+        }}
+      />
+      {altar ? <AuroraAltar /> : <Constelaciones />}
+      <StarField count={altar ? 55 : 70} />
+      <ParticleField color={altar ? "var(--arcano-glow)" : "var(--celestial-glow)"} count={altar ? 16 : 10} />
+      <Valle escena={escena} />
+      <Guardian escena={escena} />
+      <Guardian escena={escena} derecha />
+    </>
+  );
+}
+
+/** Velo violeta que ondula sobre el Altar: la luz del Portal que se filtra al cielo. */
+function AuroraAltar() {
+  return (
+    <motion.div
+      className="pointer-events-none absolute inset-x-[-10%] top-[6%] h-[38%]"
+      style={{
+        background:
+          "radial-gradient(60% 50% at 30% 60%, rgba(178,127,232,0.22), transparent 70%), radial-gradient(50% 45% at 70% 40%, rgba(232,196,104,0.10), transparent 70%)",
+        filter: "blur(18px)",
+      }}
+      animate={{ x: ["-3%", "3%", "-3%"], opacity: [0.7, 1, 0.7] }}
+      transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
+    />
+  );
+}
+
+/** Constelaciones de la Bóveda: cada hazaña es una estrella que el Reino recuerda. */
+const FIGURAS: [number, number][][] = [
+  [[40, 30], [62, 18], [88, 26], [104, 12], [126, 22]],
+  [[250, 40], [272, 24], [298, 30], [292, 52], [268, 58], [250, 40]],
+  [[320, 16], [342, 30], [366, 22], [384, 38]],
+  [[150, 60], [176, 48], [200, 56], [214, 40]],
+];
+function Constelaciones() {
+  return (
+    <svg viewBox="0 0 400 100" preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-x-0 top-[4%] h-[42%] w-full">
+      {FIGURAS.map((f, i) => (
+        <motion.g
+          key={i}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0.35, 0.7, 0.35] }}
+          transition={{ duration: 6 + i * 1.5, repeat: Infinity, ease: "easeInOut", delay: i * 0.8 }}
+        >
+          <polyline points={f.map((p) => p.join(",")).join(" ")} fill="none" stroke="var(--celestial-glow)" strokeWidth="0.35" strokeDasharray="1.4 1.2" />
+          {f.map(([x, y], j) => (
+            <circle key={j} cx={x} cy={y} r={j % 2 ? 0.9 : 1.3} fill="#e6f0ff" />
+          ))}
+        </motion.g>
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * Montañas, suelo y montículos. Los extremos que tocan el inicio repiten sus alturas
+ * (SanctuaryScene): cordillera lejana 70 a la izquierda y 60 a la derecha, montañas 55 y 30,
+ * montículos 86 y 84.
+ */
+function Valle({ escena }: { escena: Escena }) {
+  const altar = escena === "altar";
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[60%] sm:h-[55%]">
+      <svg viewBox="0 0 400 120" preserveAspectRatio="none" className="absolute inset-x-0 bottom-[18%] h-[70%] w-full opacity-70">
+        <path
+          d={
+            altar
+              ? "M0,120 L0,34 Q30,24 62,40 T130,48 Q180,60 232,56 T322,64 T400,70 L400,120 Z"
+              : "M0,120 L0,60 Q40,48 84,58 T170,52 Q220,44 262,56 T340,50 T400,40 L400,120 Z"
+          }
+          fill="#232a4d"
+        />
+      </svg>
+      <svg viewBox="0 0 400 100" preserveAspectRatio="none" className="absolute inset-x-0 bottom-[14%] h-[55%] w-full">
+        <path
+          d={
+            altar
+              ? // Acantilados altos hacia el borde del mundo y un paso hondo donde se alza el Altar.
+                "M0,100 L0,12 L26,4 L48,30 L74,22 L104,50 L150,64 L250,64 L288,46 L318,58 L352,38 L400,55 L400,100 Z"
+              : // Lomas suaves y, al fondo, la cúpula del observatorio de la Bóveda.
+                "M0,100 L0,30 L40,44 L80,26 L118,50 L160,40 L182,40 L182,28 Q200,10 218,28 L218,40 L246,40 L290,24 L330,46 L370,30 L400,42 L400,100 Z"
+          }
+          fill="#181d38"
+        />
+        {!altar && <rect x="198" y="16" width="4" height="12" fill="rgba(143,184,232,0.35)" />}
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 h-[16%]" style={{ background: "linear-gradient(180deg, #0d1024 0%, var(--color-void-deep) 100%)" }} />
+      <div
+        className="absolute inset-x-0 bottom-0 h-[16%] opacity-40"
+        style={{
+          backgroundImage: `repeating-linear-gradient(90deg, ${altar ? "rgba(178,127,232,0.09)" : "rgba(143,184,232,0.09)"} 0 2px, transparent 2px 64px), repeating-linear-gradient(180deg, rgba(0,0,0,0.4) 0 1px, transparent 1px 18px)`,
+        }}
+      />
+      <svg viewBox="0 0 400 100" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-[42%] w-full">
+        <g fill="#05070f">
+          {altar ? (
+            <>
+              {/* Escalinata del Altar y el montículo que sigue en el inicio. */}
+              <path d="M150,100 L150,92 L250,92 L250,100 Z" />
+              <path d="M166,92 L166,86 L234,86 L234,92 Z" />
+              <path d="M0,100 L0,70 Q12,62 26,74 L40,100 Z" />
+              <path d="M378,100 L378,86 Q390,80 400,86 L400,100 Z" />
+            </>
+          ) : (
+            <>
+              <path d="M0,100 L0,84 Q10,78 22,84 L22,100 Z" />
+              <path d="M372,100 L376,66 L388,58 L400,62 L400,100 Z" />
+            </>
+          )}
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Las dos piezas a los lados, en el mismo sitio que los braseros del inicio: obeliscos con
+ * una esquirla flotando en el Altar, y pedestales con una estrella en la Bóveda.
+ */
+function Guardian({ escena, derecha = false }: { escena: Escena; derecha?: boolean }) {
+  const altar = escena === "altar";
+  const luz = altar ? "178,127,232" : "143,184,232";
+  return (
+    <div className={`pointer-events-none absolute bottom-[13%] scale-[1.9] sm:scale-[2.3] ${derecha ? "right-8 sm:right-16" : "left-8 sm:left-16"}`}>
+      <svg width="34" height="70" viewBox="0 0 34 70">
+        {altar ? (
+          <>
+            <path d="M11 68 L23 68 L21 62 L13 62 Z" fill="#05070f" />
+            <path d="M13 62 L15 30 L17 26 L19 30 L21 62 Z" fill="#0d1024" stroke={`rgba(${luz},0.45)`} strokeWidth="0.8" />
+            <path d="M16 40 L17 37 L18 40 L17 46 Z" fill={`rgba(${luz},0.6)`} />
+          </>
+        ) : (
+          <>
+            <path d="M9 68 L25 68 L23 62 L11 62 Z" fill="#05070f" />
+            <path d="M12 62 L13 42 L21 42 L22 62 Z" fill="#0d1024" stroke={`rgba(${luz},0.4)`} strokeWidth="0.8" />
+            <path d="M10 42 L24 42 L22 38 L12 38 Z" fill="#181d38" stroke={`rgba(${luz},0.3)`} strokeWidth="0.8" />
+          </>
+        )}
+      </svg>
+      <motion.div
+        className="absolute left-1/2 -translate-x-1/2 rounded-full"
+        style={{ top: altar ? 0 : 6, width: 56, height: 56, background: `radial-gradient(circle, rgba(${luz},0.5), transparent 70%)`, filter: "blur(2px)" }}
+        animate={{ opacity: [0.45, 0.85, 0.45], scale: [1, 1.12, 1] }}
+        transition={{ duration: altar ? 2.4 : 3.2, repeat: Infinity, ease: "easeInOut", delay: derecha ? 0.7 : 0 }}
+      />
+      <motion.svg
+        viewBox="0 0 20 20"
+        className="absolute left-1/2 -translate-x-1/2"
+        style={{ top: altar ? 14 : 18, width: altar ? 14 : 16, height: altar ? 14 : 16, filter: `drop-shadow(0 0 4px rgba(${luz},0.9))` }}
+        animate={altar ? { y: [0, -4, 0], rotate: [0, 8, 0] } : { rotate: 360 }}
+        transition={altar ? { duration: 3, repeat: Infinity, ease: "easeInOut", delay: derecha ? 1 : 0 } : { duration: 24, repeat: Infinity, ease: "linear" }}
+      >
+        {altar ? (
+          <path d="M10 1 L15 8 L10 19 L5 8 Z" fill="#e3ccff" />
+        ) : (
+          <path d="M10 1 L12.4 7.6 L19 10 L12.4 12.4 L10 19 L7.6 12.4 L1 10 L7.6 7.6 Z" fill="#e6f0ff" />
+        )}
+      </motion.svg>
+    </div>
+  );
+}
+
+/**
+ * El Portal del Altar: un anillo de runas que gira alrededor de un remolino violeta con el
+ * eclipse en el centro y esquirlas en órbita. Con `activo` (mientras se ofrenda) todo se
+ * acelera y brilla.
+ */
+export function PortalAltar({ activo }: { activo: boolean }) {
+  const giro = activo ? 3 : 40;
+  return (
+    <motion.div
+      className="relative aspect-square h-full max-h-56 min-h-20"
+      animate={activo ? { scale: [1, 1.05, 1] } : { scale: 1 }}
+      transition={activo ? { duration: 0.9, repeat: Infinity } : { duration: 0.4 }}
+    >
+      {/* Resplandor */}
+      <div
+        className="absolute inset-[8%] rounded-full"
+        style={{
+          background: "radial-gradient(circle, rgba(178,127,232,0.45) 0%, rgba(178,127,232,0.12) 55%, transparent 72%)",
+          filter: "blur(8px)",
+          boxShadow: activo ? "0 0 90px 30px rgba(178,127,232,0.45)" : "none",
+          transition: "box-shadow 0.4s",
+        }}
+      />
+      {/* Remolino */}
+      <motion.div
+        key={activo ? "rapido" : "lento"}
+        className="absolute inset-[17%] rounded-full"
+        style={{
+          background:
+            "conic-gradient(from 0deg, #1c1236, #8a5cc7, #24174a, rgba(232,196,104,0.55), #1c1236, #6d47a8, #24174a, rgba(232,196,104,0.35), #1c1236)",
+          maskImage: "radial-gradient(circle, transparent 22%, #000 46%, #000 66%, transparent 71%)",
+          WebkitMaskImage: "radial-gradient(circle, transparent 22%, #000 46%, #000 66%, transparent 71%)",
+          filter: "blur(1.5px)",
+        }}
+        animate={{ rotate: 360 }}
+        transition={{ duration: activo ? 1.6 : 14, repeat: Infinity, ease: "linear" }}
+      />
+      {/* Eclipse del centro: luna oscura con una corona fina */}
+      <div
+        className="absolute inset-[38%] rounded-full"
+        style={{
+          background: "radial-gradient(circle at 40% 35%, #1c2140 0%, #05070f 100%)",
+          boxShadow: "0 0 0 1.5px rgba(232,196,104,0.75), 0 0 18px 4px rgba(232,196,104,0.45)",
+        }}
+      />
+      {/* Anillo de runas */}
+      <motion.svg
+        key={`runas-${giro}`}
+        viewBox="0 0 200 200"
+        className="absolute inset-0"
+        animate={{ rotate: -360 }}
+        transition={{ duration: giro * 2, repeat: Infinity, ease: "linear" }}
+      >
+        <circle cx="100" cy="100" r="96" fill="none" stroke="rgba(232,196,104,0.45)" strokeWidth="0.8" />
+        <circle cx="100" cy="100" r="84" fill="none" stroke="rgba(178,127,232,0.5)" strokeWidth="0.6" strokeDasharray="1.5 5" />
+        <g stroke="rgba(232,196,104,0.8)" strokeWidth="1.2" fill="none" strokeLinecap="round">
+          {RUNAS.map((d, i) => (
+            <path key={i} d={d} transform={`rotate(${i * 45} 100 100)`} />
+          ))}
+        </g>
+      </motion.svg>
+      {/* Esquirlas en órbita */}
+      <motion.div
+        key={`orbita-${giro}`}
+        className="absolute inset-[6%]"
+        animate={{ rotate: 360 }}
+        transition={{ duration: giro, repeat: Infinity, ease: "linear" }}
+      >
+        {[0, 120, 240].map((a) => (
+          <svg
+            key={a}
+            viewBox="0 0 20 20"
+            className="absolute left-1/2 top-1/2 h-[9%] w-[9%]"
+            style={{ transform: `translate(-50%, -50%) rotate(${a}deg) translateY(-500%)`, filter: "drop-shadow(0 0 4px rgba(178,127,232,0.95))" }}
+          >
+            <path d="M10 1 L15 8 L10 19 L5 8 Z" fill="#e3ccff" />
+          </svg>
+        ))}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/** Ocho runas en lo alto del anillo (cada una se gira 45° alrededor del centro). */
+const RUNAS = [
+  "M100 8 L100 20 M95 11 L105 17",
+  "M96 9 L100 19 L104 9",
+  "M100 8 L100 20 M100 13 L105 9",
+  "M95 9 L105 9 L95 19 L105 19",
+  "M100 8 L100 20 M96 14 L104 14",
+  "M96 19 L100 9 L104 19 M97 15 L103 15",
+  "M100 8 L100 20 M100 8 L105 12 L100 15",
+  "M96 9 L104 19 M104 9 L96 19",
+];

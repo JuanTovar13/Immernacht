@@ -2,8 +2,7 @@
 import { motion } from "framer-motion";
 import { useId, useState, type ReactNode } from "react";
 import { StarField } from "../StarField";
-import { ParticleField } from "../ParticleField";
-import { SanctuaryScene } from "../SanctuaryScene";
+import { FondoEscena, type Escena } from "../EscenasLaterales";
 import { urlFoto, useCuenta } from "../../game/cuenta";
 import type { RelacionAmistad } from "../../game/online/protocolo";
 import { audioManager } from "../../audio/audioManager";
@@ -221,31 +220,27 @@ export function FondoCuenta({
   esquina,
   ancho = false,
   fijo = false,
-  santuario = false,
+  escena,
 }: {
   children: ReactNode;
   esquina?: ReactNode;
   ancho?: boolean;
   /** El contenido ocupa exactamente la pantalla y nunca hace scroll (lo que no quepa va en ventanas). */
   fijo?: boolean;
-  /** El cielo, las montañas y las brasas del Santuario, como en la portada y el inicio. */
-  santuario?: boolean;
+  /** Uno de los lados del valle del Santuario (los paneles junto al menú), en lugar del fondo de la cuenta. */
+  escena?: Escena;
 }) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: "var(--color-void-deep)" }}>
-      <div
-        className="absolute inset-0"
-        style={{
-          background: santuario
-            ? "radial-gradient(140% 85% at 50% 18%, #1a2040 0%, var(--color-void) 52%, var(--color-void-deep) 100%)"
-            : "radial-gradient(130% 90% at 50% 20%, #2b2140 0%, var(--color-void) 55%, var(--color-void-deep) 100%)",
-        }}
-      />
-      <StarField count={santuario ? 70 : 40} />
-      {santuario && (
+      {escena ? (
+        <FondoEscena escena={escena} />
+      ) : (
         <>
-          <ParticleField color="var(--color-eclipse-gold)" count={14} />
-          <SanctuaryScene />
+          <div
+            className="absolute inset-0"
+            style={{ background: "radial-gradient(130% 90% at 50% 20%, #2b2140 0%, var(--color-void) 55%, var(--color-void-deep) 100%)" }}
+          />
+          <StarField count={40} />
         </>
       )}
       <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 140px 40px rgba(0,0,0,0.75)" }} />
@@ -260,6 +255,25 @@ export function FondoCuenta({
       )}
       {esquina}
     </div>
+  );
+}
+
+/** Título de los paneles junto al menú, con la letra decorativa y el dorado del título de la portada. */
+export function TituloDorado({ children, className = "text-2xl sm:text-3xl" }: { children: ReactNode; className?: string }) {
+  return (
+    <h1
+      className={`text-center leading-tight tracking-wide ${className}`}
+      style={{
+        fontFamily: "var(--font-decorative)",
+        background: "linear-gradient(180deg, #fff3d1 0%, var(--color-eclipse-gold) 55%, var(--color-eclipse-gold-soft) 100%)",
+        WebkitBackgroundClip: "text",
+        backgroundClip: "text",
+        color: "transparent",
+        filter: "drop-shadow(0 2px 14px rgba(232,196,104,0.4))",
+      }}
+    >
+      {children}
+    </h1>
   );
 }
 

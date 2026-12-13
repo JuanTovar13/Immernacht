@@ -16,7 +16,7 @@ import {
   type LogroGanado,
 } from "../game/logros";
 import { audioManager } from "../audio/audioManager";
-import { BotonVolverEsquina, ErrorCuenta, FondoCuenta } from "../components/cuenta/piezas";
+import { BotonVolverEsquina, ErrorCuenta, FondoCuenta, TituloDorado } from "../components/cuenta/piezas";
 import { Esquirlas, IconoEsquirla, Insignia, colorLogro } from "../components/cuenta/Insignias";
 
 /** Pantalla de logros (desde el perfil y Grupos y Amigos). */
@@ -40,7 +40,7 @@ export function LogrosScreen() {
   );
 
   return (
-    <FondoCuenta esquina={volver} ancho>
+    <FondoCuenta esquina={volver} ancho escena="logros">
       <ContenidoLogros activo />
     </FondoCuenta>
   );
@@ -81,7 +81,7 @@ export function ContenidoLogros({ activo }: { activo: boolean }) {
 
   return (
     <>
-      <h2 className="mb-1 text-center font-display text-xl tracking-wide text-[color:var(--color-eclipse-gold)]">Logros</h2>
+      <TituloDorado className="mb-1 text-2xl sm:text-3xl">Logros</TituloDorado>
       <ErrorCuenta />
 
       {usuario ? (
