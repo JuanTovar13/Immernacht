@@ -31,7 +31,7 @@ export interface HabilidadDef {
  * Etiqueta del equilibrio vigente: se guarda con cada partida en línea para separar las
  * estadísticas de antes y después de un ajuste. Cámbiala cada vez que cambien los valores.
  */
-export const VERSION_EQUILIBRIO = "2026-12-playtest-2";
+export const VERSION_EQUILIBRIO = "2026-12-playtest-3";
 
 /**
  * Valores ajustables (para las simulaciones de equilibrio): enfriamientos, alcances y duraciones.
@@ -41,8 +41,8 @@ export const AJUSTE_HABILIDADES = {
   enfriamiento: { "formacion-de-escudos": 5, "raices-atrapantes": 5, tunel: 5, "guadana-espectral": 5 } as Record<string, number>,
   /**
    * Paso Firme, dos versiones:
-   * - "casillas": un dado que sacó `pasoFirmeHasta` o menos da `pasoFirmeCasillas` casillas más
-   *   (sin meter la ficha al carril final).
+   * - "casillas": si algún dado sacó `pasoFirmeHasta` o menos, al terminar de mover esa tirada la
+   *   última ficha movida con los dados avanza `pasoFirmeCasillas` más (sin meter la ficha al carril final).
    * - "dadoExtra": cada tirada suma un dado extra de 1 a `dadoExtraMax` que solo mueve fichas del
    *   recorrido. Probada tras el primer playtest: en simulación ganaba el 68 % (con 1 a 3).
    */
@@ -79,7 +79,7 @@ function textoPasoFirme(): string[] {
   if (a.pasoFirmeModo === "dadoExtra")
     return [`Además de tus 2 dados, lanzas un dado extra de 1 a ${a.dadoExtraMax}.`, "Solo sirve para avanzar una ficha que ya está en el recorrido."];
   const caras = a.pasoFirmeHasta === 1 ? "1" : a.pasoFirmeHasta === 2 ? "1 o 2" : `${a.pasoFirmeHasta} o menos`;
-  return [`Al mover con un dado que sacó ${caras}, la ficha mueve lo del dado y luego avanza ${a.pasoFirmeCasillas === 1 ? "1 casilla" : `${a.pasoFirmeCasillas} casillas`} más.`];
+  return [`Si algún dado sacó ${caras}, al terminar de mover tu última ficha avanza ${a.pasoFirmeCasillas === 1 ? "1 casilla" : `${a.pasoFirmeCasillas} casillas`} más.`];
 }
 
 export const HABILIDADES: Record<HabilidadId, HabilidadDef> = {

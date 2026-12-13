@@ -501,6 +501,9 @@ export interface Partida {
   /** Paso Firme: el dado extra (1 a 3) de la tirada en curso, y si ya se jugó. */
   dadoExtra?: number | null;
   usadoExtra?: boolean;
+  /** Paso Firme: la tirada en curso sacó 1 o 2 (se aplica al terminarla) y la última ficha movida con los dados. */
+  pasoFirme?: boolean;
+  ultimaConDado?: string | null;
   esPar: boolean;
   /** Pares seguidos en este turno: al tercero, magia negra (ver PARES_MAGIA_NEGRA). */
   paresSeguidos?: number;
@@ -1098,12 +1101,9 @@ function movimientosSinObligacion(p: Partida): Movimiento[] {
 function destinoConDado(p: Partida, f: Ficha, opcion: OpcionDado, valor: number): number {
   const base = f.rel! + valor;
   const a = AJUSTE_HABILIDADES;
-  if (a.pasoFirmeModo !== "casillas" || typeof opcion !== "number" || !tiene(p, f.raza, "paso-firme")) return base;
-  const orig = p.dadosOriginales?.[opcion];
-  if (orig === undefined || orig > a.pasoFirmeHasta || valor > a.pasoFirmeHasta || base >= REL_ENTRADA) return base;
-  // Primero tiene que poder mover lo del dado, como siempre.
-  if (!destinoValido(p, f, base)) return base;
-  return extraPasoFirme(p, f, base);
+  // Paso Firme ya no cambia el movimiento: se aplica al terminar la tirada (ver aplicarPasoFirme).
+  void a; void opcion; void valor; void f; void p;
+  return base;
 }
 
 /** Paso Firme: desde `desde`, hasta 2 casillas más (las que se pueda), sin entrar al carril final. */
@@ -1215,6 +1215,9 @@ export function tirar(prev: Partida): Partida {
   p.dadoExtra =
     AJUSTE_HABILIDADES.pasoFirmeModo === "dadoExtra" && tiene(p, j.raza, "paso-firme") ? 1 + Math.floor(Math.random() * AJUSTE_HABILIDADES.dadoExtraMax) : null;
   p.usadoExtra = false;
+  p.pasoFirme =
+    AJUSTE_HABILIDADES.pasoFirmeModo === "casillas" && tiene(p, j.raza, "paso-firme") && orig.some((d) => d <= AJUSTE_HABILIDADES.pasoFirmeHasta);
+  p.ultimaConDado = null;
   // En los tiros de salida (sin fichas en el recorrido) los pares no dan otro lanzamiento.
   p.esPar = orig[0] === orig[1] && tieneEnRecorrido(p, j.raza);
   p.fichaLiberada = null;
@@ -1359,6 +1362,7 @@ export function sacarFicha(prev: Partida): Partida {
   sincronizarFortalezas(p);
   p.fichaLiberada = ficha.id;
   j.ultimaFicha = ficha.id;
+  p.ultimaConDado = ficha.id;
   registrar(p, `${nombre(j.raza)} sacan una ficha de su base.`, j.raza);
   if (victima) {
     if (victima.marca?.botin) contar(p, j.raza, "botinesComidos");
@@ -1399,6 +1403,7 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   else p.usados[opcion] = true;
   // Cualquier movimiento, también el de un premio, marca la última ficha movida (blanco de los eventos).
   j.ultimaFicha = f.id;
+  if (!esBono) p.ultimaConDado = f.id;
   const e = est(p, j.raza);
   e.racha = 0;
   e.casillas += mov.destino - origen;
@@ -1505,7 +1510,37 @@ function continuar(p: Partida): Partida {
   return finTirada(p);
 }
 
+/**
+ * Paso Firme: al terminar de mover con los dados, si alguno sacó 1 o 2, la última ficha movida con
+ * ellos avanza 2 casillas más (las que se pueda, sin entrar al carril final) y come donde termina.
+ * Devuelve la partida en fase de premio si comió, o null si no hay nada más que hacer.
+ */
+function aplicarPasoFirme(p: Partida): Partida | null {
+  if (!p.pasoFirme) return null;
+  p.pasoFirme = false;
+  const j = jugadorActual(p);
+  const f = p.fichas.find((x) => x.id === p.ultimaConDado);
+  if (!f || f.raza !== j.raza || !enRecorrido(f) || f.rel! >= REL_ENTRADA || inmovil(p, f)) return null;
+  const desde = f.rel!;
+  const fin = extraPasoFirme(p, f, desde);
+  if (fin === desde) return null;
+  f.rel = fin;
+  j.ultimaFicha = f.id;
+  est(p, j.raza).casillas += fin - desde;
+  const { premios } = atacar(p, j.raza, loopIndex(j.raza, fin), f);
+  sincronizarFortalezas(p);
+  const mas = fin - desde;
+  registrar(p, `Paso Firme: la última ficha de los ${nombre(j.raza)} avanza ${mas === 1 ? "una casilla" : `${mas} casillas`} más.`, j.raza);
+  avisar(p, "¡Paso Firme!");
+  if (!premios.length) return null;
+  for (const valor of premios) p.bonos.push({ valor, motivo: "captura" });
+  // Si ningún premio se puede usar, entrarBono ya termina la tirada.
+  return entrarBono(p, "continuar");
+}
+
 function finTirada(p: Partida): Partida {
+  const conPaso = aplicarPasoFirme(p);
+  if (conPaso) return conPaso;
   if (p.esPar && !p.ganador) {
     p.fase = "tirar";
     p.dados = null;
@@ -1665,6 +1700,8 @@ function avanzarTurno(p: Partida): Partida {
   p.usados = [false, false];
   p.dadoExtra = null;
   p.usadoExtra = false;
+  p.pasoFirme = false;
+  p.ultimaConDado = null;
   p.esPar = false;
   p.paresSeguidos = 0;
   p.numeroPares = null;

@@ -1,6 +1,5 @@
 [
-  "Tu habilidad activa ahora late junto a tus dados cuando puedes usarla, para que no se te olvide antes de lanzar.",
-  "Cuando una habilidad vuelve a estar lista, el tablero te avisa.",
-  "Atajos de teclado: Espacio lanza los dados y E usa tu habilidad.",
-  "Agilidad Élfica: si el Refugio al que salta está lleno, la ficha se queda en la casilla libre más cercana."
+  "Paso Firme ahora se activa al terminar de mover: si algún dado sacó 1 o 2, tu última ficha movida avanza 2 casillas más (y come si cae sobre un rival).",
+  "Tu habilidad activa late junto a tus dados cuando puedes usarla, y el tablero te avisa cuando vuelve a estar lista.",
+  "Atajos de teclado: Espacio lanza los dados y E usa tu habilidad."
 ]
