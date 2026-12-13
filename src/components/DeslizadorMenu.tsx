@@ -92,7 +92,7 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
         {panel(
           -1,
           <>
-            <FondoCuenta ancho fijo escena="altar">
+            <FondoCuenta ancho fijo escena="altar" unido="derecha">
               <ContenidoAltar activo={lado === -1} />
             </FondoCuenta>
             <FlechaVolver lado="derecha" opacidad={opacidadVolverAltar} onClick={() => ir(0)} />
@@ -102,7 +102,7 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
         {panel(
           1,
           <>
-            <FondoCuenta ancho escena="logros">
+            <FondoCuenta ancho escena="logros" unido="izquierda">
               <ContenidoLogros activo={lado === 1} />
             </FondoCuenta>
             <FlechaVolver lado="izquierda" opacidad={opacidadVolverLogros} onClick={() => ir(0)} />

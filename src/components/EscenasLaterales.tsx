@@ -13,6 +13,27 @@ import { ParticleField } from "./ParticleField";
  */
 export type Escena = "altar" | "logros";
 
+/**
+ * Oscurece los bordes de la pantalla para enmarcarla. Los lados `unidos` (los que tocan otro
+ * panel del menú deslizable) se oscurecen muy poco, para que al deslizar no aparezca una franja
+ * negra en la unión de los dos paneles.
+ */
+export function Vineta({ unidos = [] }: { unidos?: ("izquierda" | "derecha")[] }) {
+  if (unidos.length === 0) {
+    return <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 140px 40px rgba(0,0,0,0.75)" }} />;
+  }
+  const lado = (l: "izquierda" | "derecha") => (unidos.includes(l) ? 0.14 : 0.72);
+  return (
+    <div
+      className="pointer-events-none absolute inset-0"
+      style={{
+        background: `linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.28) 9%, transparent 22%, transparent 76%, rgba(0,0,0,0.3) 90%, rgba(0,0,0,0.75) 100%),
+          linear-gradient(90deg, rgba(0,0,0,${lado("izquierda")}) 0%, rgba(0,0,0,${lado("izquierda") * 0.4}) 10%, transparent 24%, transparent 76%, rgba(0,0,0,${lado("derecha") * 0.4}) 90%, rgba(0,0,0,${lado("derecha")}) 100%)`,
+      }}
+    />
+  );
+}
+
 /** Cielo, estrellas y paisaje de uno de los lados. Va detrás del contenido. */
 export function FondoEscena({ escena }: { escena: Escena }) {
   const altar = escena === "altar";

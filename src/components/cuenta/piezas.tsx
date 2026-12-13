@@ -2,7 +2,7 @@
 import { motion } from "framer-motion";
 import { useId, useState, type ReactNode } from "react";
 import { StarField } from "../StarField";
-import { FondoEscena, type Escena } from "../EscenasLaterales";
+import { FondoEscena, Vineta, type Escena } from "../EscenasLaterales";
 import { urlFoto, useCuenta } from "../../game/cuenta";
 import type { RelacionAmistad } from "../../game/online/protocolo";
 import { audioManager } from "../../audio/audioManager";
@@ -221,6 +221,7 @@ export function FondoCuenta({
   ancho = false,
   fijo = false,
   escena,
+  unido,
 }: {
   children: ReactNode;
   esquina?: ReactNode;
@@ -229,6 +230,8 @@ export function FondoCuenta({
   fijo?: boolean;
   /** Uno de los lados del valle del Santuario (los paneles junto al menú), en lugar del fondo de la cuenta. */
   escena?: Escena;
+  /** El lado que toca el menú en el panel deslizable: ahí la viñeta casi no oscurece. */
+  unido?: "izquierda" | "derecha";
 }) {
   return (
     <div className="relative h-full w-full overflow-hidden bg-noise" style={{ background: "var(--color-void-deep)" }}>
@@ -243,7 +246,7 @@ export function FondoCuenta({
           <StarField count={40} />
         </>
       )}
-      <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 140px 40px rgba(0,0,0,0.75)" }} />
+      <Vineta unidos={unido ? [unido] : []} />
       {fijo ? (
         <div className="absolute inset-0 overflow-hidden">
           <div className={`relative mx-auto flex h-full w-full ${ancho ? "max-w-3xl" : "max-w-md"} flex-col items-center px-5 pb-4 pt-16 sm:pb-6 sm:pt-20 bajita:pb-3 bajita:pt-14`}>{children}</div>

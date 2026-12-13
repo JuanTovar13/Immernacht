@@ -3,6 +3,7 @@ import { useState } from "react";
 import { StarField } from "../components/StarField";
 import { SanctuaryScene } from "../components/SanctuaryScene";
 import { RuneCircle } from "../components/RuneCircle";
+import { Vineta } from "../components/EscenasLaterales";
 import { RaceTotem } from "../components/RaceTotem";
 import { Brazier } from "../components/Brazier";
 import { InfoModal } from "../components/InfoModal";
@@ -94,10 +95,8 @@ export function PreparationScreen() {
       <Brazier />
       <Brazier flip />
 
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{ boxShadow: "inset 0 0 140px 40px rgba(0,0,0,0.75)" }}
-      />
+      {/* Siempre va en el menú deslizable, con el Altar y los Logros a los lados: bordes suaves. */}
+      <Vineta unidos={["izquierda", "derecha"]} />
 
       <div className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-none">
       {/* Todo agrupado al centro con huecos fijos (antes se repartía hasta los bordes en celulares altos).
