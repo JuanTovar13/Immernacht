@@ -100,7 +100,7 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
       <div className="flex h-full w-full max-w-md flex-col items-center justify-center gap-5 text-center">
         <TituloDorado>Altar del Eclipse</TituloDorado>
         <div className="flex min-h-0 w-full flex-1 items-center justify-center" style={{ maxHeight: "13rem" }}>
-          <PortalAltar activo={false} />
+          <PortalAltar activo={false} visible={activo} />
         </div>
         <p className="text-sm text-[color:var(--color-parchment-dim)]">
           Ofrenda Esquirlas Lunares al Portal y recibe marcos, títulos y dados. Inicia sesión para ofrendar.
@@ -150,7 +150,11 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
           </div>
 
           <div className="flex min-h-0 w-full flex-1 items-center justify-center">
-            <PortalAltar activo={ofrendando} />
+            <PortalAltar
+              activo={ofrendando}
+              visible={activo}
+              agitado={!!altar && altar.piedad.sinLegendario + 1 >= SUAVE_LEGENDARIO}
+            />
           </div>
         </div>
 

@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from "react";
+import { soportaWebGL } from "./PanoramaValle";
+import type { Portal } from "../escena/portal";
 import { motion } from "framer-motion";
 import { StarField } from "./StarField";
 import { ParticleField } from "./ParticleField";
@@ -221,7 +224,71 @@ function Guardian({ escena, derecha = false }: { escena: Escena; derecha?: boole
  * eclipse en el centro y esquirlas en órbita. Con `activo` (mientras se ofrenda) todo se
  * acelera y brilla.
  */
-export function PortalAltar({ activo }: { activo: boolean }) {
+/**
+ * El Portal del Altar. Con WebGL se dibuja con PixiJS (remolino, polvo de luz, relámpagos al
+ * ofrendar…); sin WebGL, o si falla, con el dibujo SVG de siempre.
+ */
+export function PortalAltar({ activo, visible = true, agitado = false }: { activo: boolean; visible?: boolean; agitado?: boolean }) {
+  const [sinWebGL, setSinWebGL] = useState(() => !soportaWebGL());
+  if (sinWebGL) return <PortalAltarSVG activo={activo} />;
+  return <PortalVivo activo={activo} visible={visible} agitado={agitado} onFalla={() => setSinWebGL(true)} />;
+}
+
+function PortalVivo({ activo, visible, agitado, onFalla }: { activo: boolean; visible: boolean; agitado: boolean; onFalla: () => void }) {
+  const caja = useRef<HTMLDivElement>(null);
+  const portal = useRef<Portal | null>(null);
+  const estado = useRef({ activo, visible, agitado });
+  estado.current = { activo, visible, agitado };
+  const falla = useRef(onFalla);
+  falla.current = onFalla;
+
+  useEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    let vivo = true;
+    let lado = el.clientWidth;
+    import("../escena/portal")
+      .then(({ crearPortal }) => crearPortal(el, el.clientWidth || 200))
+      .then((p) => {
+        if (!vivo) return p.destruir();
+        portal.current = p;
+        p.activo(estado.current.activo);
+        p.agitado(estado.current.agitado);
+        p.visible(estado.current.visible);
+        el.style.opacity = "1";
+      })
+      .catch(() => vivo && falla.current());
+    const vigia = new ResizeObserver(() => {
+      if (!el.clientWidth || el.clientWidth === lado) return;
+      lado = el.clientWidth;
+      portal.current?.redimensionar(lado);
+    });
+    vigia.observe(el);
+    return () => {
+      vivo = false;
+      vigia.disconnect();
+      portal.current?.destruir();
+      portal.current = null;
+    };
+  }, []);
+
+  useEffect(() => portal.current?.activo(activo), [activo]);
+  useEffect(() => portal.current?.agitado(agitado), [agitado]);
+  useEffect(() => portal.current?.visible(visible), [visible]);
+
+  return (
+    <motion.div
+      className="relative aspect-square h-full max-h-56 min-h-20"
+      animate={activo ? { scale: [1, 1.04, 1] } : { scale: 1 }}
+      transition={activo ? { duration: 0.9, repeat: Infinity } : { duration: 0.4 }}
+    >
+      {/* El lienzo es 1,7 veces el Portal para que el resplandor no quede cortado. */}
+      <div ref={caja} className="pointer-events-none absolute -inset-[35%] transition-opacity duration-500" style={{ opacity: 0 }} aria-hidden />
+    </motion.div>
+  );
+}
+
+function PortalAltarSVG({ activo }: { activo: boolean }) {
   const giro = activo ? 3 : 40;
   return (
     <motion.div
