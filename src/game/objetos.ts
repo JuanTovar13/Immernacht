@@ -5,7 +5,7 @@
    Las ofrendas se tiran SIEMPRE en el servidor.
    ============================================================ */
 
-export type TipoObjeto = "marco" | "titulo" | "dado";
+export type TipoObjeto = "icono" | "emote" | "marco" | "dado" | "tarjeta" | "tablero" | "fichas";
 export type Rareza = "comun" | "raro" | "epico" | "legendario";
 
 export const RAREZAS: Rareza[] = ["comun", "raro", "epico", "legendario"];
@@ -17,18 +17,33 @@ export const INFO_RAREZA: Record<Rareza, { nombre: string; color: string; claro:
   legendario: { nombre: "Legendario", color: "#f2c94c", claro: "#fff0b8" },
 };
 
-export const INFO_TIPO: Record<TipoObjeto, { nombre: string; plural: string }> = {
-  marco: { nombre: "Marco", plural: "Marcos" },
-  titulo: { nombre: "Título", plural: "Títulos" },
-  dado: { nombre: "Dados", plural: "Dados" },
+/**
+ * Qué es cada tipo y dónde se ve:
+ * - icono, marco, emote (comunes y raros): foto de perfil, borde de la foto y emotes de la sala y la partida.
+ * - dado, tarjeta (épicos): aspecto de los dados y borde de la tarjeta del jugador en la sala de espera.
+ * - tablero, fichas (legendarios): el tablero solo lo ve quien lo tiene (también sin conexión);
+ *   las fichas las ven todos, aplicadas a la raza con la que juega quien las tiene.
+ */
+export const INFO_TIPO: Record<TipoObjeto, { nombre: string; plural: string; equipable: boolean }> = {
+  icono: { nombre: "Foto de perfil", plural: "Fotos", equipable: true },
+  marco: { nombre: "Borde de perfil", plural: "Bordes", equipable: true },
+  emote: { nombre: "Emote", plural: "Emotes", equipable: false },
+  dado: { nombre: "Dados", plural: "Dados", equipable: true },
+  tarjeta: { nombre: "Borde de tarjeta", plural: "Tarjetas", equipable: true },
+  tablero: { nombre: "Tablero", plural: "Tableros", equipable: true },
+  fichas: { nombre: "Fichas", plural: "Fichas", equipable: true },
 };
+export const TIPOS: TipoObjeto[] = ["icono", "marco", "emote", "dado", "tarjeta", "tablero", "fichas"];
+/** Los tipos que se equipan (uno de cada uno a la vez). Los emotes se usan todos los que se tengan. */
+export const TIPOS_EQUIPABLES = TIPOS.filter((t) => INFO_TIPO[t].equipable) as Exclude<TipoObjeto, "emote">[];
+export type TipoEquipable = Exclude<TipoObjeto, "emote">;
 
-/** Marco alrededor de la foto de perfil: un anillo con estos colores. */
+/** Anillo de colores alrededor de la foto de perfil, o borde de la tarjeta en la sala de espera. */
 export interface EstiloMarco {
   colores: string[];
-  /** Resplandor alrededor del anillo. */
+  /** Resplandor alrededor. */
   brillo?: boolean;
-  /** El anillo gira despacio. */
+  /** Los colores giran despacio. */
   giro?: boolean;
 }
 
@@ -40,22 +55,53 @@ export interface EstiloDado {
   brillo?: boolean;
 }
 
+/** Aspecto del tablero: el color del marco y una imagen de fondo bajo las casillas. */
+export interface EstiloTablero {
+  marco: string;
+  pista: string;
+  /** Imagen cuadrada que se ve bajo las casillas (public/altar/tableros). */
+  imagen: string;
+}
+
 interface Base {
   id: string;
   nombre: string;
   rareza: Rareza;
 }
+/**
+ * Los objetos con `imagen` usan arte de public/altar/… (ver ARTE-ALTAR.md). Mientras la imagen
+ * no exista se muestra un marcador con el nombre y el color de la rareza.
+ */
 export type Objeto =
+  | (Base & { tipo: "icono"; imagen: string })
+  | (Base & { tipo: "emote"; imagen: string })
   | (Base & { tipo: "marco"; marco: EstiloMarco })
-  | (Base & { tipo: "titulo" })
-  | (Base & { tipo: "dado"; dado: EstiloDado });
+  | (Base & { tipo: "dado"; dado: EstiloDado })
+  | (Base & { tipo: "tarjeta"; tarjeta: EstiloMarco })
+  | (Base & { tipo: "tablero"; tablero: EstiloTablero })
+  | (Base & { tipo: "fichas"; imagen: string });
 
+const icono = (id: string, nombre: string, rareza: Rareza): Objeto => ({ id, nombre, rareza, tipo: "icono", imagen: `/altar/iconos/${id}.png` });
+const emote = (id: string, nombre: string, rareza: Rareza): Objeto => ({ id, nombre, rareza, tipo: "emote", imagen: `/altar/emotes/${id}.png` });
 const marco = (id: string, nombre: string, rareza: Rareza, m: EstiloMarco): Objeto => ({ id, nombre, rareza, tipo: "marco", marco: m });
-const titulo = (id: string, nombre: string, rareza: Rareza): Objeto => ({ id, nombre, rareza, tipo: "titulo" });
 const dado = (id: string, nombre: string, rareza: Rareza, d: EstiloDado): Objeto => ({ id, nombre, rareza, tipo: "dado", dado: d });
+const tarjeta = (id: string, nombre: string, m: EstiloMarco): Objeto => ({ id, nombre, rareza: "epico", tipo: "tarjeta", tarjeta: m });
+const tablero = (id: string, nombre: string, t: Omit<EstiloTablero, "imagen">): Objeto => ({ id, nombre, rareza: "legendario", tipo: "tablero", tablero: { ...t, imagen: `/altar/tableros/${id}.png` } });
+const fichas = (id: string, nombre: string): Objeto => ({ id, nombre, rareza: "legendario", tipo: "fichas", imagen: `/altar/fichas/${id}.png` });
 
 export const OBJETOS: Objeto[] = [
-  // Marcos
+  // Fotos de perfil (comunes y raras)
+  icono("icono-luna", "Luna Creciente", "comun"),
+  icono("icono-antorcha", "Antorcha del Santuario", "comun"),
+  icono("icono-runa", "Runa Olvidada", "comun"),
+  icono("icono-cuervo", "Cuervo Nocturno", "comun"),
+  icono("icono-farol", "Farol del Peregrino", "comun"),
+  icono("icono-caballero", "Caballero de la Ciudadela", "raro"),
+  icono("icono-arquera", "Arquera del Bosque", "raro"),
+  icono("icono-herrero", "Herrero del Clan", "raro"),
+  icono("icono-nigromante", "Nigromante de la Bruma", "raro"),
+
+  // Bordes de la foto de perfil (comunes y raros)
   marco("marco-hierro", "Anillo de Hierro", "comun", { colores: ["#8a8f99", "#5b6069"] }),
   marco("marco-bronce", "Anillo de Bronce", "comun", { colores: ["#c98b5e", "#7a4a2a"] }),
   marco("marco-pergamino", "Pergamino Antiguo", "comun", { colores: ["#e9dcb8", "#a8946a"] }),
@@ -64,51 +110,71 @@ export const OBJETOS: Objeto[] = [
   marco("marco-bosque", "Bosque Ancestral", "raro", { colores: ["#3fb48b", "#c9e0a0", "#1f5c46"] }),
   marco("marco-forja", "Brasas de la Forja", "raro", { colores: ["#ffb35c", "#e0582a", "#7a3b12"] }),
   marco("marco-bruma", "Bruma Sepulcral", "raro", { colores: ["#d9566e", "#9a8fb0", "#3a1d2a"] }),
-  marco("marco-aurora", "Aurora Arcana", "epico", { colores: ["#b27fe8", "#8fb8e8", "#d9b8ff", "#6a3fa8"], brillo: true }),
-  marco("marco-luna-sangrienta", "Luna Sangrienta", "epico", { colores: ["#ff6b6b", "#c0182f", "#3a0a12", "#ff9a9a"], brillo: true }),
-  marco("marco-eclipse", "Eclipse Eterno", "legendario", { colores: ["#ffe9a8", "#f2c94c", "#1a1208", "#f2c94c"], brillo: true, giro: true }),
 
-  // Títulos
-  titulo("titulo-peregrino", "Peregrino del Eclipse", "comun"),
-  titulo("titulo-aprendiz", "Aprendiz de Runas", "comun"),
-  titulo("titulo-errante", "Errante del Santuario", "comun"),
-  titulo("titulo-antorchas", "Portador de Antorchas", "comun"),
-  titulo("titulo-vigia", "Vigía de la Noche", "comun"),
-  titulo("titulo-guardian", "Guardián de la Ciudadela", "raro"),
-  titulo("titulo-voz-bosque", "Voz del Bosque", "raro"),
-  titulo("titulo-martillo", "Martillo del Clan", "raro"),
-  titulo("titulo-heraldo", "Heraldo de la Bruma", "raro"),
-  titulo("titulo-cazador", "Cazador de Bestias", "raro"),
-  titulo("titulo-azote", "Azote de los Vivos", "epico"),
-  titulo("titulo-fortalezas", "Señor de las Fortalezas", "epico"),
-  titulo("titulo-domador", "Domador del Portal", "epico"),
-  titulo("titulo-elegido", "Elegido del Eclipse", "legendario"),
+  // Emotes (comunes y raros); además todos tienen los básicos de EMOTES_BASICOS
+  emote("emote-saludo", "Saludo del Peregrino", "comun"),
+  emote("emote-risa", "Carcajada", "comun"),
+  emote("emote-sorpresa", "¡¿Qué?!", "comun"),
+  emote("emote-llanto", "Lágrimas de Luna", "comun"),
+  emote("emote-enojo", "Furia", "comun"),
+  emote("emote-corona", "Rey del Tablero", "raro"),
+  emote("emote-calavera", "Te veo en la Bruma", "raro"),
+  emote("emote-martillo", "¡Al yunque!", "raro"),
+  emote("emote-eclipse", "El Eclipse llega", "raro"),
 
-  // Dados
-  dado("dado-hueso", "Dados de Hueso", "comun", { cara: "#efe6d2", punto: "#3a2e22" }),
-  dado("dado-ebano", "Dados de Ébano", "comun", { cara: "#2a2433", punto: "#f1ead8" }),
-  dado("dado-cristal", "Cristal Celeste", "raro", { cara: "#cfe6fb", punto: "#1d3d66" }),
-  dado("dado-ambar", "Ámbar Fósil", "raro", { cara: "#f3c07a", punto: "#5a2e08" }),
-  dado("dado-jade", "Jade del Bosque", "raro", { cara: "#bfe8d2", punto: "#14503a" }),
+  // Dados (épicos)
+  dado("dado-hueso", "Dados de Hueso", "epico", { cara: "#efe6d2", punto: "#3a2e22", borde: "#a8946a" }),
+  dado("dado-cristal", "Cristal Celeste", "epico", { cara: "#cfe6fb", punto: "#1d3d66", borde: "#8fc4f0", brillo: true }),
+  dado("dado-jade", "Jade del Bosque", "epico", { cara: "#bfe8d2", punto: "#14503a", borde: "#3fb48b", brillo: true }),
   dado("dado-obsidiana", "Obsidiana Rúnica", "epico", { cara: "#1b1426", punto: "#c9a0ff", borde: "#b27fe8", brillo: true }),
   dado("dado-sangre", "Sangre de Luna", "epico", { cara: "#5a0d1a", punto: "#ffc2c2", borde: "#ff6b6b", brillo: true }),
-  dado("dado-oro", "Oro del Eclipse", "legendario", { cara: "#f2d27a", punto: "#1a1208", borde: "#fff0b8", brillo: true }),
+  dado("dado-oro", "Oro del Eclipse", "epico", { cara: "#f2d27a", punto: "#1a1208", borde: "#fff0b8", brillo: true }),
+
+  // Bordes de la tarjeta en la sala de espera (épicos)
+  tarjeta("tarjeta-aurora", "Aurora Arcana", { colores: ["#b27fe8", "#8fb8e8", "#d9b8ff", "#6a3fa8"], brillo: true, giro: true }),
+  tarjeta("tarjeta-sangrienta", "Luna Sangrienta", { colores: ["#ff6b6b", "#c0182f", "#3a0a12", "#ff9a9a"], brillo: true, giro: true }),
+  tarjeta("tarjeta-bosque", "Raíces Vivas", { colores: ["#3fb48b", "#c9e0a0", "#1f5c46", "#8fe0b8"], brillo: true, giro: true }),
+  tarjeta("tarjeta-eclipse", "Eclipse Eterno", { colores: ["#ffe9a8", "#f2c94c", "#1a1208", "#f2c94c"], brillo: true, giro: true }),
+
+  // Tableros (legendarios): solo los ve quien los tiene
+  tablero("tablero-jade", "Santuario de Jade", { marco: "#3fb48b", pista: "#1d3b34" }),
+  tablero("tablero-nebulosa", "Nebulosa del Vacío", { marco: "#8fb8e8", pista: "#151a38" }),
+
+  // Fichas (legendarias): las ven todos, en la raza con la que juega quien las tiene
+  fichas("fichas-dinastia", "Dinastía de Jade"),
+  fichas("fichas-estelar", "Flota Estelar"),
+  fichas("fichas-laton", "Engranajes de Latón"),
 ];
 
 export const OBJETO_POR_ID: Record<string, Objeto> = Object.fromEntries(OBJETOS.map((o) => [o.id, o]));
 
-export const marcoDe = (id: string | null | undefined): EstiloMarco | null => {
+const deTipo = <T extends TipoObjeto>(id: string | null | undefined, tipo: T) => {
   const o = id ? OBJETO_POR_ID[id] : undefined;
-  return o?.tipo === "marco" ? o.marco : null;
+  return o?.tipo === tipo ? (o as Extract<Objeto, { tipo: T }>) : null;
 };
-export const tituloDe = (id: string | null | undefined): string | null => {
-  const o = id ? OBJETO_POR_ID[id] : undefined;
-  return o?.tipo === "titulo" ? o.nombre : null;
-};
-export const dadoDe = (id: string | null | undefined): EstiloDado | null => {
-  const o = id ? OBJETO_POR_ID[id] : undefined;
-  return o?.tipo === "dado" ? o.dado : null;
-};
+export const marcoDe = (id: string | null | undefined): EstiloMarco | null => deTipo(id, "marco")?.marco ?? null;
+export const iconoDe = (id: string | null | undefined): string | null => deTipo(id, "icono")?.imagen ?? null;
+export const dadoDe = (id: string | null | undefined): EstiloDado | null => deTipo(id, "dado")?.dado ?? null;
+export const tarjetaDe = (id: string | null | undefined): EstiloMarco | null => deTipo(id, "tarjeta")?.tarjeta ?? null;
+export const tableroDe = (id: string | null | undefined): EstiloTablero | null => deTipo(id, "tablero")?.tablero ?? null;
+export const fichasDe = (id: string | null | undefined): string | null => deTipo(id, "fichas")?.imagen ?? null;
+
+/* ---------------- Emotes ---------------- */
+
+/** Emotes que todos tienen, sin imagen: una frase corta en un globo. */
+export const EMOTES_BASICOS: { id: string; texto: string }[] = [
+  { id: "basico-bien", texto: "¡Bien jugado!" },
+  { id: "basico-suerte", texto: "¡Suerte!" },
+  { id: "basico-uy", texto: "¡Uy!" },
+  { id: "basico-gracias", texto: "Gracias" },
+];
+const ID_BASICOS = new Set(EMOTES_BASICOS.map((e) => e.id));
+
+/** Si alguien que tiene esos objetos puede usar ese emote. */
+export const puedeUsarEmote = (id: string, objetos: readonly string[]) => ID_BASICOS.has(id) || (deTipo(id, "emote") !== null && objetos.includes(id));
+
+/** Segundos mínimos entre dos emotes del mismo jugador. */
+export const ESPERA_EMOTE = 3;
 
 /* ---------------- Precios y probabilidades ---------------- */
 
@@ -174,11 +240,8 @@ export function objetoAlAzar(rareza: Rareza, azar: () => number): Objeto {
 
 /* ---------------- Lo que devuelve la API ---------------- */
 
-export interface Equipado {
-  marco: string | null;
-  titulo: string | null;
-  dado: string | null;
-}
+/** Lo equipado de cada tipo (id del objeto, o null). */
+export type Equipado = Record<TipoEquipable, string | null>;
 
 export interface EstadoAltar {
   esquirlas: number;

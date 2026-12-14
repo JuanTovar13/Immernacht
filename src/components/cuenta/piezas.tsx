@@ -7,7 +7,7 @@ import { PanoramaActivo } from "../../escena/contexto";
 import { urlFoto, useCuenta } from "../../game/cuenta";
 import type { RelacionAmistad } from "../../game/online/protocolo";
 import { audioManager } from "../../audio/audioManager";
-import { INFO_RAREZA, OBJETO_POR_ID, marcoDe, type EstiloMarco } from "../../game/objetos";
+import { iconoDe, marcoDe, type EstiloMarco } from "../../game/objetos";
 
 export const BOTON_PRINCIPAL =
   "rounded-sm border border-[color:var(--color-eclipse-gold)]/70 px-5 py-2.5 font-display text-sm tracking-wide text-[color:var(--color-eclipse-gold)] disabled:opacity-40";
@@ -28,34 +28,27 @@ export function Avatar({
   tam,
   borde,
   marco,
+  icono,
 }: {
   foto: string | null | undefined;
   nombre: string;
   tam: number;
   borde?: string;
-  /** Marco del Altar que lleva equipado (id del objeto): reemplaza al borde. */
+  /** Borde de perfil del Altar que lleva equipado (id del objeto): reemplaza al borde. */
   marco?: string | null;
+  /** Foto de perfil del Altar que lleva equipada (id del objeto): reemplaza a la foto. */
+  icono?: string | null;
 }) {
   const estilo = marcoDe(marco);
+  const imagen = iconoDe(icono) ?? foto;
   if (estilo) {
     return (
       <MarcoAnillo estilo={estilo} tam={tam}>
-        <FotoAvatar foto={foto} nombre={nombre} tam={tam - 2 * grosorMarco(tam)} />
+        <FotoAvatar foto={imagen} nombre={nombre} tam={tam - 2 * grosorMarco(tam)} />
       </MarcoAnillo>
     );
   }
-  return <FotoAvatar foto={foto} nombre={nombre} tam={tam} borde={borde} />;
-}
-
-/** Título del Altar que lleva equipado, en el color de su rareza (nada si no lleva). */
-export function TituloEquipado({ id, className = "" }: { id: string | null | undefined; className?: string }) {
-  const o = id ? OBJETO_POR_ID[id] : undefined;
-  if (o?.tipo !== "titulo") return null;
-  return (
-    <p className={`font-display text-[11px] tracking-wide ${className}`} style={{ color: INFO_RAREZA[o.rareza].claro, textShadow: `0 0 8px ${INFO_RAREZA[o.rareza].color}` }}>
-      {o.nombre}
-    </p>
-  );
+  return <FotoAvatar foto={imagen} nombre={nombre} tam={tam} borde={borde} />;
 }
 
 /** Grosor del anillo de un marco para una foto de ese tamaño. */
@@ -80,7 +73,8 @@ export function MarcoAnillo({ estilo, tam, children }: { estilo: EstiloMarco; ta
 
 function FotoAvatar({ foto, nombre, tam, borde }: { foto: string | null | undefined; nombre: string; tam: number; borde?: string }) {
   const [rota, setRota] = useState<string | null>(null);
-  const src = urlFoto(foto);
+  // Las fotos del Altar están en la app (public/altar); las demás, en el servidor.
+  const src = foto?.startsWith("/altar/") ? foto : urlFoto(foto);
   const estilo = { width: tam, height: tam, border: borde ? `2px solid ${borde}` : "1px solid rgba(255,255,255,0.15)" };
   if (src && rota !== src) {
     return <img src={src} alt="" referrerPolicy="no-referrer" className="shrink-0 rounded-full object-cover" style={estilo} onError={() => setRota(src)} />;

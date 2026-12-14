@@ -14,6 +14,11 @@ import { habilidadPreferida, useHabilidadesElegidas } from "../game/habilidadesE
 import { useCuenta } from "../game/cuenta";
 import { InterruptorBot, InterruptorHabilidades } from "../components/InterruptorBot";
 import { IcBot, IcCorona, IcJugador, IcOjo } from "../components/Iconos";
+import { BotonEmotes, GloboEmote } from "../components/Emotes";
+import { BordeTarjeta } from "../components/cuenta/ArteAltar";
+import { Avatar } from "../components/cuenta/piezas";
+import { tarjetaDe } from "../game/objetos";
+import type { PerfilBreve } from "../game/online/protocolo";
 
 /** Código que llegó en el enlace (?sala=ABCD), si lo hay. */
 let codigoDelEnlace: string | null = null;
@@ -339,6 +344,8 @@ function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: b
                 asiento={a}
                 mio={ocupante === jugadorId}
                 nombre={ocupante ? nombreDe(ocupante) : ""}
+                ocupante={ocupante}
+                perfil={ocupante ? sala.jugadores.find((j) => j.id === ocupante)?.perfil : undefined}
                 anfitrion={!!ocupante && ocupante === sala.anfitrion}
                 conectado={!ocupante || !!sala.jugadores.find((j) => j.id === ocupante)?.conectado}
                 listo={!!ocupante && listos.includes(ocupante)}
@@ -392,9 +399,12 @@ function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: b
           >
             {estoyListo ? "✓ LISTO" : "NO LISTO"}
           </motion.button>
-          <p className="text-center text-sm text-[color:var(--color-parchment-dim)]">
-            {listosConectados}/{conectados.length} listos
-          </p>
+          <div className="flex items-center justify-center gap-3">
+            <p className="text-center text-sm text-[color:var(--color-parchment-dim)]">
+              {listosConectados}/{conectados.length} listos
+            </p>
+            <BotonEmotes />
+          </div>
           {enEspera && (
             <p className="text-center text-xs text-emerald-200">
               La partida empieza en <span className="font-display text-base">{cuenta}</span> s
@@ -504,7 +514,8 @@ function ListaJugadores({
           const raza = razaDe(j.id);
           const puedeSacar = soyAnfitrion && j.id !== yo;
           return (
-            <li key={j.id} className="flex min-h-11 items-center gap-2.5 px-3 py-1.5 text-sm">
+            <li key={j.id} className="relative flex min-h-11 items-center gap-2.5 px-3 py-1.5 text-sm">
+              {!raza && <GloboEmote jugadorId={j.id} tam={36} className="absolute -top-3 right-24" />}
               <span
                 className="h-2 w-2 shrink-0 rounded-full"
                 style={{ background: j.conectado ? "#34d399" : "rgba(255,255,255,0.25)" }}
@@ -567,6 +578,8 @@ function AsientoCard({
   asiento,
   mio,
   nombre,
+  ocupante,
+  perfil,
   anfitrion,
   conectado,
   listo,
@@ -585,6 +598,9 @@ function AsientoCard({
   asiento: Asiento;
   mio: boolean;
   nombre: string;
+  /** Jugador que ocupa el asiento (para sus emotes) y lo que lleva equipado del Altar. */
+  ocupante: string | null;
+  perfil?: PerfilBreve;
   /** Quien ocupa el asiento es el dueño de la sala. */
   anfitrion: boolean;
   conectado: boolean;
@@ -617,11 +633,13 @@ function AsientoCard({
   const iconoEtiqueta =
     asiento.tipo === "humano" ? (anfitrion ? <IcCorona className="text-[color:var(--color-eclipse-gold)]" titulo="Anfitrión" /> : <IcJugador />) : asiento.tipo === "ia" ? <IcBot /> : null;
 
-  return (
+  // Borde de tarjeta del Altar (épico): reemplaza al borde del color de la raza.
+  const borde = asiento.tipo === "humano" ? tarjetaDe(perfil?.tarjeta) : null;
+  const tarjeta = (
     <div
-      className={`group relative flex flex-col items-center gap-2 rounded-md border px-3 py-4 transition-[box-shadow,background,transform] duration-300 ${elegible ? "hover:-translate-y-0.5" : ""}`}
+      className={`group relative flex h-full flex-col items-center gap-2 rounded-md border px-3 py-4 transition-[box-shadow,background,transform] duration-300 ${elegible ? "hover:-translate-y-0.5" : ""}`}
       style={{
-        borderColor: cerrado ? "rgba(255,255,255,0.1)" : mio || listo ? COLOR_TABLERO[raza].claro : `color-mix(in srgb, ${color} 55%, transparent)`,
+        borderColor: borde ? "transparent" : cerrado ? "rgba(255,255,255,0.1)" : mio || listo ? COLOR_TABLERO[raza].claro : `color-mix(in srgb, ${color} 55%, transparent)`,
         background: cerrado
           ? "rgba(255,255,255,0.02)"
           : `linear-gradient(180deg, color-mix(in srgb, ${color} ${listo ? 42 : mio ? 30 : 16}%, transparent), rgba(5,7,15,0.4))`,
@@ -653,7 +671,11 @@ function AsientoCard({
       <span className="pointer-events-none font-display text-sm tracking-wide" style={{ color }}>
         {RAZAS[raza].nombre}
       </span>
-      <span className="pointer-events-none inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/15 px-3 py-0.5 text-[11px] text-[color:var(--color-parchment-dim)]">{iconoEtiqueta}<span className="truncate">{etiqueta}</span></span>
+      <GloboEmote jugadorId={ocupante} tam={44} className="absolute left-1/2 top-1 -translate-x-1/2" />
+      <span className="pointer-events-none inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/15 px-3 py-0.5 text-[11px] text-[color:var(--color-parchment-dim)]">
+        {perfil && asiento.tipo === "humano" ? <Avatar foto={perfil.foto} icono={perfil.icono} marco={perfil.marco} nombre={nombre} tam={18} /> : iconoEtiqueta}
+        <span className="truncate">{etiqueta}</span>
+      </span>
       {conHabilidades && (asiento.tipo === "humano" || asiento.tipo === "ia") && (
         <SelectorHabilidad
           raza={raza}
@@ -708,6 +730,13 @@ function AsientoCard({
       )}
       {propuesta === "recibida" && <span className="text-[10px] text-emerald-300">Te propone un intercambio</span>}
     </div>
+  );
+  return borde ? (
+    <BordeTarjeta estilo={borde} redondeo={7}>
+      {tarjeta}
+    </BordeTarjeta>
+  ) : (
+    tarjeta
   );
 }
 

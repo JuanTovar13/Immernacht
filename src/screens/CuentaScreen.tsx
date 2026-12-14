@@ -7,7 +7,6 @@ import { compartirEnlace } from "../game/portapapeles";
 import { audioManager } from "../audio/audioManager";
 import {
   Avatar,
-  TituloEquipado,
   BOTON_PRINCIPAL,
   BOTON_SECUNDARIO,
   BotonVolverEsquina,
@@ -234,12 +233,11 @@ function MiTarjeta() {
   if (!usuario) return null;
   return (
     <div className="flex items-center gap-3 rounded-md border border-white/10 bg-black/25 px-4 py-3">
-      <Avatar foto={usuario.foto} marco={usuario.marco} nombre={usuario.nombre} tam={56} borde="color-mix(in srgb, var(--color-eclipse-gold) 60%, transparent)" />
+      <Avatar foto={usuario.foto} marco={usuario.marco} icono={usuario.icono} nombre={usuario.nombre} tam={56} borde="color-mix(in srgb, var(--color-eclipse-gold) 60%, transparent)" />
       {/* El nombre arriba y los botones debajo: así el nombre no se queda sin espacio en pantallas estrechas. */}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="min-w-0">
           <p className="truncate font-display text-base text-[color:var(--color-parchment)]">{usuario.nombre}</p>
-          <TituloEquipado id={usuario.titulo} className="truncate" />
           {usuario.lema && <p className="truncate text-[11px] italic text-[color:var(--color-parchment-dim)]">“{usuario.lema}”</p>}
         </div>
         <div className="flex gap-2">
@@ -289,7 +287,7 @@ function FilaPersona({ p, onVer, children }: { p: PerfilBreve; onVer: () => void
         }}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <Avatar foto={p.foto} marco={p.marco} nombre={p.nombre} tam={34} />
+        <Avatar foto={p.foto} marco={p.marco} icono={p.icono} nombre={p.nombre} tam={34} />
         <span className="truncate text-sm text-[color:var(--color-parchment)]">{p.nombre}</span>
       </button>
       {children}
@@ -574,7 +572,7 @@ function VistaPodio({ id, onCerrar, onVerPerfil }: { id: string; onCerrar: () =>
           >
             <span className="text-xs text-[color:var(--color-muted)]">{i + 1}</span>
             <span className="flex min-w-0 items-center gap-2">
-              <Avatar foto={f.foto} marco={f.marco} nombre={f.nombre} tam={24} />
+              <Avatar foto={f.foto} marco={f.marco} icono={f.icono} nombre={f.nombre} tam={24} />
               <span className="truncate text-[color:var(--color-parchment)]">{f.nombre}</span>
             </span>
             <span className="text-right font-display text-[color:var(--color-eclipse-gold)]">{f.victorias}</span>
@@ -621,7 +619,7 @@ function Escalon({ fila, puesto, soyYo, retraso }: { fila: FilaPodio; puesto: nu
       transition={{ duration: 0.5, delay: 0.15 * retraso }}
     >
       {puesto === 0 && <IcCorona tam={20} className="text-[color:var(--color-eclipse-gold)]" />}
-      <Avatar foto={fila.foto} marco={fila.marco} nombre={fila.nombre} tam={puesto === 0 ? 52 : 42} borde={m.color} />
+      <Avatar foto={fila.foto} marco={fila.marco} icono={fila.icono} nombre={fila.nombre} tam={puesto === 0 ? 52 : 42} borde={m.color} />
       <span className="max-w-full truncate text-xs" style={{ color: soyYo ? "var(--color-eclipse-gold)" : "var(--color-parchment)" }}>
         {fila.nombre}
       </span>

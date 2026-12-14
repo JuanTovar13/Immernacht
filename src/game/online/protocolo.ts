@@ -18,6 +18,8 @@ export interface JugadorSala {
   id: string;
   nombre: string;
   conectado: boolean;
+  /** Lo que lleva equipado del Altar (si entró con su cuenta): foto, bordes, dados y fichas. */
+  perfil?: PerfilBreve;
 }
 
 /** Lo que todos ven de la sala. */
@@ -99,6 +101,8 @@ export type MensajeCliente =
   /** Tras la victoria: la sala vuelve a la selección de razas. */
   | { t: "volverASala" }
   | { t: "accion"; accion: AccionJuego }
+  /** Un emote (básico o del Altar) que ven todos sobre su tarjeta unos segundos. */
+  | { t: "emote"; id: string }
   | { t: "salir" };
 
 /** Del servidor al jugador. */
@@ -108,7 +112,9 @@ export type MensajeServidor =
   /** Con qué id juega en esta sala (otro si su cuenta ya estaba en ella desde otro dispositivo). */
   | { t: "identidad"; jugadorId: string }
   /** Solo a quien la ganó: esquirlas y logros de la partida que terminó. */
-  | { t: "recompensa"; recompensa: Recompensa };
+  | { t: "recompensa"; recompensa: Recompensa }
+  /** Alguien de la sala mandó un emote. */
+  | { t: "emote"; jugadorId: string; id: string };
 
 /**
  * "ya-empezo": hay una partida en curso (se puede volver a entrar como espectador).
@@ -132,9 +138,13 @@ export interface PerfilBreve {
   nombre: string;
   foto: string | null;
   /** Objetos del Altar que lleva equipados (ids del catálogo de objetos.ts). */
+  icono?: string | null;
   marco?: string | null;
-  titulo?: string | null;
   dado?: string | null;
+  /** Borde de su tarjeta en la sala de espera. */
+  tarjeta?: string | null;
+  /** Aspecto de fichas: lo ven todos, en la raza con la que juega. */
+  fichas?: string | null;
 }
 
 /** La cuenta propia. */

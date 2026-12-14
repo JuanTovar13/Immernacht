@@ -220,7 +220,7 @@ function validarClave(clave: unknown): string {
  * Todos tienen la foto predeterminada (la dibuja la app cuando `foto` es null): ni la de Google
  * ni una subida desde la galería. Las demás fotos de perfil se conseguirán canjeando esquirlas.
  */
-const BREVE_SQL = (u: string) => `${u}.id AS id, ${u}.nombre AS nombre, NULL AS foto, ${u}.marco AS marco, ${u}.titulo AS titulo, ${u}.dado AS dado`;
+const BREVE_SQL = (u: string) => `${u}.id AS id, ${u}.nombre AS nombre, NULL AS foto, ${u}.icono AS icono, ${u}.marco AS marco, ${u}.dado AS dado, ${u}.tarjeta AS tarjeta, ${u}.fichas AS fichas`;
 
 const razaValida = (r: unknown): RazaId | null => (ORDEN_RAZAS as readonly unknown[]).includes(r) ? (r as RazaId) : null;
 
@@ -230,7 +230,7 @@ async function usuarioPorId(db: D1Database, id: string): Promise<Usuario | null>
     .bind(id)
     .first<PerfilBreve & { lema: string | null; raza: string | null; usuario: string | null; esquirlas: number }>();
   if (!f) return null;
-  return { id: f.id, nombre: f.nombre, foto: f.foto, marco: f.marco, titulo: f.titulo, dado: f.dado, lema: f.lema, raza: razaValida(f.raza), usuario: f.usuario, fotoPropia: false, esquirlas: f.esquirlas ?? 0 };
+  return { id: f.id, nombre: f.nombre, foto: f.foto, icono: f.icono, marco: f.marco, dado: f.dado, tarjeta: f.tarjeta, fichas: f.fichas, lema: f.lema, raza: razaValida(f.raza), usuario: f.usuario, fotoPropia: false, esquirlas: f.esquirlas ?? 0 };
 }
 
 async function relacion(db: D1Database, yo: string | null, otro: string): Promise<RelacionAmistad> {

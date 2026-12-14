@@ -22,7 +22,9 @@ import {
   type EstadoAltar,
   type Piedad,
   type ResultadoOfrenda,
-  type TipoObjeto,
+  TIPOS_EQUIPABLES,
+  type Equipado,
+  type TipoEquipable,
 } from "../../src/game/objetos";
 import { ErrorApi } from "./cuentas";
 
@@ -38,18 +40,26 @@ interface FilaAltar {
   ecos: number;
   sin_epico: number;
   sin_legendario: number;
+  icono: string | null;
   marco: string | null;
-  titulo: string | null;
   dado: string | null;
+  tarjeta: string | null;
+  tablero: string | null;
+  fichas: string | null;
 }
 
 async function filaDe(db: D1Database, yo: string): Promise<FilaAltar> {
   const f = await db
-    .prepare("SELECT esquirlas, ecos, sin_epico, sin_legendario, marco, titulo, dado FROM usuarios WHERE id = ?")
+    .prepare("SELECT esquirlas, ecos, sin_epico, sin_legendario, icono, marco, dado, tarjeta, tablero, fichas FROM usuarios WHERE id = ?")
     .bind(yo)
     .first<FilaAltar>();
   if (!f) throw new ErrorApi(401, "Inicia sesión de nuevo.");
   return f;
+}
+
+/** Los emotes del Altar que tiene una cuenta. */
+export async function emotesDe(db: D1Database, yo: string): Promise<string[]> {
+  return (await objetosDe(db, yo)).filter((id) => OBJETO_POR_ID[id]?.tipo === "emote");
 }
 
 async function objetosDe(db: D1Database, yo: string): Promise<string[]> {
@@ -65,12 +75,10 @@ export async function estadoAltar(db: D1Database, yo: string): Promise<EstadoAlt
     ecos: f.ecos ?? 0,
     piedad: { sinEpico: f.sin_epico ?? 0, sinLegendario: f.sin_legendario ?? 0 },
     objetos,
-    equipado: { marco: f.marco, titulo: f.titulo, dado: f.dado },
+    equipado: Object.fromEntries(TIPOS_EQUIPABLES.map((t) => [t, f[t] ?? null])) as Equipado,
   };
 }
 
-/** Columna de usuarios donde se guarda lo equipado de cada tipo. */
-const COLUMNA: Record<TipoObjeto, "marco" | "titulo" | "dado"> = { marco: "marco", titulo: "titulo", dado: "dado" };
 
 async function ofrendar(db: D1Database, yo: string, cantidad: 1 | 10): Promise<{ resultados: ResultadoOfrenda[]; estado: EstadoAltar }> {
   const precio = cantidad === 10 ? PRECIO_DIEZ : PRECIO_OFRENDA;
@@ -134,14 +142,15 @@ async function canjear(db: D1Database, yo: string, id: string): Promise<EstadoAl
 }
 
 async function equipar(db: D1Database, yo: string, tipo: unknown, id: unknown): Promise<EstadoAltar> {
-  if (tipo !== "marco" && tipo !== "titulo" && tipo !== "dado") throw new ErrorApi(400, "Tipo de objeto no válido.");
+  if (!(TIPOS_EQUIPABLES as unknown[]).includes(tipo)) throw new ErrorApi(400, "Tipo de objeto no válido.");
   if (id !== null) {
     const o = typeof id === "string" ? OBJETO_POR_ID[id] : undefined;
     if (!o || o.tipo !== tipo) throw new ErrorApi(400, "Ese objeto no es de ese tipo.");
     const lo = await db.prepare("SELECT 1 AS x FROM objetos WHERE usuario_id = ? AND objeto = ?").bind(yo, o.id).first();
     if (!lo) throw new ErrorApi(403, "Todavía no tienes ese objeto.");
   }
-  await db.prepare(`UPDATE usuarios SET ${COLUMNA[tipo]} = ? WHERE id = ?`).bind(id, yo).run();
+  // La columna se llama igual que el tipo (y el tipo ya se comprobó contra la lista fija).
+  await db.prepare(`UPDATE usuarios SET ${tipo as TipoEquipable} = ? WHERE id = ?`).bind(id, yo).run();
   return estadoAltar(db, yo);
 }
 

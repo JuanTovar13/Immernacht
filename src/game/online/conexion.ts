@@ -58,6 +58,8 @@ interface OnlineState {
   salaGuardada: string | null;
   /** Sala que tiene una partida en curso: se ofrece entrar a mirarla. */
   partidaEnCurso: string | null;
+  /** Emote que mostró cada jugador hace poco (`n` cambia con cada uno, para repetir la animación). */
+  emotes: Record<string, { id: string; n: number }>;
   setNombre: (n: string) => void;
   crearSala: () => Promise<void>;
   /** `espectar`: entrar aunque haya una partida en curso, para mirarla. */
@@ -118,6 +120,16 @@ export const useOnline = create<OnlineState>((set, get) => {
         if (msg.sala.partida && msg.sala.partida.fase !== "fin" && useCuenta.getState().recompensa) useCuenta.getState().recibirRecompensa(null);
         set({ sala: msg.sala });
         sincronizarPartida(msg.sala, get().jugadorId);
+      } else if (msg.t === "emote") {
+        const n = Date.now();
+        set({ emotes: { ...get().emotes, [msg.jugadorId]: { id: msg.id, n } } });
+        setTimeout(() => {
+          const actual = get().emotes[msg.jugadorId];
+          if (actual?.n !== n) return;
+          const resto = { ...get().emotes };
+          delete resto[msg.jugadorId];
+          set({ emotes: resto });
+        }, 3500);
       } else if (msg.t === "recompensa") {
         useCuenta.getState().recibirRecompensa(msg.recompensa);
       } else if (msg.t === "error") {
@@ -160,6 +172,7 @@ export const useOnline = create<OnlineState>((set, get) => {
     nombre: leer(CLAVE_NOMBRE) ?? "",
     salaGuardada: leer(CLAVE_SALA),
     partidaEnCurso: null,
+    emotes: {},
     setNombre: (n) => {
       escribir(CLAVE_NOMBRE, n);
       set({ nombre: n });

@@ -6,7 +6,6 @@ import { ORDEN_RAZAS, RAZAS, type RazaId } from "../game/types";
 import { audioManager } from "../audio/audioManager";
 import {
   Avatar,
-  TituloEquipado,
   BOTON_PRINCIPAL,
   BOTON_SECUNDARIO,
   BotonVolverEsquina,
@@ -108,8 +107,7 @@ export function PerfilScreen() {
       <ErrorCuenta />
 
       <div className="flex w-full flex-col items-center gap-2">
-        <Avatar foto={usuario.foto} marco={usuario.marco} nombre={usuario.nombre} tam={104} borde="color-mix(in srgb, var(--color-eclipse-gold) 60%, transparent)" />
-        <TituloEquipado id={usuario.titulo} />
+        <Avatar foto={usuario.foto} marco={usuario.marco} icono={usuario.icono} nombre={usuario.nombre} tam={104} borde="color-mix(in srgb, var(--color-eclipse-gold) 60%, transparent)" />
         {usuario.usuario && <p className="text-[11px] text-[color:var(--color-muted)]">Usuario: @{usuario.usuario}</p>}
       </div>
 

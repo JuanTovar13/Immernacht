@@ -32,7 +32,11 @@ import { elegirAccion } from "../game/digital/bot";
 import { audioManager } from "../audio/audioManager";
 import { useAjustes } from "../game/ajustes";
 import { useOnline } from "../game/online/conexion";
-import { dadoDe } from "../game/objetos";
+import type { Asiento } from "../game/online/protocolo";
+import { dadoDe, fichasDe as imagenFichasDe, tableroDe } from "../game/objetos";
+import { useCuenta } from "../game/cuenta";
+import { useImagenesListas } from "../components/cuenta/ArteAltar";
+import { BotonEmotes, GloboEmote } from "../components/Emotes";
 import { calcularHitos, type HitoFinal } from "../game/digital/hitos";
 import { COLOR_DEBILITADO, IconoDebilitado } from "../components/digital/IconoDebilitado";
 import { IconoHabilidad } from "../components/habilidades/IconoHabilidad";
@@ -127,7 +131,7 @@ export function DigitalGameScreen() {
       const cuenta = perfiles[h.raza];
       const ia = partida.jugadores.find((j) => j.raza === h.raza)?.tipo === "ia";
       const nombre = cuenta?.nombre ?? nombres[h.raza]?.replace(" (desconectado)", "") ?? (enLinea && ia ? "Máquina" : RAZAS[h.raza].nombre);
-      return { ...h, nombre, foto: cuenta?.foto ?? null, marco: cuenta?.marco ?? null, cuentaId: cuenta?.id ?? null };
+      return { ...h, nombre, foto: cuenta?.foto ?? null, marco: cuenta?.marco ?? null, icono: cuenta?.icono ?? null, cuentaId: cuenta?.id ?? null };
     });
     const t = setTimeout(() => partidaTerminada(g, enLinea ? "online" : "digital", derrota, hitos), 1800);
     return () => clearTimeout(t);
@@ -186,6 +190,12 @@ export function DigitalGameScreen() {
   const botPor = enLinea ? botOnline : null;
   /** En línea: lo que le queda al jugador de turno para su jugada (lo manda el servidor con cada estado). */
   const salaOnline = useOnline((s) => s.sala);
+  const sesionIniciada = useCuenta((s) => !!s.usuario);
+  const altarPropio = useCuenta((s) => s.altar);
+  const cargarAltar = useCuenta((s) => s.cargarAltar);
+  useEffect(() => {
+    if (sesionIniciada && !altarPropio) void cargarAltar();
+  }, [sesionIniciada, altarPropio, cargarAltar]);
   const jugadaRestante = enLinea ? (salaOnline?.jugadaRestante ?? null) : null;
   /** Un bot juega este turno en lugar del jugador. */
   const turnoTomado = !!jugador && jugador.tipo === "humano" && botPor === jugador.raza;
@@ -340,6 +350,17 @@ export function DigitalGameScreen() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [ultimoLog]);
 
+  // Aspectos del Altar (antes de salir si no hay partida: usa un hook).
+  const miTablero = tableroDe(altarPropio?.equipado.tablero);
+  const fichasPorRaza: Partial<Record<RazaId, string>> = {};
+  if (enLinea) {
+    for (const j of partida?.jugadores ?? []) {
+      const src = imagenFichasDe(salaOnline?.perfiles?.[j.raza]?.fichas);
+      if (src) fichasPorRaza[j.raza] = src;
+    }
+  }
+  const imagenesListas = useImagenesListas([miTablero?.imagen, ...Object.values(fichasPorRaza)]);
+
   if (!partida || !jugador) return null;
 
   const raza = jugador.raza;
@@ -413,6 +434,11 @@ export function DigitalGameScreen() {
   /** Sin conexión: los dados de cada raza en las franjas de arriba y abajo del tablero. */
   /** En línea: los dados del Altar que lleva equipados quien hizo la última tirada. */
   const estiloDados = enLinea ? dadoDe(salaOnline?.perfiles?.[partida.ultimaTirada?.raza ?? raza]?.dado) : null;
+  // Aspectos del Altar: el tablero es el de quien mira (también sin conexión); las fichas, las
+  // de quien juega cada raza (solo en línea). Solo se usan cuando su imagen ya cargó.
+  const aspectoFichas = Object.fromEntries(Object.entries(fichasPorRaza).filter(([, src]) => imagenesListas.has(src!))) as Partial<Record<RazaId, string>>;
+  const aspectoTablero = miTablero && imagenesListas.has(miTablero.imagen) ? miTablero : null;
+
   const jugadoresDados = partida.jugadores.map((j) => ({
     raza: j.raza,
     dados: dadosDe(j.raza),
@@ -486,6 +512,8 @@ export function DigitalGameScreen() {
       >
         <IconoSalida />
       </button>
+      {/* Emotes de la partida en línea, junto al botón de salir */}
+      {enLinea && <BotonEmotes className="absolute left-14 top-3 z-40 h-9 w-9 rounded-sm sm:left-[4.75rem] sm:top-5 sm:h-11 sm:w-11" />}
 
       {espectador && (
         <div className="pointer-events-none absolute left-1/2 top-3 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[11px] tracking-wide text-[color:var(--color-parchment-dim)] sm:top-5 sm:px-4 sm:py-1.5 sm:text-xs">
@@ -513,6 +541,8 @@ export function DigitalGameScreen() {
             {!enLinea && <FranjaDados lado="arriba" jugadores={jugadoresDados} onTirar={lanzar} />}
           <div className="relative" style={{ width: "var(--lado)", height: "var(--lado)" }}>
             <Board
+              aspectoTablero={aspectoTablero}
+              aspectoFichas={aspectoFichas}
               fichas={partida.fichas}
               razasEnJuego={partida.jugadores.map((j) => j.raza)}
               turno={raza}
@@ -541,6 +571,7 @@ export function DigitalGameScreen() {
               }}
             />
             <AtmosferaGlobal id={partida.global?.id ?? null} />
+            {enLinea && salaOnline && <EmotesTablero razas={partida.jugadores.map((j) => j.raza)} giro={giro} asientos={salaOnline.asientos} />}
             <AvisoCentral aviso={avisoActual} />
           </div>
             {!enLinea && <FranjaDados lado="abajo" jugadores={jugadoresDados} onTirar={lanzar} />}
@@ -868,6 +899,22 @@ function AvisoCentral({ aviso }: { aviso?: AvisoTablero }) {
  * esquina que su base en el tablero (con el giro de la vista), así que el
  * turno pasa en sentido antihorario igual que en el tablero.
  */
+/** Emote de cada jugador en línea, en la esquina del tablero donde está su base. */
+function EmotesTablero({ razas, giro, asientos }: { razas: RazaId[]; giro: number; asientos: Record<RazaId, Asiento> }) {
+  // Esquina en sentido horario desde arriba a la izquierda (igual que en OrdenTurnos).
+  const posicion = ["left-[4%] top-[4%]", "right-[4%] top-[4%]", "right-[4%] bottom-[4%]", "left-[4%] bottom-[4%]"];
+  return (
+    <>
+      {razas.map((r) => {
+        const a = asientos[r];
+        if (a.tipo !== "humano") return null;
+        const esquina = ((((4 - CUARTO[r]) % 4) + Math.round(giro / 90)) % 4 + 4) % 4;
+        return <GloboEmote key={r} jugadorId={a.jugadorId} tam={56} className={`absolute ${posicion[esquina]}`} />;
+      })}
+    </>
+  );
+}
+
 function OrdenTurnos({ razas, activa, giro }: { razas: RazaId[]; activa: RazaId; giro: number }) {
   // Esquina en sentido horario desde arriba a la izquierda: 0 ↖, 1 ↗, 2 ↘, 3 ↙.
   const esquina = (r: RazaId) => ((((4 - CUARTO[r]) % 4) + Math.round(giro / 90)) % 4 + 4) % 4;

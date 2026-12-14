@@ -8,7 +8,7 @@ import { SERVIDOR } from "./online/servidor";
 import type { GrupoResumen, ListaAmigos, PerfilPublico, PodioGrupo, RelacionAmistad, Usuario } from "./online/protocolo";
 import type { RazaId } from "./types";
 import type { EstadoLogros, Recompensa } from "./logros";
-import type { EstadoAltar, ResultadoOfrenda, TipoObjeto } from "./objetos";
+import type { EstadoAltar, ResultadoOfrenda, TipoEquipable } from "./objetos";
 
 /** ID de cliente OAuth de Google. Sin él, el botón de iniciar sesión no aparece. */
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? "";
@@ -82,7 +82,7 @@ interface CuentaState {
   /** Ofrenda 1 o 10 veces; devuelve lo que salió (null si falló). */
   ofrendar: (cantidad: 1 | 10) => Promise<ResultadoOfrenda[] | null>;
   canjear: (id: string) => Promise<boolean>;
-  equipar: (tipo: TipoObjeto, id: string | null) => Promise<void>;
+  equipar: (tipo: TipoEquipable, id: string | null) => Promise<void>;
   cargar: () => Promise<void>;
   entrarConGoogle: (credencial: string) => Promise<void>;
   entrarConClave: (usuario: string, clave: string) => Promise<boolean>;

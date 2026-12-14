@@ -19,14 +19,14 @@ import {
   TOPE_EPICO,
   TOPE_LEGENDARIO,
   probabilidadLegendario,
-  type Objeto,
   type Rareza,
   type ResultadoOfrenda,
+  TIPOS,
   type TipoObjeto,
 } from "../game/objetos";
+import { VistaObjeto } from "../components/cuenta/ArteAltar";
 import { audioManager } from "../audio/audioManager";
 import {
-  Avatar,
   BOTON_PRINCIPAL,
   BOTON_SECUNDARIO,
   BotonVolverEsquina,
@@ -38,10 +38,8 @@ import {
 import { InfoModal } from "../components/InfoModal";
 import { PortalAltar } from "../components/EscenasLaterales";
 import { Esquirlas } from "../components/cuenta/Insignias";
-import { Dado } from "../components/digital/Dice";
 
 const ORDEN_RAREZA: Record<Rareza, number> = { comun: 0, raro: 1, epico: 2, legendario: 3 };
-const TIPOS: TipoObjeto[] = ["marco", "titulo", "dado"];
 const pct = (p: number) => `${(p * 100).toLocaleString("es-CO", { maximumFractionDigits: 1 })} %`;
 
 /** Altar del Eclipse como pantalla propia (desde la cuenta y el perfil). */
@@ -293,32 +291,16 @@ function Probabilidades() {
         </li>
         <li>Dentro de cada rareza, todos los objetos tienen la misma probabilidad.</li>
         <li>Un objeto repetido se convierte en Ecos, y con Ecos puedes canjear el objeto que elijas.</li>
+        <li>Comunes y raros: fotos de perfil, bordes de perfil y emotes. Épicos: dados y bordes de tarjeta para la sala de espera. Legendarios: tableros (solo los ves tú, también sin conexión) y fichas (las ven todos, en la raza con la que juegas).</li>
         <li>Todo es estético: nada de esto da ventaja en la partida.</li>
       </ul>
     </div>
   );
 }
 
-/** Lo que se ve de cada objeto: el marco con la foto, el título escrito o un dado. */
-function VistaObjeto({ o, tam = 56 }: { o: Objeto; tam?: number }) {
-  if (o.tipo === "marco") return <Avatar foto={null} nombre={o.nombre} tam={tam} marco={o.id} />;
-  if (o.tipo === "dado") {
-    return (
-      <div style={{ width: tam * 0.85 }}>
-        <Dado valor={5} efectivo={5} usado={false} tirada={0} color="#c9b27a" compacto estilo={o.dado} />
-      </div>
-    );
-  }
-  return (
-    <div className="flex items-center justify-center px-1 text-center font-display leading-tight" style={{ height: tam, fontSize: Math.max(10, tam * 0.2), color: INFO_RAREZA[o.rareza].claro }}>
-      «{o.nombre}»
-    </div>
-  );
-}
-
 function Coleccion() {
   const { altar, canjear, equipar } = useCuenta();
-  const [tipo, setTipo] = useState<TipoObjeto>("marco");
+  const [tipo, setTipo] = useState<TipoObjeto>("icono");
   const [elegido, setElegido] = useState<string | null>(null);
   const tengo = useMemo(() => new Set(altar?.objetos ?? []), [altar]);
   const lista = useMemo(
@@ -338,7 +320,7 @@ function Coleccion() {
           {mios}/{total} objetos
         </span>
       </div>
-      <div className="flex shrink-0 gap-2">
+      <div className="grid shrink-0 grid-cols-4 gap-1.5 sm:grid-cols-7">
         {TIPOS.map((t) => (
           <button
             key={t}
@@ -347,14 +329,17 @@ function Coleccion() {
               setTipo(t);
               setElegido(null);
             }}
-            className="flex-1 rounded-sm border px-2 py-1.5 font-display text-[11px] tracking-wide sm:text-xs"
+            className="flex flex-col items-center rounded-sm border px-1 py-1 font-display text-[10px] leading-tight tracking-wide sm:text-[11px]"
             style={{
               borderColor: t === tipo ? "rgba(232,196,104,0.7)" : "rgba(255,255,255,0.12)",
               color: t === tipo ? "var(--color-eclipse-gold)" : "var(--color-parchment-dim)",
               background: t === tipo ? "rgba(232,196,104,0.08)" : "transparent",
             }}
           >
-            {INFO_TIPO[t].plural} · {OBJETOS.filter((o) => o.tipo === t && tengo.has(o.id)).length}/{OBJETOS.filter((o) => o.tipo === t).length}
+            <span>{INFO_TIPO[t].plural}</span>
+            <span className="text-[9px] opacity-70">
+              {OBJETOS.filter((o) => o.tipo === t && tengo.has(o.id)).length}/{OBJETOS.filter((o) => o.tipo === t).length}
+            </span>
           </button>
         ))}
       </div>
@@ -362,7 +347,7 @@ function Coleccion() {
       <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 gap-2 overflow-y-auto overscroll-contain pb-1 sm:grid-cols-4">
         {lista.map((o) => {
           const lo = tengo.has(o.id);
-          const puesto = altar.equipado[o.tipo] === o.id;
+          const puesto = o.tipo !== "emote" && altar.equipado[o.tipo] === o.id;
           const r = INFO_RAREZA[o.rareza];
           return (
             <button
@@ -383,7 +368,7 @@ function Coleccion() {
               <div className="flex h-14 items-center justify-center" style={{ opacity: lo ? 1 : 0.35, filter: lo ? undefined : "grayscale(0.85)" }}>
                 <VistaObjeto o={o} tam={52} />
               </div>
-              {o.tipo !== "titulo" && <span className="line-clamp-2 text-center text-[10px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>}
+              <span className="line-clamp-2 text-center text-[10px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>
               <span className="text-[9px]" style={{ color: r.claro }}>
                 {r.nombre}
               </span>
@@ -409,7 +394,13 @@ function Coleccion() {
                 {INFO_TIPO[sel.tipo].nombre} · {INFO_RAREZA[sel.rareza].nombre}
               </p>
             </div>
-            {tengo.has(sel.id) ? (
+            {tengo.has(sel.id) && sel.tipo === "emote" ? (
+              <p className="shrink-0 text-right text-[10px] leading-tight text-[color:var(--color-parchment-dim)]">
+                Úsalo en las
+                <br />
+                salas en línea
+              </p>
+            ) : tengo.has(sel.id) && sel.tipo !== "emote" ? (
               <button
                 onClick={() => {
                   audioManager.playSfxBoton();
@@ -495,7 +486,7 @@ function Revelacion({ resultados, onCerrar }: { resultados: ResultadoOfrenda[]; 
               <div className="flex items-center justify-center" style={{ height: uno ? 96 : 50 }}>
                 <VistaObjeto o={o} tam={uno ? 92 : 46} />
               </div>
-              {o.tipo !== "titulo" && <span className="text-center font-display text-[11px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>}
+              <span className="text-center font-display text-[11px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>
               <span className="text-center text-[10px] leading-tight" style={{ color: info.claro }}>
                 {uno ? `${info.nombre} · ${INFO_TIPO[o.tipo].nombre}` : info.nombre}
               </span>

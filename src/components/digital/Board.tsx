@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import type { EstiloTablero } from "../../game/objetos";
 import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { RAZAS, type RazaId } from "../../game/types";
 import { useAjustes } from "../../game/ajustes";
@@ -37,6 +38,10 @@ const PIEDRA = "#3b3c49";
 const PIEDRA_OSCURA = "#2c2d38";
 
 interface BoardProps {
+  /** Aspecto de tablero del Altar de quien mira (solo lo ve él). */
+  aspectoTablero?: EstiloTablero | null;
+  /** Aspecto de fichas del Altar de cada raza (imagen), el de quien la juega. */
+  aspectoFichas?: Partial<Record<RazaId, string>>;
   fichas: Ficha[];
   razasEnJuego: RazaId[];
   turno: RazaId;
@@ -90,7 +95,7 @@ const ID_BRILLO_SEL = "brillo-sel";
 const idBrillo = (raza: RazaId) => `brillo-${raza}`;
 
 export function Board(props: BoardProps) {
-  const { fichas, razasEnJuego, turno, movibles, seleccion, destinos, bloqueados = [], baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null, tachadas, atenuar = false, rango = [] } = props;
+  const { aspectoTablero = null, aspectoFichas = {}, fichas, razasEnJuego, turno, movibles, seleccion, destinos, bloqueados = [], baseActiva, derrumbes, fortalezas, onFicha, onDestino, onBase, giro = 0, ralentizados = {}, sinRefugios = false, dadosEnBases = false, portalAgitado = false, muros = [], efecto = null, tachadas, atenuar = false, rango = [] } = props;
   const bajoRendimiento = useAjustes((s) => s.bajoRendimiento);
   const lugares = useLugares(fichas);
   const fichaSel = fichas.find((f) => f.id === seleccion);
@@ -100,7 +105,7 @@ export function Board(props: BoardProps) {
       {/* containerType: la ventanita de movimientos se mide en proporción al tablero (cqw) */}
       <div className="relative h-full w-full select-none" style={{ containerType: "size" }} role="img" aria-label="Tablero de Immernacht">
         {/* Capa fija: se pinta una vez (solo cambia si cambian las razas en juego o el giro) */}
-        <TableroFijo activas={razasEnJuego.join(",")} giro={giro} sinRefugios={sinRefugios} alLado={dadosEnBases} />
+        <TableroFijo activas={razasEnJuego.join(",")} giro={giro} sinRefugios={sinRefugios} alLado={dadosEnBases} aspecto={aspectoTablero} />
 
         {/* Anillo del portal: gira por CSS en su propia capa, sin repintar el tablero */}
         <PortalGiratorio agitado={portalAgitado} />
@@ -174,6 +179,7 @@ export function Board(props: BoardProps) {
             {fichas.map((f) => (
               <FichaToken
                 key={f.id}
+                aspecto={aspectoFichas[f.raza]}
                 ficha={f}
                 offset={lugares.get(f.id) ?? { x: 0, y: 0 }}
                 movible={movibles.has(f.id)}
@@ -447,10 +453,12 @@ const TableroFijo = memo(function TableroFijo({
   giro,
   sinRefugios,
   alLado,
+  aspecto,
 }: {
   activas: string;
   giro: number;
   sinRefugios: boolean;
+  aspecto: EstiloTablero | null;
   /** Rótulos orientados hacia el lado del tablero en que están (partida en un solo celular). */
   alLado: boolean;
 }) {
@@ -467,12 +475,14 @@ const TableroFijo = memo(function TableroFijo({
       </defs>
       <g transform={`rotate(${giro} ${TAM / 2} ${TAM / 2})`}>
         {/* Marco */}
-        <rect x={-8} y={-8} width={TAM + 16} height={TAM + 16} rx={16} fill="#e8c468" />
-        <rect x={0} y={0} width={TAM} height={TAM} rx={8} fill={PISTA} />
+        <rect x={-8} y={-8} width={TAM + 16} height={TAM + 16} rx={16} fill={aspecto?.marco ?? "#e8c468"} />
+        <rect x={0} y={0} width={TAM} height={TAM} rx={8} fill={aspecto?.pista ?? PISTA} />
+        {/* Aspecto del Altar: su imagen se ve bajo las casillas, que quedan translúcidas */}
+        {aspecto && <image href={aspecto.imagen} x={0} y={0} width={TAM} height={TAM} preserveAspectRatio="xMidYMid slice" />}
 
         {/* Cuatro cuartos: misma geometría rotada */}
         {[0, 1, 2, 3].map((q) => (
-          <CuartoEstatico key={q} q={q} activo={razasEnJuego.includes(RAZA_DE_CUARTO[q])} especiales={especiales} />
+          <CuartoEstatico key={q} q={q} activo={razasEnJuego.includes(RAZA_DE_CUARTO[q])} especiales={especiales} pista={aspecto?.pista ?? null} />
         ))}
 
         {/* Etiquetas (fuera del grupo rotado para que se lean bien) */}
@@ -864,7 +874,7 @@ function Cadenas({ idx }: { idx: number }) {
 
 /* ---------------- Partes fijas del tablero ---------------- */
 
-const CuartoEstatico = memo(function CuartoEstatico({ q, activo, especiales }: { q: number; activo: boolean; especiales: number[] }) {
+const CuartoEstatico = memo(function CuartoEstatico({ q, activo, especiales, pista }: { q: number; activo: boolean; especiales: number[]; pista: string | null }) {
   const raza = RAZA_DE_CUARTO[q];
   const col = COLOR_TABLERO[raza];
   const B = BASE_RECT0;
@@ -909,8 +919,9 @@ const CuartoEstatico = memo(function CuartoEstatico({ q, activo, especiales }: {
           <polygon
             key={k}
             points={pts(c.puntos)}
-            fill={especial ? col.oscuro : PISTA}
-            stroke={PISTA_LINEA}
+            fill={especial ? col.oscuro : (pista ?? PISTA)}
+            fillOpacity={pista && !especial ? 0.55 : 1}
+            stroke={pista ? "rgba(255,255,255,0.35)" : PISTA_LINEA}
             strokeWidth={1}
           />
         );
@@ -1173,7 +1184,10 @@ function FichaToken({
   tachada = false,
   atenuada = false,
   onClick,
+  aspecto,
 }: {
+  /** Imagen del aspecto de fichas del Altar de quien juega esta raza. */
+  aspecto?: string;
   ficha: Ficha;
   offset: Punto;
   movible: boolean;
@@ -1233,14 +1247,21 @@ function FichaToken({
         {ficha.proteccion && <AuraProteccion color={COLOR_AURA[ficha.proteccion]} r={ficha.escudo ? 28.5 : 24} />}
         {ficha.escudo && <AuraProteccion color={COLOR_AURA[ficha.escudo]} r={24} />}
         <ellipse cx={0} cy={15} rx={14} ry={4.5} fill="#000" opacity={0.4} />
-        <image
-          href={ICONO_FICHA[ficha.raza].src}
-          x={-(ICONO_FICHA[ficha.raza].centro.x / ICONO_TAM) * FICHA_W}
-          y={-(ICONO_FICHA[ficha.raza].centro.y / ICONO_TAM) * FICHA_W}
-          width={FICHA_W}
-          height={FICHA_W}
-          style={{ pointerEvents: "none" }}
-        />
+        {aspecto ? (
+          <>
+            <circle r={16.5} fill="#0b0816" stroke={COLOR_TABLERO[ficha.raza].claro} strokeWidth={2.5} />
+            <image href={aspecto} x={-15} y={-15} width={30} height={30} style={{ pointerEvents: "none" }} />
+          </>
+        ) : (
+          <image
+            href={ICONO_FICHA[ficha.raza].src}
+            x={-(ICONO_FICHA[ficha.raza].centro.x / ICONO_TAM) * FICHA_W}
+            y={-(ICONO_FICHA[ficha.raza].centro.y / ICONO_TAM) * FICHA_W}
+            width={FICHA_W}
+            height={FICHA_W}
+            style={{ pointerEvents: "none" }}
+          />
+        )}
         {ficha.bloqueo > 0 && (
           <g>
             <circle cx={12} cy={-13} r={8} fill="#6b5a48" stroke="#1b1c24" strokeWidth={1.5} />

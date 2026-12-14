@@ -11,6 +11,8 @@ import { tiempoDeJugada } from "../../src/game/digital/tiempo";
 import { ORDEN_RAZAS, type RazaId } from "../../src/game/types";
 import { habilidadesDe, habilidadValida, VERSION_EQUILIBRIO, type HabilidadId } from "../../src/game/habilidades";
 import { leerSesion, perfilesDe, registrarPartida, type EnvCuentas } from "./cuentas";
+import { emotesDe } from "./altar";
+import { ESPERA_EMOTE, puedeUsarEmote } from "../../src/game/objetos";
 import { castigoDe, recompensarPartida, registrarAbandono } from "./logros";
 import {
   SEGUNDOS_CUENTA,
@@ -47,6 +49,9 @@ interface EstadoSala {
   botPor?: RazaId | null;
   /** Cuenta de Google de cada jugador que inició sesión (jugadorId → id de la cuenta). */
   cuentas?: Record<string, string>;
+  /** Perfil (lo equipado del Altar) y emotes de cada jugador con cuenta, por jugadorId. */
+  perfilesSala?: Record<string, PerfilBreve>;
+  emotesSala?: Record<string, string[]>;
   /** Cuentas que juegan la partida en curso, por raza (se fijan al empezar: abandonar cuenta como derrota). */
   cuentasPartida?: Partial<Record<RazaId, string>>;
   /** Nombre y foto de esas cuentas (se cargan una vez al empezar). */
@@ -118,6 +123,8 @@ export class Sala extends DurableObject<Env> {
   private estado: EstadoSala | null = null;
   /** Conexiones que se están cerrando (aún aparecen en getWebSockets mientras se procesa el cierre). */
   private cerrados = new WeakSet<WebSocket>();
+  /** Último emote de cada jugador (para que no se puedan mandar en ráfaga). */
+  private ultimoEmote = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -221,6 +228,8 @@ export class Sala extends DurableObject<Env> {
         return this.empezar(ws, yo);
       case "accion":
         return this.accion(ws, yo, msg.accion);
+      case "emote":
+        return this.emote(yo, msg.id);
       case "salir":
         await this.salir(yo);
         ws.close(1000, "salió");
@@ -295,8 +304,23 @@ export class Sala extends DurableObject<Env> {
     }
     if (!e.anfitrion) e.anfitrion = jugadorId;
     e.cuentas = { ...(e.cuentas ?? {}) };
-    if (cuenta) e.cuentas[jugadorId] = cuenta;
-    else delete e.cuentas[jugadorId];
+    e.perfilesSala = { ...(e.perfilesSala ?? {}) };
+    e.emotesSala = { ...(e.emotesSala ?? {}) };
+    if (cuenta) {
+      e.cuentas[jugadorId] = cuenta;
+      // Lo que lleva equipado y sus emotes (se vuelven a leer cada vez que entra).
+      try {
+        const [[perfil], emotes] = await Promise.all([perfilesDe(this.env.DB!, [cuenta]), emotesDe(this.env.DB!, cuenta)]);
+        if (perfil) e.perfilesSala[jugadorId] = perfil;
+        e.emotesSala[jugadorId] = emotes;
+      } catch (err) {
+        console.error("No se pudo cargar el perfil del jugador", err);
+      }
+    } else {
+      delete e.cuentas[jugadorId];
+      delete e.perfilesSala[jugadorId];
+      delete e.emotesSala[jugadorId];
+    }
     delete e.desconectadoDesde[jugadorId];
     ws.serializeAttachment({ jugadorId });
     this.enviar(ws, { t: "identidad", jugadorId });
@@ -735,7 +759,7 @@ export class Sala extends DurableObject<Env> {
     return {
       codigo: e.codigo,
       anfitrion: e.anfitrion,
-      jugadores: e.jugadores.map((j) => ({ ...j, conectado: conectados.has(j.id) })),
+      jugadores: e.jugadores.map((j) => ({ ...j, conectado: conectados.has(j.id), perfil: e.perfilesSala?.[j.id] })),
       asientos: e.asientos,
       partida: e.partida,
       listos: e.listos,
@@ -864,6 +888,25 @@ export class Sala extends DurableObject<Env> {
 
   private async guardar() {
     if (this.estado) await this.ctx.storage.put("estado", this.estado);
+  }
+
+  /** Reenvía un emote a todos (no se guarda en el estado). Solo los que tiene, y no en ráfaga. */
+  private emote(yo: string, id: unknown) {
+    const e = this.estado!;
+    if (typeof id !== "string" || !e.jugadores.some((j) => j.id === yo)) return;
+    if (!puedeUsarEmote(id, e.emotesSala?.[yo] ?? [])) return;
+    const ahora = Date.now();
+    if (ahora - (this.ultimoEmote.get(yo) ?? 0) < ESPERA_EMOTE * 1000 - 200) return;
+    this.ultimoEmote.set(yo, ahora);
+    const texto = JSON.stringify({ t: "emote", jugadorId: yo, id } satisfies MensajeServidor);
+    for (const ws of this.ctx.getWebSockets()) {
+      if (this.cerrados.has(ws)) continue;
+      try {
+        ws.send(texto);
+      } catch {
+        /* conexión cerrándose */
+      }
+    }
   }
 
   private enviar(ws: WebSocket, msg: MensajeServidor) {

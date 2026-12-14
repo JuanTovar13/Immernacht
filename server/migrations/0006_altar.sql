@@ -5,10 +5,14 @@ ALTER TABLE usuarios ADD COLUMN ecos INTEGER NOT NULL DEFAULT 0;
 -- Piedad: ofrendas seguidas sin épico (o mejor) y sin legendario.
 ALTER TABLE usuarios ADD COLUMN sin_epico INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE usuarios ADD COLUMN sin_legendario INTEGER NOT NULL DEFAULT 0;
--- Lo que tiene equipado (id del objeto, o NULL).
+-- Lo que tiene equipado (id del objeto, o NULL): foto de perfil, borde de la foto, dados,
+-- borde de la tarjeta en la sala de espera, tablero y fichas.
+ALTER TABLE usuarios ADD COLUMN icono TEXT;
 ALTER TABLE usuarios ADD COLUMN marco TEXT;
-ALTER TABLE usuarios ADD COLUMN titulo TEXT;
 ALTER TABLE usuarios ADD COLUMN dado TEXT;
+ALTER TABLE usuarios ADD COLUMN tarjeta TEXT;
+ALTER TABLE usuarios ADD COLUMN tablero TEXT;
+ALTER TABLE usuarios ADD COLUMN fichas TEXT;
 
 CREATE TABLE IF NOT EXISTS objetos (
   usuario_id TEXT NOT NULL REFERENCES usuarios(id),
