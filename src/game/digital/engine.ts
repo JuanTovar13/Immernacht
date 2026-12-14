@@ -534,6 +534,8 @@ export interface Partida {
   muros?: Muro[];
   /** Último efecto de evento para animar en el tablero. */
   efectoTablero?: EfectoTablero | null;
+  /** Último salto de Paso Firme: dónde estaban las fichas que cambió (para mostrarlo con una pausa). */
+  pasoFirmeSalto?: { id: number; antes: Record<string, number | null> } | null;
   /** Última captura (para su sonido). */
   golpe?: Golpe | null;
   sonido?: SonidoHabilidad | null;
@@ -1524,11 +1526,15 @@ function aplicarPasoFirme(p: Partida): Partida | null {
   const desde = f.rel!;
   const fin = extraPasoFirme(p, f, desde);
   if (fin === desde) return null;
+  const relesAntes = new Map(p.fichas.map((x) => [x.id, x.rel] as const));
   f.rel = fin;
   j.ultimaFicha = f.id;
   est(p, j.raza).casillas += fin - desde;
   const { premios } = atacar(p, j.raza, loopIndex(j.raza, fin), f);
   sincronizarFortalezas(p);
+  const antes: Record<string, number | null> = {};
+  for (const x of p.fichas) if (relesAntes.get(x.id) !== x.rel) antes[x.id] = relesAntes.get(x.id) ?? null;
+  p.pasoFirmeSalto = { id: ++p.contador, antes };
   const mas = fin - desde;
   registrar(p, `Paso Firme: la última ficha de los ${nombre(j.raza)} avanza ${mas === 1 ? "una casilla" : `${mas} casillas`} más.`, j.raza);
   avisar(p, "¡Paso Firme!");

@@ -1,5 +1,5 @@
 [
-  "Paso Firme ahora se activa al terminar de mover: si algún dado sacó 1 o 2, tu última ficha movida avanza 2 casillas más (y come si cae sobre un rival).",
-  "Tu habilidad activa late junto a tus dados cuando puedes usarla, y el tablero te avisa cuando vuelve a estar lista.",
-  "Atajos de teclado: Espacio lanza los dados y E usa tu habilidad."
+  "Paso Firme se ve más claro: la ficha recorre lo del dado, hace una breve pausa y luego da su salto de 2 casillas.",
+  "Si después de Paso Firme llega un evento del Portal, espera a que la ficha termine su salto.",
+  "Tu habilidad activa late junto a tus dados cuando puedes usarla, y Espacio y E lanzan los dados y usan la habilidad."
 ]
