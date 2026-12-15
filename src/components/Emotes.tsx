@@ -107,7 +107,7 @@ export function BotonEmotes({ className = "h-10 w-10 rounded-full" }: { classNam
               onClick={() => setAbierto(false)}
             >
               <motion.div
-                className="flex max-h-[70dvh] w-full max-w-sm flex-col gap-3 overflow-y-auto rounded-md border bg-[color:var(--color-panel)] p-4"
+                className="flex max-h-[70dvh] w-full max-w-sm flex-col gap-3 scroll-fino overflow-y-auto rounded-md border bg-[color:var(--color-panel)] p-4"
                 style={{ borderColor: "rgba(232,196,104,0.35)" }}
                 initial={{ y: 20 }}
                 animate={{ y: 0 }}
