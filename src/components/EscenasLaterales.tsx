@@ -278,7 +278,7 @@ function PortalVivo({ activo, visible, agitado, onFalla }: { activo: boolean; vi
 
   return (
     <motion.div
-      className="relative aspect-square h-full max-h-56 min-h-20"
+      className="relative aspect-square h-full max-h-72 min-h-20"
       animate={activo ? { scale: [1, 1.04, 1] } : { scale: 1 }}
       transition={activo ? { duration: 0.9, repeat: Infinity } : { duration: 0.4 }}
     >
@@ -292,7 +292,7 @@ function PortalAltarSVG({ activo }: { activo: boolean }) {
   const giro = activo ? 3 : 40;
   return (
     <motion.div
-      className="relative aspect-square h-full max-h-56 min-h-20"
+      className="relative aspect-square h-full max-h-72 min-h-20"
       animate={activo ? { scale: [1, 1.05, 1] } : { scale: 1 }}
       transition={activo ? { duration: 0.9, repeat: Infinity } : { duration: 0.4 }}
     >

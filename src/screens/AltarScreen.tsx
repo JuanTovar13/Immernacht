@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useGameStore } from "../game/store";
 import { useCuenta } from "../game/cuenta";
@@ -69,7 +69,7 @@ export function AltarScreen() {
 
   return (
     <FondoCuenta esquina={volver} ancho fijo escena="altar">
-      <ContenidoAltar activo />
+      <ContenidoAltar activo conVolver />
     </FondoCuenta>
   );
 }
@@ -78,7 +78,7 @@ export function AltarScreen() {
  * Ofrendar Esquirlas, ver la colección, canjear con Ecos y equipar. Solo con `activo` se carga
  * del servidor (el panel deslizable del menú lo monta antes de que se abra).
  */
-export function ContenidoAltar({ activo }: { activo: boolean }) {
+export function ContenidoAltar({ activo, conVolver = false }: { activo: boolean; conVolver?: boolean }) {
   const irA = useGameStore((s) => s.irA);
   const { usuario, altar, cargarAltar, ofrendar } = useCuenta();
   const [resultados, setResultados] = useState<ResultadoOfrenda[] | null>(null);
@@ -126,6 +126,7 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
   const mios = altar ? OBJETOS.filter((o) => altar.objetos.includes(o.id)).length : 0;
   return (
     <>
+      <SaldoAltar esquirlas={esquirlas} ecos={altar?.ecos ?? 0} conVolver={conVolver} />
       {/* Todo cabe en la pantalla: el eclipse se encoge si falta alto, y la colección y las reglas van en ventanas. */}
       <div className="flex h-full w-full max-w-md flex-col items-center gap-3 sm:gap-4 bajita:max-w-3xl bajita:flex-row bajita:items-stretch bajita:gap-6">
         {/* Arriba (o a la izquierda en un celular acostado): el título, el saldo y el eclipse. */}
@@ -138,19 +139,6 @@ export function ContenidoAltar({ activo }: { activo: boolean }) {
           </div>
           <ErrorCuenta />
 
-          <div className="flex w-full shrink-0 items-center justify-around rounded-sm border px-4 py-2" style={PANEL}>
-            <div className="flex flex-col items-center">
-              <Esquirlas n={esquirlas} className="text-base" />
-              <span className="text-[10px] text-[color:var(--color-muted)]">Esquirlas</span>
-            </div>
-            <div className="h-8 w-px bg-white/10" />
-            <div className="flex flex-col items-center">
-              <span className="font-display text-base" style={{ color: "#bfe0ff" }}>
-                ◈ {altar?.ecos ?? 0}
-              </span>
-              <span className="text-[10px] text-[color:var(--color-muted)]">Ecos</span>
-            </div>
-          </div>
 
           <div className="flex min-h-0 w-full flex-1 items-center justify-center">
             <PortalAltar
@@ -551,6 +539,55 @@ function VistaAmpliable({ o }: { o: Objeto }) {
           document.body,
         )}
     </>
+  );
+}
+
+/**
+ * Esquirlas y Ecos, pequeños en la esquina de arriba (a la altura de los botones de la pantalla).
+ * Al tocar uno se ve qué es.
+ */
+function SaldoAltar({ esquirlas, ecos, conVolver }: { esquirlas: number; ecos: number; conVolver: boolean }) {
+  const [abierto, setAbierto] = useState<"esquirlas" | "ecos" | null>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const t = setTimeout(() => setAbierto(null), 2500);
+    return () => clearTimeout(t);
+  }, [abierto]);
+  const pastilla = (clave: "esquirlas" | "ecos", contenido: ReactNode, nombre: string, ayuda: string) => (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          audioManager.playSfxBoton();
+          setAbierto(abierto === clave ? null : clave);
+        }}
+        aria-label={`${nombre}: ${ayuda}`}
+        className="flex h-9 items-center rounded-sm border px-2.5 font-display text-sm tabular-nums sm:h-11 sm:px-3 sm:text-base"
+        style={PANEL}
+      >
+        {contenido}
+      </button>
+      <AnimatePresence>
+        {abierto === clave && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="absolute left-0 top-full z-50 mt-1.5 w-44 rounded-sm border px-2.5 py-1.5 text-left"
+            style={{ ...PANEL, background: "rgba(9,11,22,0.94)" }}
+          >
+            <p className="font-display text-xs text-[color:var(--color-parchment)]">{nombre}</p>
+            <p className="text-[10px] leading-snug text-[color:var(--color-muted)]">{ayuda}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+  return (
+    <div className={`absolute top-3 z-40 flex gap-1.5 sm:top-5 sm:gap-2 ${conVolver ? "left-[6.75rem] sm:left-[8.5rem]" : "left-3 sm:left-5"}`}>
+      {pastilla("esquirlas", <Esquirlas n={esquirlas} />, "Esquirlas", "Se ganan jugando. Ofrécelas al Portal.")}
+      {pastilla("ecos", <span style={{ color: "#bfe0ff" }}>◈ {ecos}</span>, "Ecos", "Te los da un objeto repetido. Canjéalos en la colección.")}
+    </div>
   );
 }
 
