@@ -94,7 +94,7 @@ PNG de 1600×1600. Se ve debajo de las casillas, que quedan translúcidas; el ce
 | Archivo | Nombre | Rareza | Estado |
 |---|---|---|---|
 | `public/altar/tableros/tablero-jade.png` | Santuario de Jade | legendario | ✅ dibujado en código (`TableroJade.tsx`); la imagen es solo la vista previa. Usa las cuatro bases pintadas (`base-<raza>.jpg`) y recortes del arte en `public/altar/tableros/jade/` |
-| `public/altar/tableros/tablero-nebulosa.png` | Nebulosa del Vacío | legendario | falta |
+| `public/altar/tableros/tablero-vapor.png` | Fundición de Vapor | legendario | ✅ dibujado en código (`TableroVapor.tsx`); la imagen es solo la vista previa. Medallones recortados en `public/altar/tableros/vapor/` |
 
 ## Fichas (legendarias)
 

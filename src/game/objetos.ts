@@ -68,7 +68,7 @@ export interface EstiloTablero {
   /** Imagen cuadrada que se ve bajo las casillas (public/altar/tableros). Con `tema`, es solo la vista previa. */
   imagen: string;
   /** Tablero dibujado entero con su propio estilo, en lugar de la imagen bajo las casillas. */
-  tema?: "jade";
+  tema?: "jade" | "vapor";
 }
 
 interface Base {
@@ -171,7 +171,7 @@ export const OBJETOS: Objeto[] = [
 
   // Tableros (legendarios): solo los ve quien los tiene
   tablero("tablero-jade", "Santuario de Jade", { marco: "#c9a45c", pista: "#f3e8d3", tema: "jade" }),
-  tablero("tablero-nebulosa", "Nebulosa del Vacío", { marco: "#8fb8e8", pista: "#151a38" }),
+  tablero("tablero-vapor", "Fundición de Vapor", { marco: "#a8643a", pista: "#a7abb1", tema: "vapor" }),
 
   // Fichas (legendarias): las ven todos, en la raza con la que juega quien las tiene
   fichas("fichas-dinastia", "Dinastía de Jade"),
