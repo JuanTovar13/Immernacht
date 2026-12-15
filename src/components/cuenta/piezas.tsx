@@ -41,6 +41,7 @@ export function Avatar({
 }) {
   const estilo = marcoDe(marco);
   const imagen = iconoDe(icono) ?? foto;
+  if (estilo?.imagen) return <MarcoImagen estilo={estilo} tam={tam} foto={imagen} nombre={nombre} />;
   if (estilo) {
     return (
       <MarcoAnillo estilo={estilo} tam={tam}>
@@ -49,6 +50,34 @@ export function Avatar({
     );
   }
   return <FotoAvatar foto={imagen} nombre={nombre} tam={tam} borde={borde} />;
+}
+
+/** Borde con arte propio: la imagen ocupa el lugar del avatar y la foto va en su hueco. */
+function MarcoImagen({ estilo, tam, foto, nombre }: { estilo: EstiloMarco; tam: number; foto: string | null | undefined; nombre: string }) {
+  const [fallo, setFallo] = useState(false);
+  const arte = estilo.imagen!;
+  if (fallo) {
+    return (
+      <MarcoAnillo estilo={estilo} tam={tam}>
+        <FotoAvatar foto={foto} nombre={nombre} tam={tam - 2 * grosorMarco(tam)} />
+      </MarcoAnillo>
+    );
+  }
+  const d = Math.round(tam * arte.hueco);
+  return (
+    <div className="relative shrink-0" style={{ width: tam, height: tam }}>
+      <div className="absolute" style={{ left: (tam - d) / 2, top: tam * arte.centroY - d / 2 }}>
+        <FotoAvatar foto={foto} nombre={nombre} tam={d} />
+      </div>
+      <img
+        src={arte.src}
+        alt=""
+        draggable={false}
+        className="pointer-events-none absolute inset-0 h-full w-full max-w-none select-none"
+        onError={() => setFallo(true)}
+      />
+    </div>
+  );
 }
 
 /** Grosor del anillo de un marco para una foto de ese tamaño. */

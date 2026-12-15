@@ -3,7 +3,7 @@
 Mientras una imagen no exista, la colección muestra un marcador con el color de la rareza.
 En la partida, un tablero o unas fichas sin imagen simplemente no se aplican.
 
-Los bordes de perfil, los dados y los bordes de tarjeta se dibujan en código y no necesitan imagen.
+Los dados y los bordes de tarjeta se dibujan en código. Los bordes de perfil también, salvo los que ya tienen arte (ver abajo).
 
 ## Cómo añadir arte
 
@@ -52,6 +52,17 @@ JPG de 512×512 (originales de 1024×1024). Se recorta en círculo: lo important
 | `public/altar/iconos/icono-jackpot.jpg` | ¡Veta de Oro! | raro | ✅ |
 | `public/altar/iconos/icono-legion.jpg` | Legión Inmortal | raro | ✅ |
 | `public/altar/iconos/icono-riqueza.jpg` | Riqueza | raro | ✅ |
+
+## Bordes de perfil (opcional)
+
+PNG de 512×512 con fondo transparente (originales de 2048×2048). El borde ocupa el lugar del
+avatar y la foto va dentro de su hueco, así que el hueco debe quedar en el centro. Para cada borde
+con arte se anota en `src/game/objetos.ts` el tamaño del hueco y la altura de su centro. Sin
+arte, el borde es un anillo de colores.
+
+| Archivo | Nombre | Rareza | Estado |
+|---|---|---|---|
+| `public/altar/bordes/marco-ciudadela.png` | Muros de la Ciudadela | raro | ✅ |
 
 ## Emotes (comunes y raros)
 
