@@ -7,7 +7,6 @@ import {
   CENTRO,
   META_CUARTO0,
   PORTAL,
-  PUERTA0,
   RAZA_DE_CUARTO,
   rotar,
   TAM,
@@ -17,8 +16,8 @@ import {
 /*
  * Santuario de Jade: el tablero pintado con tinta y acuarela sobre papel de arroz.
  * Se dibuja con la geometría real del juego, así las casillas quedan exactas; los
- * anillos de pincel, el enso del centro y los símbolos de las bases son recortes
- * del arte original (public/altar/tableros/jade).
+ * anillos de pincel, el enso del centro y las bases son recortes
+ * del arte original y las cuatro bases son las pintadas a mano (public/altar/tableros/jade).
  */
 
 const pts = (ps: Punto[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
@@ -34,9 +33,6 @@ const COLOR: Record<RazaId, { tinta: string; aguada: string }> = {
   humanos: { tinta: "#24306b", aguada: "#8f9fd8" },
   enanos: { tinta: "#94601a", aguada: "#e8b86a" },
 };
-
-/** Símbolo de cada casilla de la base (los elfos alternan bonsái y bambú). */
-const simbolo = (raza: RazaId, i: number) => `${RUTA}/${raza === "elfos" ? `elfos-${(i % 2) + 1}` : raza}.png`;
 
 /** Manchas de olas en los brazos (x, y, radio en el cuarto 0), como los rincones del arte. */
 const OLAS: [number, number, number][] = [
@@ -137,26 +133,6 @@ export const TableroJade = memo(function TableroJade({
           })
         )}
 
-        {/* Símbolos de las bases, siempre derechos */}
-        {[0, 1, 2, 3].map((q) => {
-          const raza = RAZA_DE_CUARTO[q];
-          return BASE_CUARTO0.map((p, i) => {
-            const c = rotar(p, q);
-            return (
-              <image
-                key={`${q}-${i}`}
-                href={simbolo(raza, i)}
-                x={c.x - 30}
-                y={c.y - 30}
-                width={60}
-                height={60}
-                transform={`rotate(${-giro} ${c.x} ${c.y})`}
-                opacity={enJuego.includes(raza) ? 1 : 0.4}
-              />
-            );
-          });
-        })}
-
         {/* Centro: el enso de tinta con el Portal */}
         <rect x={PORTAL.x} y={PORTAL.y} width={PORTAL.w} height={PORTAL.w} fill={PAPEL} />
         <image href={`${RUTA}/enso.png`} x={CENTRO.x - 56} y={CENTRO.y - 56} width={112} height={112} />
@@ -169,8 +145,6 @@ const CuartoJade = memo(function CuartoJade({ q, activo, especiales }: { q: numb
   const raza = RAZA_DE_CUARTO[q];
   const col = COLOR[raza];
   const B = BASE_RECT0;
-  const inset = 30;
-  const lineas = Array.from({ length: 9 }, (_, i) => inset + (i * (B.w - 2 * inset)) / 8);
   const meta0 = META_CUARTO0[0].puntos[0];
   const metaFin = META_CUARTO0[3].puntos[2];
 
@@ -183,33 +157,12 @@ const CuartoJade = memo(function CuartoJade({ q, activo, especiales }: { q: numb
         ))}
       </g>
 
-      {/* Base: aguada de color en el borde, cuadrícula de tinta y bisel */}
-      <rect x={B.x + 12} y={B.y + 12} width={B.w - 24} height={B.h - 24} fill="none" stroke={col.aguada} strokeWidth={26} opacity={activo ? 0.45 : 0.18} filter="url(#jade-acuarela)" />
-      <rect x={B.x + 4} y={B.y + 4} width={B.w - 8} height={B.h - 8} fill="none" stroke={col.tinta} strokeWidth={3} opacity={activo ? 0.75 : 0.3} />
-      <g stroke={TINTA} strokeWidth={0.8} opacity={0.55}>
-        {lineas.map((v, i) => (
-          <line key={`h${i}`} x1={inset} x2={B.w - inset} y1={v} y2={v} />
-        ))}
-        {lineas.map((v, i) => (
-          <line key={`v${i}`} y1={inset} y2={B.h - inset} x1={v} x2={v} />
-        ))}
-      </g>
-      <g stroke={TINTA} strokeWidth={1.3} fill="none">
-        <line x1={4} y1={4} x2={inset} y2={inset} />
-        <line x1={B.w - 4} y1={4} x2={B.w - inset} y2={inset} />
-        <line x1={4} y1={B.h - 4} x2={inset} y2={B.h - inset} />
-        <line x1={B.w - 4} y1={B.h - 4} x2={B.w - inset} y2={B.h - inset} />
-        <rect x={inset} y={inset} width={B.w - 2 * inset} height={B.h - 2 * inset} />
-      </g>
-      {/* Mancha de acuarela bajo cada símbolo */}
+      {/* Base: el arte pintado de cada raza (marco, cuadrícula, símbolos y puerta), derecho en pantalla */}
+      <image href={`${RUTA}/base-${raza}.jpg`} x={B.x} y={B.y} width={B.w} height={B.h} preserveAspectRatio="none" transform={`rotate(${90 * q} ${B.w / 2} ${B.h / 2})`} opacity={activo ? 1 : 0.45} />
+      {/* Velo de papel sobre los símbolos para que destaquen las fichas */}
       {BASE_CUARTO0.map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r={29} fill={col.aguada} opacity={activo ? 0.38 : 0.14} filter="url(#jade-acuarela)" />
+        <circle key={i} cx={p.x} cy={p.y} r={34} fill={PAPEL} opacity={0.42} filter="url(#jade-acuarela)" />
       ))}
-      {/* Puerta hacia la Salida */}
-      <path
-        d={`M ${PUERTA0.x + 10} ${PUERTA0.y - 18} L ${PUERTA0.x - 4} ${PUERTA0.y - 18} Q ${PUERTA0.x - 14} ${PUERTA0.y} ${PUERTA0.x - 4} ${PUERTA0.y + 18} L ${PUERTA0.x + 10} ${PUERTA0.y + 18} Z`}
-        fill="#2b2622"
-      />
 
       {/* Casillas del recorrido: trazo de tinta sobre el papel */}
       {CELDAS_CUARTO0.map((c, k) => (
