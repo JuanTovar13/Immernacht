@@ -137,7 +137,7 @@ export const OBJETOS: Objeto[] = [
   marco("marco-bronce", "Anillo de Bronce", "comun", { colores: ["#c98b5e", "#7a4a2a"] }),
   marco("marco-pergamino", "Pergamino Antiguo", "comun", { colores: ["#e9dcb8", "#a8946a"] }),
   marco("marco-plata", "Plata Lunar", "comun", { colores: ["#e6e9f0", "#8f96a8"] }),
-  marco("marco-ciudadela", "Muros de la Ciudadela", "raro", { colores: ["#4fa6e0", "#c9e3f7", "#2c5f8a"], imagen: { src: "/altar/bordes/marco-ciudadela.png", hueco: 0.48, centroY: 0.494 } }),
+  marco("marco-ciudadela", "Muros de la Ciudadela", "raro", { colores: ["#4fa6e0", "#c9e3f7", "#2c5f8a"], imagen: { src: "/altar/bordes/marco-ciudadela.png", hueco: 0.54, centroY: 0.485 } }),
   marco("marco-bosque", "Bosque Ancestral", "raro", { colores: ["#3fb48b", "#c9e0a0", "#1f5c46"] }),
   marco("marco-forja", "Brasas de la Forja", "raro", { colores: ["#ffb35c", "#e0582a", "#7a3b12"] }),
   marco("marco-bruma", "Bruma Sepulcral", "raro", { colores: ["#d9566e", "#9a8fb0", "#3a1d2a"] }),
