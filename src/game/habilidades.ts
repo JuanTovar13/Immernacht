@@ -31,14 +31,14 @@ export interface HabilidadDef {
  * Etiqueta del equilibrio vigente: se guarda con cada partida en línea para separar las
  * estadísticas de antes y después de un ajuste. Cámbiala cada vez que cambien los valores.
  */
-export const VERSION_EQUILIBRIO = "2026-12-playtest-3";
+export const VERSION_EQUILIBRIO = "2026-12-playtest-4";
 
 /**
  * Valores ajustables (para las simulaciones de equilibrio): enfriamientos, alcances y duraciones.
  * Es un objeto para poder probar variantes sin tocar el resto del código.
  */
 export const AJUSTE_HABILIDADES = {
-  enfriamiento: { "formacion-de-escudos": 5, "raices-atrapantes": 5, tunel: 5, "guadana-espectral": 5 } as Record<string, number>,
+  enfriamiento: { "formacion-de-escudos": 5, "raices-atrapantes": 6, tunel: 5, "guadana-espectral": 5 } as Record<string, number>,
   /**
    * Paso Firme, dos versiones:
    * - "casillas": si algún dado sacó `pasoFirmeHasta` o menos, al terminar de mover esa tirada la
@@ -63,7 +63,7 @@ export const AJUSTE_HABILIDADES = {
   /** Túnel: turnos que queda ralentizada la raza de la ficha rival intercambiada. */
   turnosRalentizaTunel: 0,
   /** Guadaña Espectral: casillas por delante de la ficha propia. */
-  alcanceGuadana: 5,
+  alcanceGuadana: 6,
   /** Guadaña Espectral: ¿la ficha que siega queda con escudo hasta su próximo turno? */
   guadanaEscudo: true,
   /** Murallas de Granito: turnos que dura una fortaleza enana. */
@@ -150,7 +150,7 @@ export const HABILIDADES: Record<HabilidadId, HabilidadDef> = {
     tipo: "activa",
     nombre: "Guadaña Espectral",
     efecto: [
-      "Una ficha tuya come a una ficha rival a 5 casillas o menos por delante.",
+      "Una ficha tuya come a una ficha rival a 6 casillas o menos por delante.",
       "Funciona aunque la rival esté en un Refugio.",
       "Tu ficha ocupa su lugar, sin ganar premio.",
       "Queda con escudo hasta tu próximo turno.",
