@@ -23,7 +23,9 @@ import {
 const pts = (ps: Punto[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
 const RUTA = "/altar/tableros/jade";
 
-const PAPEL = "#f3e8d3";
+const PAPEL = "#e9dcc0";
+/** Tono que se multiplica sobre las bases pintadas para que su papel iguale al del tablero. */
+const TONO_BASE = "#efe2c7";
 const TINTA = "#3b3631";
 
 /** Tinta (rótulos) y aguada (manchas de acuarela) de cada raza. */
@@ -170,6 +172,7 @@ const CuartoJade = memo(function CuartoJade({ q, activo, especiales }: { q: numb
 
       {/* Base: el arte pintado de cada raza (marco, cuadrícula, símbolos y puerta), derecho en pantalla */}
       <image href={`${RUTA}/base-${raza}.jpg`} x={B.x} y={B.y} width={B.w} height={B.h} preserveAspectRatio="none" transform={`rotate(${90 * q} ${B.w / 2} ${B.h / 2})`} opacity={activo ? 1 : 0.45} />
+      <rect x={B.x} y={B.y} width={B.w} height={B.h} fill={TONO_BASE} style={{ mixBlendMode: "multiply" }} />
       {/* Velo de papel sobre los símbolos para que destaquen las fichas */}
       {BASE_CUARTO0.map((p, i) => (
         <circle key={i} cx={p.x} cy={p.y} r={34} fill={PAPEL} opacity={0.42} filter="url(#jade-acuarela)" />
