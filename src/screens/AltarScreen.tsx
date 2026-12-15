@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useGameStore } from "../game/store";
 import { useCuenta } from "../game/cuenta";
@@ -305,6 +305,18 @@ function Coleccion() {
   const { altar, canjear, equipar } = useCuenta();
   const [tipo, setTipo] = useState<TipoObjeto>("icono");
   const [elegido, setElegido] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // La ventanita del objeto elegido se cierra al tocar fuera de ella (tocar otro objeto lo elige a él).
+  useEffect(() => {
+    if (!elegido) return;
+    const fuera = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t || panelRef.current?.contains(t) || t.closest("[data-objeto]")) return;
+      setElegido(null);
+    };
+    document.addEventListener("pointerdown", fuera);
+    return () => document.removeEventListener("pointerdown", fuera);
+  }, [elegido]);
   const tengo = useMemo(() => new Set(altar?.objetos ?? []), [altar]);
   const lista = useMemo(
     () => OBJETOS.filter((o) => o.tipo === tipo).sort((a, b) => ORDEN_RAREZA[b.rareza] - ORDEN_RAREZA[a.rareza] || a.nombre.localeCompare(b.nombre)),
@@ -377,6 +389,7 @@ function Coleccion() {
               return (
                 <button
                   key={o.id}
+                  data-objeto={o.id}
                   onClick={() => {
                     audioManager.playSfxBoton();
                     setElegido(elegido === o.id ? null : o.id);
@@ -410,10 +423,11 @@ function Coleccion() {
         {sel && (
           <motion.div
             key={sel.id}
+            ref={panelRef}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="mb-3 flex shrink-0 items-center gap-3 rounded-md border bg-[color:var(--color-panel)]/95 px-3 py-3"
+            className="relative mb-3 flex shrink-0 items-center gap-3 rounded-md border bg-[color:var(--color-panel)]/95 py-3 pl-3 pr-9"
             style={{ borderColor: INFO_RAREZA[sel.rareza].color }}
           >
             <VistaObjeto o={sel} tam={48} />
@@ -454,6 +468,17 @@ function Coleccion() {
                 Canjear · ◈ {PRECIO_ECOS[sel.rareza]}
               </button>
             )}
+            <button
+              onClick={() => {
+                audioManager.playSfxBoton();
+                setElegido(null);
+              }}
+              aria-label="Cerrar"
+              title="Cerrar"
+              className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-sm leading-none text-[color:var(--color-parchment-dim)] hover:bg-white/10 hover:text-[color:var(--color-parchment)]"
+            >
+              ✕
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
