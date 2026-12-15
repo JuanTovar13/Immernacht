@@ -422,7 +422,7 @@ function Coleccion() {
       <AnimatePresence>
         {sel && (
           <motion.div
-            key={sel.id}
+            key="objeto-elegido"
             ref={panelRef}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
