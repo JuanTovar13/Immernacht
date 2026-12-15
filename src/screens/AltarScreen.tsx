@@ -21,12 +21,14 @@ import {
   TOPE_EPICO,
   TOPE_LEGENDARIO,
   probabilidadLegendario,
+  type Objeto,
   type Rareza,
   type ResultadoOfrenda,
   TIPOS,
   type TipoObjeto,
 } from "../game/objetos";
 import { VistaObjeto } from "../components/cuenta/ArteAltar";
+import { Avatar } from "../components/cuenta/piezas";
 import { RAZAS } from "../game/types";
 import { audioManager } from "../audio/audioManager";
 import {
@@ -430,7 +432,7 @@ function Coleccion() {
             className="relative mb-3 flex shrink-0 items-center gap-3 rounded-md border bg-[color:var(--color-panel)]/95 py-3 pl-3 pr-9"
             style={{ borderColor: INFO_RAREZA[sel.rareza].color }}
           >
-            <VistaObjeto o={sel} tam={48} />
+            <VistaAmpliable o={sel} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-display text-sm text-[color:var(--color-parchment)]">{sel.nombre}</p>
               <p className="text-[10px]" style={{ color: INFO_RAREZA[sel.rareza].claro }}>
@@ -483,6 +485,72 @@ function Coleccion() {
         )}
       </AnimatePresence>
     </section>
+  );
+}
+
+const LADO_GRANDE = 220;
+
+/**
+ * Vista pequeña del objeto elegido: al pasar el ratón (o al tocarla en el celular) muestra una
+ * vista grande encima, para ver el arte con detalle. Los bordes se ven con tu propia foto.
+ */
+function VistaAmpliable({ o }: { o: Objeto }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [abierta, setAbierta] = useState<{ id: string; caja: DOMRect } | null>(null);
+  const caja = abierta?.id === o.id ? abierta.caja : null;
+  const setCaja = (c: DOMRect | null) => setAbierta(c ? { id: o.id, caja: c } : null);
+  const usuario = useCuenta((st) => st.usuario);
+  const abrir = () => ref.current && setCaja(ref.current.getBoundingClientRect());
+
+  let grande;
+  if (o.tipo === "marco" && usuario) {
+    grande = <Avatar foto={usuario.foto} icono={usuario.icono} nombre={usuario.nombre} tam={LADO_GRANDE} marco={o.id} />;
+  } else if (o.tipo === "dado") {
+    grande = (
+      <div className="my-10" style={{ transform: "scale(2.6)" }}>
+        <VistaObjeto o={o} tam={56} />
+      </div>
+    );
+  } else {
+    grande = <VistaObjeto o={o} tam={o.tipo === "tarjeta" ? LADO_GRANDE * 0.85 : LADO_GRANDE} />;
+  }
+  const r = INFO_RAREZA[o.rareza];
+  const ancho = LADO_GRANDE + 40;
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        aria-label={`Ver ${o.nombre} en grande`}
+        onPointerEnter={(e) => e.pointerType === "mouse" && abrir()}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setCaja(null)}
+        onClick={() => (caja ? setCaja(null) : abrir())}
+        className="shrink-0 cursor-zoom-in"
+      >
+        <VistaObjeto o={o} tam={48} />
+      </button>
+      {caja &&
+        createPortal(
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="pointer-events-none fixed z-[300] flex flex-col items-center justify-center gap-2 rounded-lg border bg-[color:var(--color-panel)]/95 p-5 backdrop-blur-sm"
+            style={{
+              width: ancho,
+              left: Math.min(Math.max(8, caja.left + caja.width / 2 - ancho / 2), window.innerWidth - ancho - 8),
+              bottom: window.innerHeight - caja.top + 10,
+              borderColor: r.color,
+              boxShadow: `0 0 32px color-mix(in srgb, ${r.color} 35%, transparent), 0 12px 32px rgba(0,0,0,0.6)`,
+            }}
+          >
+            <div className="flex items-center justify-center" style={{ minHeight: LADO_GRANDE * 0.6 }}>
+              {grande}
+            </div>
+            <p className="text-center font-display text-xs tracking-wide text-[color:var(--color-parchment)]">{o.nombre}</p>
+          </motion.div>,
+          document.body,
+        )}
+    </>
   );
 }
 
