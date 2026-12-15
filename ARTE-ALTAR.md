@@ -59,13 +59,13 @@ PNG de 256×256 con fondo transparente (originales de 2048×2048). Se ven a unos
 
 | Archivo | Nombre | Rareza | Estado |
 |---|---|---|---|
-| `public/altar/emotes/emote-saludo.png` | Saludo del Peregrino | común | ✅ |
+| `public/altar/emotes/emote-saludo.png` | Saludo | común | ✅ |
 | `public/altar/emotes/emote-risa.png` | Carcajada | común | ✅ |
 | `public/altar/emotes/emote-sorpresa.png` | ¡¿Qué?! | común | ✅ |
-| `public/altar/emotes/emote-llanto.png` | Lágrimas de Luna | común | ✅ |
+| `public/altar/emotes/emote-llanto.png` | Lamento | común | ✅ |
 | `public/altar/emotes/emote-enojo.png` | Furia | común | ✅ |
 | `public/altar/emotes/emote-corona.png` | Rey del Tablero | raro | ✅ |
-| `public/altar/emotes/emote-calavera.png` | Te veo en la Bruma | raro | ✅ |
+| `public/altar/emotes/emote-calavera.png` | No puede ser | raro | ✅ |
 | `public/altar/emotes/emote-genio.png` | ¡Genio! | raro | ✅ |
 | `public/altar/emotes/emote-dados.png` | ¡A darle! | raro | ✅ |
 

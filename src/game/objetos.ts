@@ -137,13 +137,13 @@ export const OBJETOS: Objeto[] = [
   marco("marco-bruma", "Bruma Sepulcral", "raro", { colores: ["#d9566e", "#9a8fb0", "#3a1d2a"] }),
 
   // Emotes (comunes y raros); además todos tienen los básicos de EMOTES_BASICOS
-  emote("emote-saludo", "Saludo del Peregrino", "comun"),
+  emote("emote-saludo", "Saludo", "comun"),
   emote("emote-risa", "Carcajada", "comun"),
   emote("emote-sorpresa", "¡¿Qué?!", "comun"),
-  emote("emote-llanto", "Lágrimas de Luna", "comun"),
+  emote("emote-llanto", "Lamento", "comun"),
   emote("emote-enojo", "Furia", "comun"),
   emote("emote-corona", "Rey del Tablero", "raro"),
-  emote("emote-calavera", "Te veo en la Bruma", "raro"),
+  emote("emote-calavera", "No puede ser", "raro"),
   emote("emote-genio", "¡Genio!", "raro"),
   emote("emote-dados", "¡A darle!", "raro"),
 
