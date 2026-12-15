@@ -23,35 +23,35 @@ JPG de 512×512 (originales de 1024×1024). Se recorta en círculo: lo important
 | `public/altar/iconos/icono-luna.jpg` | Luna Creciente | común | ✅ |
 | `public/altar/iconos/icono-antorcha.jpg` | Antorcha del Santuario | común | ✅ |
 | `public/altar/iconos/icono-runa.jpg` | Runa Olvidada | común | ✅ |
-| `public/altar/iconos/icono-cuervo.jpg` | Cuervo Nocturno | común | ✅ |
+| `public/altar/iconos/icono-cuervo.jpg` | Luna de Sangre | común | ✅ |
 | `public/altar/iconos/icono-farol.jpg` | Farol del Peregrino | común | ✅ |
-| `public/altar/iconos/icono-caballero.jpg` | Caballero de la Ciudadela | raro | ✅ |
-| `public/altar/iconos/icono-arquera.jpg` | Arquera del Bosque | raro | ✅ |
-| `public/altar/iconos/icono-herrero.jpg` | Herrero del Clan | raro | ✅ |
-| `public/altar/iconos/icono-nigromante.jpg` | Nigromante de la Bruma | raro | ✅ |
-| `public/altar/iconos/icono-humano-1.jpg` | Centinela de Acero | común | ✅ |
-| `public/altar/iconos/icono-humano-2.jpg` | Veterano de la Ciudadela | común | ✅ |
-| `public/altar/iconos/icono-humano-3.jpg` | Príncipe de la Ciudadela | común | ✅ |
-| `public/altar/iconos/icono-humano-4.jpg` | Escudero | común | ✅ |
-| `public/altar/iconos/icono-elfo-1.jpg` | Explorador Encapuchado | común | ✅ |
-| `public/altar/iconos/icono-elfo-2.jpg` | Doncella del Bosque | común | ✅ |
+| `public/altar/iconos/icono-caballero.jpg` | Otro día más | raro | ✅ |
+| `public/altar/iconos/icono-arquera.jpg` | Cacería Silvestre | raro | ✅ |
+| `public/altar/iconos/icono-herrero.jpg` | Trabajo Duro | raro | ✅ |
+| `public/altar/iconos/icono-nigromante.jpg` | Nigromante Espectral | raro | ✅ |
+| `public/altar/iconos/icono-humano-1.jpg` | Caballero Humano | común | ✅ |
+| `public/altar/iconos/icono-humano-2.jpg` | Humano Veterano | común | ✅ |
+| `public/altar/iconos/icono-humano-3.jpg` | Príncipe Humano | común | ✅ |
+| `public/altar/iconos/icono-humano-4.jpg` | Escudero Humano | común | ✅ |
+| `public/altar/iconos/icono-elfo-1.jpg` | Explorador Élfico | común | ✅ |
+| `public/altar/iconos/icono-elfo-2.jpg` | Doncella Élfica | común | ✅ |
 | `public/altar/iconos/icono-elfo-3.jpg` | Druida de Astas | común | ✅ |
-| `public/altar/iconos/icono-elfo-4.jpg` | Guardián Silvano | común | ✅ |
-| `public/altar/iconos/icono-enano-1.jpg` | Guerrero del Yelmo | común | ✅ |
-| `public/altar/iconos/icono-enano-2.jpg` | Minero Veterano | común | ✅ |
-| `public/altar/iconos/icono-enano-3.jpg` | Rey del Clan | común | ✅ |
-| `public/altar/iconos/icono-enano-4.jpg` | Berserker de la Forja | común | ✅ |
-| `public/altar/iconos/icono-nomuerto-1.jpg` | Segador Encapuchado | común | ✅ |
-| `public/altar/iconos/icono-nomuerto-2.jpg` | Calavera de Hierro | común | ✅ |
-| `public/altar/iconos/icono-nomuerto-3.jpg` | Caballero Astado | común | ✅ |
-| `public/altar/iconos/icono-nomuerto-4.jpg` | Verdugo de la Bruma | común | ✅ |
+| `public/altar/iconos/icono-elfo-4.jpg` | Guardián Élfico | común | ✅ |
+| `public/altar/iconos/icono-enano-1.jpg` | Guerrero Enano | común | ✅ |
+| `public/altar/iconos/icono-enano-2.jpg` | Enano Minero | común | ✅ |
+| `public/altar/iconos/icono-enano-3.jpg` | Rey Enano | común | ✅ |
+| `public/altar/iconos/icono-enano-4.jpg` | Enano Berserker | común | ✅ |
+| `public/altar/iconos/icono-nomuerto-1.jpg` | No Muerto Segador | común | ✅ |
+| `public/altar/iconos/icono-nomuerto-2.jpg` | No Muerto de Infantería | común | ✅ |
+| `public/altar/iconos/icono-nomuerto-3.jpg` | General No Muerto | común | ✅ |
+| `public/altar/iconos/icono-nomuerto-4.jpg` | No Muerto Verdugo | común | ✅ |
 | `public/altar/iconos/icono-atrapado.jpg` | Presa del Bosque | raro | ✅ |
 | `public/altar/iconos/icono-carga.jpg` | Carga del Caballero | raro | ✅ |
-| `public/altar/iconos/icono-combate.jpg` | Duelo en la Bruma | raro | ✅ |
+| `public/altar/iconos/icono-combate.jpg` | Vida y Muerte | raro | ✅ |
 | `public/altar/iconos/icono-emboscada.jpg` | Emboscada Élfica | raro | ✅ |
 | `public/altar/iconos/icono-jackpot.jpg` | ¡Veta de Oro! | raro | ✅ |
-| `public/altar/iconos/icono-legion.jpg` | Legión de la Bruma | raro | ✅ |
-| `public/altar/iconos/icono-riqueza.jpg` | Tesoro del Clan | raro | ✅ |
+| `public/altar/iconos/icono-legion.jpg` | Legión Inmortal | raro | ✅ |
+| `public/altar/iconos/icono-riqueza.jpg` | Riqueza | raro | ✅ |
 
 ## Emotes (comunes y raros)
 
