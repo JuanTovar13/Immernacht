@@ -65,8 +65,10 @@ export interface EstiloDado {
 export interface EstiloTablero {
   marco: string;
   pista: string;
-  /** Imagen cuadrada que se ve bajo las casillas (public/altar/tableros). */
+  /** Imagen cuadrada que se ve bajo las casillas (public/altar/tableros). Con `tema`, es solo la vista previa. */
   imagen: string;
+  /** Tablero dibujado entero con su propio estilo, en lugar de la imagen bajo las casillas. */
+  tema?: "jade";
 }
 
 interface Base {
@@ -168,7 +170,7 @@ export const OBJETOS: Objeto[] = [
   tarjeta("tarjeta-eclipse", "Eclipse Eterno", { colores: ["#ffe9a8", "#f2c94c", "#1a1208", "#f2c94c"], brillo: true, giro: true }),
 
   // Tableros (legendarios): solo los ve quien los tiene
-  tablero("tablero-jade", "Santuario de Jade", { marco: "#3fb48b", pista: "#1d3b34" }),
+  tablero("tablero-jade", "Santuario de Jade", { marco: "#c9a45c", pista: "#f3e8d3", tema: "jade" }),
   tablero("tablero-nebulosa", "Nebulosa del Vacío", { marco: "#8fb8e8", pista: "#151a38" }),
 
   // Fichas (legendarias): las ven todos, en la raza con la que juega quien las tiene

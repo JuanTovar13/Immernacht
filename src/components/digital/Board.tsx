@@ -29,6 +29,7 @@ import {
 } from "../../game/digital/board";
 import { BONO_CAPTURA, type Derrumbe, type EfectoTablero, type Fortaleza, type Ficha, type Movimiento, type Muro } from "../../game/digital/engine";
 import { AnimacionEfecto, EstadosFicha, MuroPiedra } from "./EfectosEvento";
+import { TableroJade } from "./TableroJade";
 
 const pts = (ps: Punto[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
 
@@ -462,6 +463,7 @@ const TableroFijo = memo(function TableroFijo({
   /** Rótulos orientados hacia el lado del tablero en que están (partida en un solo celular). */
   alLado: boolean;
 }) {
+  if (aspecto?.tema === "jade") return <TableroJade activas={activas} giro={giro} sinRefugios={sinRefugios} alLado={alLado} />;
   const especiales = sinRefugios ? [5] : [0, 5, 14];
   const razasEnJuego = activas.split(",");
   return (
