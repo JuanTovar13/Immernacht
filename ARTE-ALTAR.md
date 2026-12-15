@@ -3,7 +3,7 @@
 Mientras una imagen no exista, la colección muestra un marcador con el color de la rareza.
 En la partida, un tablero o unas fichas sin imagen simplemente no se aplican.
 
-Los dados y los bordes de tarjeta se dibujan en código. Los bordes de perfil también, salvo los que ya tienen arte (ver abajo).
+Los dados y los bordes de tarjeta se dibujan en código. Los bordes de perfil usan arte propio (ver abajo).
 
 ## Cómo añadir arte
 
@@ -53,7 +53,7 @@ JPG de 512×512 (originales de 1024×1024). Se recorta en círculo: lo important
 | `public/altar/iconos/icono-legion.jpg` | Legión Inmortal | raro | ✅ |
 | `public/altar/iconos/icono-riqueza.jpg` | Riqueza | raro | ✅ |
 
-## Bordes de perfil (opcional)
+## Bordes de perfil
 
 PNG de 512×512 con fondo transparente (originales de 2048×2048). El borde ocupa el lugar del
 avatar y la foto va dentro de su hueco, así que el hueco debe quedar en el centro. Para cada borde
@@ -62,7 +62,14 @@ arte, el borde es un anillo de colores.
 
 | Archivo | Nombre | Rareza | Estado |
 |---|---|---|---|
+| `public/altar/bordes/marco-hierro.png` | Anillo de Hierro | común | ✅ |
+| `public/altar/bordes/marco-bronce.png` | Anillo de Bronce | común | ✅ |
+| `public/altar/bordes/marco-esmeralda.png` | Anillo Esmeralda | común | ✅ |
+| `public/altar/bordes/marco-plata.png` | Plata Lunar | común | ✅ |
 | `public/altar/bordes/marco-ciudadela.png` | Muros de la Ciudadela | raro | ✅ |
+| `public/altar/bordes/marco-bosque.png` | Bosque Ancestral | raro | ✅ |
+| `public/altar/bordes/marco-forja.png` | Brasas de la Forja | raro | ✅ |
+| `public/altar/bordes/marco-bruma.png` | Bruma Sepulcral | raro | ✅ |
 
 ## Emotes (comunes y raros)
 

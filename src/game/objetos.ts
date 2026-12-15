@@ -133,14 +133,14 @@ export const OBJETOS: Objeto[] = [
   icono("icono-riqueza", "Riqueza", "raro"),
 
   // Bordes de la foto de perfil (comunes y raros)
-  marco("marco-hierro", "Anillo de Hierro", "comun", { colores: ["#8a8f99", "#5b6069"] }),
-  marco("marco-bronce", "Anillo de Bronce", "comun", { colores: ["#c98b5e", "#7a4a2a"] }),
-  marco("marco-pergamino", "Pergamino Antiguo", "comun", { colores: ["#e9dcb8", "#a8946a"] }),
-  marco("marco-plata", "Plata Lunar", "comun", { colores: ["#e6e9f0", "#8f96a8"] }),
+  marco("marco-hierro", "Anillo de Hierro", "comun", { colores: ["#8a8f99", "#5b6069"], imagen: { src: "/altar/bordes/marco-hierro.png", hueco: 0.565, centroY: 0.501 } }),
+  marco("marco-bronce", "Anillo de Bronce", "comun", { colores: ["#c98b5e", "#7a4a2a"], imagen: { src: "/altar/bordes/marco-bronce.png", hueco: 0.565, centroY: 0.499 } }),
+  marco("marco-esmeralda", "Anillo Esmeralda", "comun", { colores: ["#e6d9a8", "#3fb47a", "#a8946a"], imagen: { src: "/altar/bordes/marco-esmeralda.png", hueco: 0.57, centroY: 0.499 } }),
+  marco("marco-plata", "Plata Lunar", "comun", { colores: ["#e6e9f0", "#8f96a8"], imagen: { src: "/altar/bordes/marco-plata.png", hueco: 0.565, centroY: 0.5 } }),
   marco("marco-ciudadela", "Muros de la Ciudadela", "raro", { colores: ["#4fa6e0", "#c9e3f7", "#2c5f8a"], imagen: { src: "/altar/bordes/marco-ciudadela.png", hueco: 0.54, centroY: 0.485 } }),
-  marco("marco-bosque", "Bosque Ancestral", "raro", { colores: ["#3fb48b", "#c9e0a0", "#1f5c46"] }),
-  marco("marco-forja", "Brasas de la Forja", "raro", { colores: ["#ffb35c", "#e0582a", "#7a3b12"] }),
-  marco("marco-bruma", "Bruma Sepulcral", "raro", { colores: ["#d9566e", "#9a8fb0", "#3a1d2a"] }),
+  marco("marco-bosque", "Bosque Ancestral", "raro", { colores: ["#3fb48b", "#c9e0a0", "#1f5c46"], imagen: { src: "/altar/bordes/marco-bosque.png", hueco: 0.565, centroY: 0.488 } }),
+  marco("marco-forja", "Brasas de la Forja", "raro", { colores: ["#ffb35c", "#e0582a", "#7a3b12"], imagen: { src: "/altar/bordes/marco-forja.png", hueco: 0.565, centroY: 0.5 } }),
+  marco("marco-bruma", "Bruma Sepulcral", "raro", { colores: ["#d9566e", "#9a8fb0", "#3a1d2a"], imagen: { src: "/altar/bordes/marco-bruma.png", hueco: 0.565, centroY: 0.498 } }),
 
   // Emotes (comunes y raros); además todos tienen los básicos de EMOTES_BASICOS
   emote("emote-saludo", "Saludo", "comun"),
