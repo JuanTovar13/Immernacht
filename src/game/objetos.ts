@@ -81,7 +81,7 @@ export type Objeto =
   | (Base & { tipo: "tablero"; tablero: EstiloTablero })
   | (Base & { tipo: "fichas"; imagen: string });
 
-const icono = (id: string, nombre: string, rareza: Rareza): Objeto => ({ id, nombre, rareza, tipo: "icono", imagen: `/altar/iconos/${id}.png` });
+const icono = (id: string, nombre: string, rareza: Rareza): Objeto => ({ id, nombre, rareza, tipo: "icono", imagen: `/altar/iconos/${id}.jpg` });
 const emote = (id: string, nombre: string, rareza: Rareza): Objeto => ({ id, nombre, rareza, tipo: "emote", imagen: `/altar/emotes/${id}.png` });
 const marco = (id: string, nombre: string, rareza: Rareza, m: EstiloMarco): Objeto => ({ id, nombre, rareza, tipo: "marco", marco: m });
 const dado = (id: string, nombre: string, rareza: Rareza, d: EstiloDado): Objeto => ({ id, nombre, rareza, tipo: "dado", dado: d });
@@ -100,6 +100,31 @@ export const OBJETOS: Objeto[] = [
   icono("icono-arquera", "Arquera del Bosque", "raro"),
   icono("icono-herrero", "Herrero del Clan", "raro"),
   icono("icono-nigromante", "Nigromante de la Bruma", "raro"),
+  // Retratos de cada raza (comunes)
+  icono("icono-humano-1", "Centinela de Acero", "comun"),
+  icono("icono-humano-2", "Veterano de la Ciudadela", "comun"),
+  icono("icono-humano-3", "Príncipe de la Ciudadela", "comun"),
+  icono("icono-humano-4", "Escudero", "comun"),
+  icono("icono-elfo-1", "Explorador Encapuchado", "comun"),
+  icono("icono-elfo-2", "Doncella del Bosque", "comun"),
+  icono("icono-elfo-3", "Druida de Astas", "comun"),
+  icono("icono-elfo-4", "Guardián Silvano", "comun"),
+  icono("icono-enano-1", "Guerrero del Yelmo", "comun"),
+  icono("icono-enano-2", "Minero Veterano", "comun"),
+  icono("icono-enano-3", "Rey del Clan", "comun"),
+  icono("icono-enano-4", "Berserker de la Forja", "comun"),
+  icono("icono-nomuerto-1", "Segador Encapuchado", "comun"),
+  icono("icono-nomuerto-2", "Calavera de Hierro", "comun"),
+  icono("icono-nomuerto-3", "Caballero Astado", "comun"),
+  icono("icono-nomuerto-4", "Verdugo de la Bruma", "comun"),
+  // Escenas del Reino (raras)
+  icono("icono-atrapado", "Presa del Bosque", "raro"),
+  icono("icono-carga", "Carga del Caballero", "raro"),
+  icono("icono-combate", "Duelo en la Bruma", "raro"),
+  icono("icono-emboscada", "Emboscada Élfica", "raro"),
+  icono("icono-jackpot", "¡Veta de Oro!", "raro"),
+  icono("icono-legion", "Legión de la Bruma", "raro"),
+  icono("icono-riqueza", "Tesoro del Clan", "raro"),
 
   // Bordes de la foto de perfil (comunes y raros)
   marco("marco-hierro", "Anillo de Hierro", "comun", { colores: ["#8a8f99", "#5b6069"] }),
@@ -119,8 +144,8 @@ export const OBJETOS: Objeto[] = [
   emote("emote-enojo", "Furia", "comun"),
   emote("emote-corona", "Rey del Tablero", "raro"),
   emote("emote-calavera", "Te veo en la Bruma", "raro"),
-  emote("emote-martillo", "¡Al yunque!", "raro"),
-  emote("emote-eclipse", "El Eclipse llega", "raro"),
+  emote("emote-genio", "¡Genio!", "raro"),
+  emote("emote-dados", "¡A darle!", "raro"),
 
   // Dados (épicos)
   dado("dado-hueso", "Dados de Hueso", "epico", { cara: "#efe6d2", punto: "#3a2e22", borde: "#a8946a" }),

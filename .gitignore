@@ -19,3 +19,6 @@ server/.dev.vars
 
 # Arte original de los iconos de habilidad (pesado; el juego usa los .webp de public/habilidades)
 arte/
+
+# Arte original a tamaño completo (lo que se publica está optimizado en public/altar)
+arte-original/
