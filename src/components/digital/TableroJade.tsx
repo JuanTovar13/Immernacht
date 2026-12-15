@@ -42,6 +42,16 @@ const OLAS: [number, number, number][] = [
   [215, 330, 34],
 ];
 
+/** Contorno de la cruz que forman los cuatro carriles finales y el Portal. */
+const CRUZ = (() => {
+  const a = PORTAL.x;
+  const b = PORTAL.x + PORTAL.w;
+  const t = META_CUARTO0[0].puntos[0].y;
+  const e = TAM - t;
+  const v: [number, number][] = [[a, t], [b, t], [b, a], [e, a], [e, b], [b, b], [b, e], [a, e], [a, b], [t, b], [t, a], [a, a]];
+  return `M ${v.map(([x, y]) => `${x} ${y}`).join(" L ")} Z`;
+})();
+
 const KANJI = { salida: "出口", refugio: "避難" };
 
 export const TableroJade = memo(function TableroJade({
@@ -103,6 +113,9 @@ export const TableroJade = memo(function TableroJade({
         <rect x={0} y={0} width={TAM} height={TAM} rx={6} fill={PAPEL} />
         <rect x={0} y={0} width={TAM} height={TAM} rx={6} filter="url(#jade-papel)" />
 
+        {/* Los cuatro carriles forman una sola cruz de tinta, de punta a punta, como en el arte */}
+        <path d={CRUZ} fill={PAPEL} stroke={TINTA} strokeWidth={1.3} strokeLinejoin="round" />
+
         {[0, 1, 2, 3].map((q) => (
           <CuartoJade key={q} q={q} activo={enJuego.includes(RAZA_DE_CUARTO[q])} especiales={especiales} />
         ))}
@@ -145,8 +158,6 @@ const CuartoJade = memo(function CuartoJade({ q, activo, especiales }: { q: numb
   const raza = RAZA_DE_CUARTO[q];
   const col = COLOR[raza];
   const B = BASE_RECT0;
-  const meta0 = META_CUARTO0[0].puntos[0];
-  const metaFin = META_CUARTO0[3].puntos[2];
 
   return (
     <g transform={`rotate(${-90 * q} ${TAM / 2} ${TAM / 2})`}>
@@ -178,8 +189,7 @@ const CuartoJade = memo(function CuartoJade({ q, activo, especiales }: { q: numb
         return <rect key={k} x={x + 6} y={y + 5} width={w - 12} height={h - 10} rx={Math.min(w, h) / 2} fill={col.aguada} opacity={activo ? 0.6 : 0.25} filter="url(#jade-acuarela)" />;
       })}
 
-      {/* Carril final: marco redondeado de tinta y anillos de pincel */}
-      <rect x={meta0.x + 6} y={meta0.y + 4} width={78} height={metaFin.y - meta0.y - 8} rx={12} fill={PAPEL} stroke={TINTA} strokeWidth={1.2} />
+      {/* Carril final: anillos de pincel (la cruz de tinta la dibuja el tablero) */}
       {META_CUARTO0.map((m, j) => (
         <image
           key={j}
