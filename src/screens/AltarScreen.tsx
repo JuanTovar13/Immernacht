@@ -5,6 +5,8 @@ import { useGameStore } from "../game/store";
 import { useCuenta } from "../game/cuenta";
 import {
   ECOS_REPETIDO,
+  GRUPOS_ICONO,
+  grupoIcono,
   INFO_RAREZA,
   INFO_TIPO,
   OBJETOS,
@@ -25,6 +27,7 @@ import {
   type TipoObjeto,
 } from "../game/objetos";
 import { VistaObjeto } from "../components/cuenta/ArteAltar";
+import { RAZAS } from "../game/types";
 import { audioManager } from "../audio/audioManager";
 import {
   BOTON_PRINCIPAL,
@@ -307,6 +310,15 @@ function Coleccion() {
     () => OBJETOS.filter((o) => o.tipo === tipo).sort((a, b) => ORDEN_RAREZA[b.rareza] - ORDEN_RAREZA[a.rareza] || a.nombre.localeCompare(b.nombre)),
     [tipo],
   );
+  const grupos = useMemo(() => {
+    if (tipo !== "icono") return [{ clave: tipo, titulo: null as string | null, color: "", objetos: lista }];
+    return GRUPOS_ICONO.map((g) => ({
+      clave: g,
+      titulo: g === "reino" ? "Del Reino" : RAZAS[g].nombre,
+      color: g === "reino" ? "var(--color-eclipse-gold)" : `var(${RAZAS[g].colorVar})`,
+      objetos: lista.filter((o) => grupoIcono(o.id) === g),
+    })).filter((g) => g.objetos.length > 0);
+  }, [tipo, lista]);
   if (!altar) return null;
   const total = OBJETOS.length;
   const mios = OBJETOS.filter((o) => tengo.has(o.id)).length;
@@ -344,37 +356,54 @@ function Coleccion() {
         ))}
       </div>
 
-      <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 gap-2 overflow-y-auto overscroll-contain pb-1 sm:grid-cols-4">
-        {lista.map((o) => {
-          const lo = tengo.has(o.id);
-          const puesto = o.tipo !== "emote" && altar.equipado[o.tipo] === o.id;
-          const r = INFO_RAREZA[o.rareza];
-          return (
-            <button
-              key={o.id}
-              onClick={() => {
-                audioManager.playSfxBoton();
-                setElegido(elegido === o.id ? null : o.id);
-              }}
-              className="relative flex flex-col items-center gap-1 rounded-md border px-1.5 pb-2 pt-3"
-              style={{
-                borderColor: elegido === o.id ? r.claro : `color-mix(in srgb, ${r.color} ${lo ? 55 : 22}%, transparent)`,
-                background: lo ? `radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, ${r.color} 18%, transparent), rgba(0,0,0,0.35))` : "rgba(0,0,0,0.35)",
-              }}
-            >
-              {puesto && (
-                <span className="absolute right-1 top-1 rounded-sm bg-black/60 px-1 text-[9px] text-[color:var(--color-eclipse-gold)]">Equipado</span>
-              )}
-              <div className="flex h-14 items-center justify-center" style={{ opacity: lo ? 1 : 0.35, filter: lo ? undefined : "grayscale(0.85)" }}>
-                <VistaObjeto o={o} tam={52} />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1">
+        {grupos.map((g) => (
+          <div key={g.clave} className="mb-3 last:mb-0">
+            {g.titulo && (
+              <div className="mb-1.5 flex items-baseline justify-between px-0.5">
+                <h3 className="font-display text-[11px] tracking-[0.18em] uppercase" style={{ color: g.color }}>
+                  {g.titulo}
+                </h3>
+                <span className="text-[9px] text-[color:var(--color-muted)]">
+                  {g.objetos.filter((o) => tengo.has(o.id)).length}/{g.objetos.length}
+                </span>
               </div>
-              <span className="line-clamp-2 text-center text-[10px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>
-              <span className="text-[9px]" style={{ color: r.claro }}>
-                {r.nombre}
-              </span>
-            </button>
-          );
-        })}
+            )}
+            <div className="grid auto-rows-max grid-cols-3 gap-2 sm:grid-cols-4">
+              {g.objetos.map((o) => {
+              const lo = tengo.has(o.id);
+              const puesto = o.tipo !== "emote" && altar.equipado[o.tipo] === o.id;
+              const r = INFO_RAREZA[o.rareza];
+              return (
+                <button
+                  key={o.id}
+                  onClick={() => {
+                    audioManager.playSfxBoton();
+                    setElegido(elegido === o.id ? null : o.id);
+                  }}
+                  className="relative flex flex-col items-center gap-1 rounded-md border px-1.5 pb-2 pt-3"
+                  style={{
+                    borderColor: elegido === o.id ? r.claro : `color-mix(in srgb, ${r.color} ${lo ? 55 : 22}%, transparent)`,
+                    background: lo ? `radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, ${r.color} 18%, transparent), rgba(0,0,0,0.35))` : "rgba(0,0,0,0.35)",
+                  }}
+                >
+                  {puesto && (
+                    <span className="absolute right-1 top-1 rounded-sm bg-black/60 px-1 text-[9px] text-[color:var(--color-eclipse-gold)]">Equipado</span>
+                  )}
+                  <div className="flex h-14 items-center justify-center" style={{ opacity: lo ? 1 : 0.35, filter: lo ? undefined : "grayscale(0.85)" }}>
+                    <VistaObjeto o={o} tam={52} />
+                  </div>
+                  <span className="line-clamp-2 text-center text-[10px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>
+                  <span className="text-[9px]" style={{ color: r.claro }}>
+                    {r.nombre}
+                  </span>
+                </button>
+              );
+    
+              })}
+            </div>
+          </div>
+        ))}
       </div>
 
       <AnimatePresence>

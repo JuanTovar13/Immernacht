@@ -178,6 +178,21 @@ const deTipo = <T extends TipoObjeto>(id: string | null | undefined, tipo: T) =>
   return o?.tipo === tipo ? (o as Extract<Objeto, { tipo: T }>) : null;
 };
 export const marcoDe = (id: string | null | undefined): EstiloMarco | null => deTipo(id, "marco")?.marco ?? null;
+/** Raza a la que pertenece cada foto de perfil, para agruparlas en la colección (las demás son "del Reino"). */
+export type GrupoIcono = "humanos" | "elfos" | "enanos" | "nomuertos" | "reino";
+const RAZA_ICONO: Record<string, GrupoIcono> = {
+  "icono-humano-1": "humanos", "icono-humano-2": "humanos", "icono-humano-3": "humanos", "icono-humano-4": "humanos",
+  "icono-caballero": "humanos", "icono-carga": "humanos",
+  "icono-elfo-1": "elfos", "icono-elfo-2": "elfos", "icono-elfo-3": "elfos", "icono-elfo-4": "elfos",
+  "icono-arquera": "elfos", "icono-emboscada": "elfos",
+  "icono-enano-1": "enanos", "icono-enano-2": "enanos", "icono-enano-3": "enanos", "icono-enano-4": "enanos",
+  "icono-herrero": "enanos", "icono-jackpot": "enanos", "icono-riqueza": "enanos",
+  "icono-nomuerto-1": "nomuertos", "icono-nomuerto-2": "nomuertos", "icono-nomuerto-3": "nomuertos", "icono-nomuerto-4": "nomuertos",
+  "icono-nigromante": "nomuertos", "icono-legion": "nomuertos",
+};
+export const grupoIcono = (id: string): GrupoIcono => RAZA_ICONO[id] ?? "reino";
+export const GRUPOS_ICONO: GrupoIcono[] = ["humanos", "elfos", "enanos", "nomuertos", "reino"];
+
 export const iconoDe = (id: string | null | undefined): string | null => deTipo(id, "icono")?.imagen ?? null;
 export const dadoDe = (id: string | null | undefined): EstiloDado | null => deTipo(id, "dado")?.dado ?? null;
 export const tarjetaDe = (id: string | null | undefined): EstiloMarco | null => deTipo(id, "tarjeta")?.tarjeta ?? null;
