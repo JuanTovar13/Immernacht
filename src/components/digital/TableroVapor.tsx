@@ -102,8 +102,9 @@ export const TableroVapor = memo(function TableroVapor({
           <stop offset="100%" stopColor={COBRE_OSCURO} />
         </linearGradient>
         <radialGradient id="vapor-portal" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#3a2257" />
-          <stop offset="100%" stopColor="#0f0a18" />
+          <stop offset="0%" stopColor="#5b3d8f" />
+          <stop offset="60%" stopColor="#2a1d48" />
+          <stop offset="100%" stopColor="#17112b" />
         </radialGradient>
       </defs>
 
@@ -183,7 +184,7 @@ export const TableroVapor = memo(function TableroVapor({
   );
 });
 
-/** Portal: placa de latón remachada con un remolino violeta. */
+/** Portal: ojo de buey de cobre remachado con el Portal violeta del tablero normal. */
 function PortalVapor() {
   const { x, y } = CENTRO;
   const r = 40;
@@ -196,15 +197,8 @@ function PortalVapor() {
         return <Remache key={i} x={x + Math.cos(a) * (r + 0.5)} y={y + Math.sin(a) * (r + 0.5)} r={1.9} />;
       })}
       <circle cx={x} cy={y} r={r - 5} fill="url(#vapor-portal)" stroke={LATON} strokeWidth={1.5} />
-      {[0, 120, 240].map((g) => (
-        <path
-          key={g}
-          d={`M ${x + 2} ${y - 3} C ${x + 14} ${y - 10}, ${x + 30} ${y - 4}, ${x + 31} ${y + 9} C ${x + 24} ${y + 2}, ${x + 14} ${y + 1}, ${x + 2} ${y + 3} Z`}
-          fill="#9a62da"
-          opacity={0.9}
-          transform={`rotate(${g} ${x} ${y})`}
-        />
-      ))}
+      {/* Ojo del Portal, como en el tablero normal; el anillo giratorio va encima */}
+      <circle cx={x} cy={y} r={16} fill="#0b0816" stroke="#e8c468" strokeWidth={1.5} />
     </g>
   );
 }
