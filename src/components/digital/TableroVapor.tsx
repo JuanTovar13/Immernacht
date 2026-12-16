@@ -59,23 +59,6 @@ function Remache({ x, y, r = 2.6 }: { x: number; y: number; r?: number }) {
   );
 }
 
-/** Rejilla de ventilación dentro de una casilla rectangular. */
-function Rejilla({ x, y, w, h, vertical }: { x: number; y: number; w: number; h: number; vertical: boolean }) {
-  const n = 9;
-  return (
-    <g>
-      <rect x={x} y={y} width={w} height={h} rx={2} fill="#3b3e43" stroke={LINEA} strokeWidth={0.8} />
-      {Array.from({ length: n }, (_, i) =>
-        vertical ? (
-          <rect key={i} x={x + 2} y={y + 2 + (i * (h - 4)) / n} width={w - 4} height={(h - 4) / n - 1.4} fill="#8c9197" />
-        ) : (
-          <rect key={i} x={x + 2 + (i * (w - 4)) / n} y={y + 2} width={(w - 4) / n - 1.4} height={h - 4} fill="#8c9197" />
-        ),
-      )}
-    </g>
-  );
-}
-
 export const TableroVapor = memo(function TableroVapor({
   activas,
   giro,
@@ -101,6 +84,9 @@ export const TableroVapor = memo(function TableroVapor({
           <stop offset="0%" stopColor="#c07a48" />
           <stop offset="100%" stopColor={COBRE_OSCURO} />
         </linearGradient>
+        <clipPath id="vapor-medallon" clipPathUnits="objectBoundingBox">
+          <circle cx={0.5} cy={0.5} r={0.49} />
+        </clipPath>
         <radialGradient id="vapor-portal" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#5b3d8f" />
           <stop offset="60%" stopColor="#2a1d48" />
@@ -163,17 +149,22 @@ export const TableroVapor = memo(function TableroVapor({
           const raza = RAZA_DE_CUARTO[q];
           return BASE_CUARTO0.map((p, i) => {
             const c = rotar(p, q);
+            const activa = enJuego.includes(raza);
             return (
-              <image
-                key={`${q}-${i}`}
-                href={`${RUTA}/${raza}.png`}
-                x={c.x - 30}
-                y={c.y - 30}
-                width={60}
-                height={60}
-                transform={`rotate(${-giro} ${c.x} ${c.y})`}
-                opacity={enJuego.includes(raza) ? 0.85 : 0.35}
-              />
+              <g key={`${q}-${i}`}>
+                {/* Emblema atenuado, recortado en círculo para que quede justo dentro del aro */}
+                <image
+                  href={`${RUTA}/${raza}.png`}
+                  x={c.x - R_MEDALLON}
+                  y={c.y - R_MEDALLON}
+                  width={2 * R_MEDALLON}
+                  height={2 * R_MEDALLON}
+                  clipPath="url(#vapor-medallon)"
+                  transform={`rotate(${-giro} ${c.x} ${c.y})`}
+                  opacity={activa ? 0.4 : 0.2}
+                />
+                <circle cx={c.x} cy={c.y} r={R_MEDALLON} fill="none" stroke={LATON} strokeWidth={2.2} opacity={activa ? 1 : 0.5} />
+              </g>
             );
           });
         })}
@@ -185,6 +176,9 @@ export const TableroVapor = memo(function TableroVapor({
 });
 
 /** Portal: ojo de buey de cobre remachado con el Portal violeta del tablero normal. */
+/** Radio de los medallones de las bases. */
+const R_MEDALLON = 31;
+
 function PortalVapor() {
   const { x, y } = CENTRO;
   const r = 40;
@@ -261,9 +255,9 @@ const CuartoVapor = memo(function CuartoVapor({ q, activo, especiales }: { q: nu
             ),
           )}
         </g>
-        {/* Aro de latón bajo cada medallón */}
+        {/* Hueco de cada medallón */}
         {BASE_CUARTO0.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r={32.5} fill="#1d1f22" stroke={LATON} strokeWidth={2.2} />
+          <circle key={i} cx={p.x} cy={p.y} r={R_MEDALLON} fill={col.placa} />
         ))}
         {/* Escotilla hacia la Salida */}
         <path
@@ -284,13 +278,9 @@ const CuartoVapor = memo(function CuartoVapor({ q, activo, especiales }: { q: nu
         const y0 = Math.min(...ys);
         const x1 = Math.max(...xs);
         const y1 = Math.max(...ys);
-        const vertical = x1 - x0 < y1 - y0;
         return (
           <g key={k}>
             <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill={especial ? col.rotulo : "url(#vapor-acero)"} stroke={LINEA} strokeWidth={1.1} opacity={especial && !activo ? 0.55 : 1} />
-            {!especial && (k === 2 || k === 16) && (
-              <Rejilla x={x0 + (vertical ? 9 : 14)} y={y0 + (vertical ? 14 : 9)} w={x1 - x0 - (vertical ? 18 : 28)} h={y1 - y0 - (vertical ? 28 : 18)} vertical={!vertical} />
-            )}
             {!especial && (
               <>
                 <Remache x={x0 + 5} y={y0 + 5} r={1.7} />
