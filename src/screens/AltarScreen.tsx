@@ -17,9 +17,7 @@ import {
   PROBABILIDAD,
   RAREZAS,
   SUAVE_LEGENDARIO,
-  SUBIDA_LEGENDARIO,
   TOPE_EPICO,
-  TOPE_LEGENDARIO,
   type Objeto,
   type Rareza,
   type ResultadoOfrenda,
@@ -273,10 +271,6 @@ function Probabilidades() {
       </table>
       <ul className="mt-3 flex list-disc flex-col gap-1 pl-4 text-[11px] leading-snug">
         <li>Cada {TOPE_EPICO} ofrendas sin un objeto épico o mejor, la siguiente es épica.</li>
-        <li>
-          Desde la ofrenda {SUAVE_LEGENDARIO} sin legendario, cada ofrenda suma {pct(SUBIDA_LEGENDARIO)} a su probabilidad, y la {TOPE_LEGENDARIO} es legendaria
-          segura. Contando esto, sale en promedio un legendario cada ~58 ofrendas.
-        </li>
         <li>Dentro de cada rareza, todos los objetos tienen la misma probabilidad.</li>
       </ul>
       <h2 className="mt-4 font-display text-base tracking-wide text-[color:var(--color-eclipse-gold)]">La colección</h2>
@@ -291,7 +285,6 @@ function Probabilidades() {
           <span style={{ color: INFO_RAREZA.legendario.claro }}>Legendarios</span>: tableros (solo los ves tú, también sin conexión) y fichas (las ven todos, en la raza con la que juegas).
         </li>
         <li>Un objeto repetido se convierte en Ecos, y con Ecos puedes canjear el objeto que elijas.</li>
-        <li>Todo es estético: nada de esto da ventaja en la partida.</li>
       </ul>
     </div>
   );
