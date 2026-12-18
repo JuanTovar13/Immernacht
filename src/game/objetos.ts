@@ -176,7 +176,7 @@ export const OBJETOS: Objeto[] = [
   // Fichas (legendarias): las ven todos, en la raza con la que juega quien las tiene
   fichas("fichas-dinastia", "Guardianes del Tsukuyomi"),
   fichas("fichas-estelar", "Flota Estelar"),
-  fichas("fichas-laton", "Autómatas de la Fundición"),
+  fichas("fichas-laton", "Maquinaria de la Fundición"),
 ];
 
 export const OBJETO_POR_ID: Record<string, Objeto> = Object.fromEntries(OBJETOS.map((o) => [o.id, o]));
