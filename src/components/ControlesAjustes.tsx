@@ -144,7 +144,18 @@ export function BotonModo({ soloIcono = false }: { soloIcono?: boolean }) {
  * Controles fijos en la esquina superior derecha, iguales en todas las pantallas.
  * `compacto` (partida digital): una sola fila de iconos con la velocidad a la izquierda.
  */
-export function ControlesFlotantes({ conModo, conReglas = true, compacto = false }: { conModo: boolean; conReglas?: boolean; compacto?: boolean }) {
+export function ControlesFlotantes({
+  conModo,
+  conReglas = true,
+  compacto = false,
+  enAltar = false,
+}: {
+  conModo: boolean;
+  conReglas?: boolean;
+  compacto?: boolean;
+  /** En el Altar del Eclipse no van las reglas ni las notificaciones. */
+  enAltar?: boolean;
+}) {
   if (compacto) {
     return (
       <div className="pointer-events-none absolute right-3 top-3 z-40 flex sm:right-5 sm:top-5">
@@ -163,10 +174,10 @@ export function ControlesFlotantes({ conModo, conReglas = true, compacto = false
           en celular (donde no sobra alto) todo va en una sola fila. */}
       <div className="pointer-events-auto flex flex-row-reverse items-start gap-1.5 sm:gap-2 pc:flex-col pc:items-end">
         <div className="flex gap-1.5 sm:gap-2">
-          {conReglas && <BotonReglas />}
+          {conReglas && !enAltar && <BotonReglas />}
           <BotonSilencio />
           <BotonAjustes />
-          <BotonNotificaciones />
+          {!enAltar && <BotonNotificaciones />}
           <BotonPerfil />
         </div>
         {conModo && <BotonModo />}

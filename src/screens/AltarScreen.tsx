@@ -20,7 +20,6 @@ import {
   SUBIDA_LEGENDARIO,
   TOPE_EPICO,
   TOPE_LEGENDARIO,
-  probabilidadLegendario,
   type Objeto,
   type Rareza,
   type ResultadoOfrenda,
@@ -123,7 +122,6 @@ export function ContenidoAltar({ activo, conVolver = false }: { activo: boolean;
   }
 
   const esquirlas = altar?.esquirlas ?? usuario.esquirlas;
-  const mios = altar ? OBJETOS.filter((o) => altar.objetos.includes(o.id)).length : 0;
   return (
     <>
       <SaldoAltar esquirlas={esquirlas} ecos={altar?.ecos ?? 0} conVolver={conVolver} />
@@ -155,21 +153,34 @@ export function ContenidoAltar({ activo, conVolver = false }: { activo: boolean;
             {([1, 10] as const).map((n) => {
               const precio = n === 10 ? PRECIO_DIEZ : PRECIO_OFRENDA;
               return (
-                <button
-                  key={n}
-                  disabled={!altar || ofrendando || esquirlas < precio}
-                  onClick={() => void ofrecer(n)}
-                  className={`${BOTON_PRINCIPAL} flex flex-1 flex-col items-center gap-0.5 py-3`}
-                  style={{ ...ESTILO_PRINCIPAL, boxShadow: "0 0 24px rgba(232,196,104,0.15)" }}
-                >
-                  <span>Ofrendar ×{n}</span>
-                  <Esquirlas n={precio} className="text-xs" />
-                </button>
+                <div key={n} className="relative flex flex-1">
+                  {/* Diez ofrendas seguidas siempre traen un épico o mejor (la piedad de épico es de 10). */}
+                  {n === 10 && (
+                    <span
+                      className="pointer-events-none absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-display text-[10px] tracking-wide"
+                      style={{
+                        color: INFO_RAREZA.epico.claro,
+                        borderColor: `color-mix(in srgb, ${INFO_RAREZA.epico.color} 70%, transparent)`,
+                        background: "rgba(16,10,30,0.92)",
+                        boxShadow: `0 0 12px color-mix(in srgb, ${INFO_RAREZA.epico.color} 40%, transparent)`,
+                      }}
+                    >
+                      Ítem Épico Garantizado
+                    </span>
+                  )}
+                  <button
+                    disabled={!altar || ofrendando || esquirlas < precio}
+                    onClick={() => void ofrecer(n)}
+                    className={`${BOTON_PRINCIPAL} flex flex-1 flex-col items-center gap-0.5 py-3`}
+                    style={{ ...ESTILO_PRINCIPAL, boxShadow: "0 0 24px rgba(232,196,104,0.15)" }}
+                  >
+                    <span>Ofrendar ×{n}</span>
+                    <Esquirlas n={precio} className="text-xs" />
+                  </button>
+                </div>
               );
             })}
           </div>
-
-          {altar && <Piedad sinEpico={altar.piedad.sinEpico} sinLegendario={altar.piedad.sinLegendario} />}
 
           <div className="flex w-full shrink-0 gap-3">
             <button
@@ -181,17 +192,23 @@ export function ContenidoAltar({ activo, conVolver = false }: { activo: boolean;
               className={`${BOTON_SECUNDARIO} flex-1 py-3 text-sm`}
               style={ESTILO_COLECCION}
             >
-              Colección · {mios}/{OBJETOS.length}
+              Colección
             </button>
             <button
               onClick={() => {
                 audioManager.playSfxBoton();
                 setVentana("reglas");
               }}
-              className="flex-1 rounded-sm border px-4 py-3 font-display text-xs tracking-wide"
+              className="flex w-12 shrink-0 items-center justify-center rounded-sm border"
               style={{ borderColor: "color-mix(in srgb, var(--color-eclipse-gold) 45%, transparent)", color: "var(--color-eclipse-gold)", background: "rgba(5,7,15,0.45)" }}
+              aria-label="Información del Altar: probabilidades y colección"
+              title="Información"
             >
-              Probabilidades
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                <circle cx={12} cy={12} r={9.5} fill="currentColor" fillOpacity={0.12} />
+                <path d="M12 11v6" />
+                <circle cx={12} cy={7.5} r={0.6} fill="currentColor" />
+              </svg>
             </button>
           </div>
         </div>
@@ -228,32 +245,10 @@ const ESTILO_COLECCION = {
 };
 
 
-function Piedad({ sinEpico, sinLegendario }: { sinEpico: number; sinLegendario: number }) {
-  const faltaEpico = TOPE_EPICO - sinEpico;
-  const prob = probabilidadLegendario(sinLegendario);
-  const suave = sinLegendario + 1 >= SUAVE_LEGENDARIO;
-  return (
-    <div className="grid w-full shrink-0 grid-cols-2 gap-2 text-center">
-      <div className="rounded-sm border px-2 py-1.5" style={PANEL}>
-        <p className="font-display text-sm" style={{ color: INFO_RAREZA.epico.claro }}>
-          {faltaEpico <= 1 ? "¡La próxima!" : `en ${faltaEpico}`}
-        </p>
-        <p className="text-[10px] text-[color:var(--color-muted)]">Épico garantizado</p>
-      </div>
-      <div className="rounded-sm border px-2 py-1.5" style={PANEL}>
-        <p className="font-display text-sm" style={{ color: INFO_RAREZA.legendario.claro }}>
-          {sinLegendario}/{TOPE_LEGENDARIO} · {pct(prob)}
-        </p>
-        <p className="text-[10px] text-[color:var(--color-muted)]">{suave ? "Legendario: ¡el Portal se agita!" : "Ofrendas sin legendario"}</p>
-      </div>
-    </div>
-  );
-}
-
 function Probabilidades() {
   return (
     <div className="text-xs text-[color:var(--color-parchment-dim)]">
-      <h2 className="font-display text-base tracking-wide text-[color:var(--color-eclipse-gold)]">Probabilidades y reglas</h2>
+      <h2 className="font-display text-base tracking-wide text-[color:var(--color-eclipse-gold)]">Probabilidades</h2>
       <table className="mt-2 w-full text-left">
         <thead>
           <tr className="text-[10px] text-[color:var(--color-muted)]">
@@ -283,8 +278,19 @@ function Probabilidades() {
           segura. Contando esto, sale en promedio un legendario cada ~58 ofrendas.
         </li>
         <li>Dentro de cada rareza, todos los objetos tienen la misma probabilidad.</li>
+      </ul>
+      <h2 className="mt-4 font-display text-base tracking-wide text-[color:var(--color-eclipse-gold)]">La colección</h2>
+      <ul className="mt-2 flex list-disc flex-col gap-1 pl-4 text-[11px] leading-snug">
+        <li>
+          <span style={{ color: INFO_RAREZA.comun.claro }}>Comunes</span> y <span style={{ color: INFO_RAREZA.raro.claro }}>raros</span>: fotos de perfil, bordes de perfil y emotes.
+        </li>
+        <li>
+          <span style={{ color: INFO_RAREZA.epico.claro }}>Épicos</span>: dados y bordes de tarjeta para la sala de espera (se ven en tu tarjeta con cualquier raza).
+        </li>
+        <li>
+          <span style={{ color: INFO_RAREZA.legendario.claro }}>Legendarios</span>: tableros (solo los ves tú, también sin conexión) y fichas (las ven todos, en la raza con la que juegas).
+        </li>
         <li>Un objeto repetido se convierte en Ecos, y con Ecos puedes canjear el objeto que elijas.</li>
-        <li>Comunes y raros: fotos de perfil, bordes de perfil y emotes. Épicos: dados y bordes de tarjeta para la sala de espera. Legendarios: tableros (solo los ves tú, también sin conexión) y fichas (las ven todos, en la raza con la que juegas).</li>
         <li>Todo es estético: nada de esto da ventaja en la partida.</li>
       </ul>
     </div>

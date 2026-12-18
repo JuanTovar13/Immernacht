@@ -4,6 +4,7 @@
  * o arrastrando) y deja ver el panel de ese lado.
  */
 import { animate, motion, useMotionValue, useTransform, type MotionValue, type PanInfo } from "framer-motion";
+import { usePanelMenu } from "../game/panelMenu";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { audioManager } from "../audio/audioManager";
 import { FondoCuenta } from "./cuenta/piezas";
@@ -49,6 +50,13 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
     x.set(posicion(lado));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ancho]);
+
+  // Los controles flotantes cambian según el panel (en el Altar no van las reglas ni las notificaciones).
+  const ponerPanel = usePanelMenu((s) => s.poner);
+  useEffect(() => {
+    ponerPanel(lado);
+    return () => ponerPanel(0);
+  }, [lado, ponerPanel]);
 
   const ir = useCallback(
     (l: Lado) => {

@@ -103,5 +103,4 @@ Una carpeta por aspecto con una ficha por raza (`elfos.png`, `enanos.png`, `huma
 | Archivo | Nombre | Rareza | Estado |
 |---|---|---|---|
 | `public/altar/fichas/fichas-dinastia/` | Guardianes del Tsukuyomi | legendario | ✅ kodama, oni, samurái, onryō |
-| `public/altar/fichas/fichas-estelar/` | Flota Estelar | legendario | falta |
 | `public/altar/fichas/fichas-laton/` | Maquinaria de la Fundición | legendario | ✅ bioalquimistas, herreros, guardia real, necrotecnología |

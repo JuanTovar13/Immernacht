@@ -16,6 +16,7 @@ import { DeslizadorMenu } from "./components/DeslizadorMenu";
 import { leerGrupoDelEnlace, useCuenta } from "./game/cuenta";
 import { ControlesFlotantes, PanelAjustes } from "./components/ControlesAjustes";
 import { PanelReglas } from "./components/ReglasJuego";
+import { usePanelMenu } from "./game/panelMenu";
 import "./game/ajustes"; // aplica los ajustes de audio guardados desde el arranque
 
 // Un enlace de invitación (?sala=ABCD) lleva directo a la sala en línea.
@@ -27,6 +28,7 @@ void useCuenta.getState().cargar();
 
 function App() {
   const estado = useGameStore((s) => s.estado);
+  const panelMenu = usePanelMenu((s) => s.lado);
 
   return (
     <div className="app-root relative w-full overflow-hidden">
@@ -60,7 +62,11 @@ function App() {
 
       {/* Sonido, modo de eventos y ajustes: siempre en la esquina superior derecha.
           En la partida digital van en una sola fila de iconos (Salir queda a la izquierda). */}
-      <ControlesFlotantes conModo={estado === "partida" || estado === "evento" || estado === "digital"} compacto={estado === "digital"} />
+      <ControlesFlotantes
+        conModo={estado === "partida" || estado === "evento" || estado === "digital"}
+        compacto={estado === "digital"}
+        enAltar={estado === "altar" || (estado === "preparacion" && panelMenu === -1)}
+      />
       <PanelAjustes />
       <PanelReglas />
     </div>
