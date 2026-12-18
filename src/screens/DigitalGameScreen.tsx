@@ -30,6 +30,8 @@ import {
   type ResultadoEvento,
 } from "../game/digital/engine";
 import { elegirAccion } from "../game/digital/bot";
+import { trasLosDados, useDados3D } from "../game/dados3d";
+import { CapaDados3D } from "../components/digital/CapaDados3D";
 import { audioManager } from "../audio/audioManager";
 import { useAjustes } from "../game/ajustes";
 import { useOnline } from "../game/online/conexion";
@@ -103,6 +105,8 @@ export function DigitalGameScreen() {
   const fichasPrevias = useRef(partida?.fichas);
   /** Lo que dura la pausa del salto en curso: recorrido del dado + la pausa. */
   const esperaActual = useRef(0);
+  /** Los dados 3D siguen rodando: nadie juega ni se anuncia nada hasta ver qué salió. */
+  const dadosRodando = useDados3D((s) => s.rodando !== null);
   useEffect(() => {
     if (!salto || salto.id === saltoListo) return;
     esperaActual.current = esperaSalto(salto.antes, fichasPrevias.current);
@@ -126,12 +130,12 @@ export function DigitalGameScreen() {
       setEventoVisible(false);
       return;
     }
-    if (enPausa) return;
+    if (enPausa || dadosRodando) return;
     // En modo rápido el evento aparece antes (todo dura menos de 3 s).
     const espera = useAjustes.getState().modoEventos === "saltar" ? 600 : 1100;
     const t = setTimeout(() => setEventoVisible(true), espera);
     return () => clearTimeout(t);
-  }, [fase, enPausa]);
+  }, [fase, enPausa, dadosRodando]);
 
   // Al revelarse un evento, esta pantalla guarda su copia (un evento nuevo reemplaza al anterior).
   const eventoActual = partida?.eventoActual;
@@ -179,10 +183,7 @@ export function DigitalGameScreen() {
     if (!nuevos.length) return;
     ultimoAviso.current = nuevos[nuevos.length - 1].id;
     // Con Paso Firme, el aviso sale cuando la ficha da su salto.
-    if (!enPausa) {
-      nuevos.forEach((a) => empujarAviso({ texto: a.texto }));
-      return;
-    }
+    if (!enPausa) return trasLosDados(() => nuevos.forEach((a) => empujarAviso({ texto: a.texto })));
     const t = setTimeout(() => nuevos.forEach((a) => empujarAviso({ texto: a.texto })), esperaActual.current);
     return () => clearTimeout(t);
   }, [avisoId]);
@@ -315,7 +316,7 @@ export function DigitalGameScreen() {
   const reglasAbiertas = useAjustes((s) => s.reglasAbiertas);
   useEffect(() => {
     // En línea las máquinas las mueve el servidor.
-    if (!partida || !esIA || enLinea || enPausa || reglasAbiertas || salirAbierto || ajustesAbiertos) return;
+    if (!partida || !esIA || enLinea || enPausa || reglasAbiertas || salirAbierto || ajustesAbiertos || dadosRodando) return;
     if (partida.fase !== "tirar" && partida.fase !== "mover" && partida.fase !== "bono") return;
     const t = setTimeout(() => {
       const accion = elegirAccion(partida);
@@ -326,10 +327,10 @@ export function DigitalGameScreen() {
       else mover(accion.fichaId, accion.opcion);
     }, partida.fase === "tirar" ? RETRASO_IA : RETRASO_IA + 250);
     return () => clearTimeout(t);
-  }, [partida, esIA, enLinea, enPausa, reglasAbiertas, salirAbierto, ajustesAbiertos, tirar, sacar, mover, usarHabilidad]);
+  }, [partida, esIA, enLinea, enPausa, reglasAbiertas, salirAbierto, ajustesAbiertos, dadosRodando, tirar, sacar, mover, usarHabilidad]);
 
   // Durante la pausa de Paso Firme no se elige nada: el tablero aún no muestra la jugada entera.
-  const movs = useMemo(() => (partida && !enPausa ? movimientosLegales(partida) : []), [partida, enPausa]);
+  const movs = useMemo(() => (partida && !enPausa && !dadosRodando ? movimientosLegales(partida) : []), [partida, enPausa, dadosRodando]);
   /** La activa que este jugador puede usar ahora mismo (o null). */
   const activa = partida && puedoJugar ? activaDisponible(partida) : null;
   const apuntandoActivo = apuntando && activa ? apuntando : null;
@@ -359,7 +360,7 @@ export function DigitalGameScreen() {
         .map((o) => o.fichaId)
     );
   }, [partida, objetivos, apuntandoActivo, sel]);
-  const sacarDisponible = !!partida && puedoJugar && puedeSacar(partida);
+  const sacarDisponible = !!partida && puedoJugar && !dadosRodando && puedeSacar(partida);
   const usarActiva = () => {
     audioManager.playSfxBoton();
     setSeleccion(null);
@@ -421,14 +422,14 @@ export function DigitalGameScreen() {
     return distintas.size === 1 ? [...distintas.values()][0] : null;
   }, [partida, puedoJugar, movs]);
   useEffect(() => {
-    if (!jugadaUnica || reglasAbiertas || salirAbierto || ajustesAbiertos) return;
+    if (!jugadaUnica || reglasAbiertas || salirAbierto || ajustesAbiertos || dadosRodando) return;
     const t = setTimeout(() => {
       empujarAviso({ texto: "Única jugada posible" });
       if (jugadaUnica === "sacar") sacar();
       else mover(jugadaUnica.fichaId, jugadaUnica.opcion);
     }, 900);
     return () => clearTimeout(t);
-  }, [jugadaUnica, reglasAbiertas, salirAbierto, ajustesAbiertos, mover, sacar]);
+  }, [jugadaUnica, reglasAbiertas, salirAbierto, ajustesAbiertos, dadosRodando, mover, sacar]);
 
   // La crónica siempre muestra lo último que pasó.
   const cronicaRef = useRef<HTMLDivElement>(null);
@@ -536,7 +537,9 @@ export function DigitalGameScreen() {
   };
 
   let pista = "";
-  if (apuntandoActivo && activa) {
+  if (dadosRodando) {
+    pista = "Los dados ruedan…";
+  } else if (apuntandoActivo && activa) {
     pista = `${PIDE[activa][apuntandoActivo.primera ? 1 : 0] ?? ""} · toca la habilidad para cancelar`;
   } else if (!esIA && !esMio && partida.fase !== "evento" && partida.fase !== "fin") {
     pista = `Esperando a ${nombreTurno}…`;
@@ -649,6 +652,7 @@ export function DigitalGameScreen() {
               }}
             />
             <AtmosferaGlobal id={partida.global?.id ?? null} />
+            <CapaDados3D tirada={partida.ultimaTirada} tocable={puedoJugar} rapida={esIA || !esMio} />
             <AvisoCentral aviso={avisoActual} />
           </div>
             {!enLinea && <FranjaDados lado="abajo" jugadores={jugadoresDados} onTirar={lanzar} />}

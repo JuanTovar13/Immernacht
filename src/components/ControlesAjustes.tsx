@@ -338,6 +338,34 @@ export function PanelAjustes() {
                   />
                 </span>
               </button>
+              <button
+                role="switch"
+                aria-checked={a.dados3D}
+                onClick={() => {
+                  audioManager.playSfxBoton();
+                  a.setDados3D(!a.dados3D);
+                }}
+                className="flex items-center justify-between gap-3 text-left"
+              >
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-display text-sm tracking-wide text-[color:var(--color-parchment)]">Dados 3D</span>
+                  <span className="text-xs leading-snug text-[color:var(--color-parchment-dim)]">
+                    Los dados ruedan sobre el tablero al lanzar. Apágalo si el juego va lento en tu dispositivo.
+                  </span>
+                </span>
+                <span
+                  className="relative h-6 w-11 shrink-0 rounded-full border transition-colors"
+                  style={{
+                    borderColor: a.dados3D ? "var(--color-eclipse-gold)" : "rgba(255,255,255,0.2)",
+                    background: a.dados3D ? "rgba(232,196,104,0.25)" : "rgba(255,255,255,0.05)",
+                  }}
+                >
+                  <span
+                    className="absolute top-0.5 h-[18px] w-[18px] rounded-full transition-all"
+                    style={{ left: a.dados3D ? 22 : 2, background: a.dados3D ? "var(--color-eclipse-gold)" : "var(--color-parchment-dim)" }}
+                  />
+                </span>
+              </button>
             </Seccion>
 
             <button

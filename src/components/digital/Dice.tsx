@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useDados3D } from "../../game/dados3d";
 import { COLOR_DEBILITADO, IconoDebilitado } from "./IconoDebilitado";
 
 /** Color de la fortuna (Runa de la Fortuna o Bendición Estelar: dados que cuentan más de lo que salió). */
@@ -29,6 +30,12 @@ export function Dado({
   /** Sobre el tablero: ocupa el ancho que le den y el valor ralentizado va encima del dado. */
   compacto?: boolean;
 }) {
+  // Mientras los dados 3D de esta tirada ruedan, aquí aún no se sabe qué salió.
+  const rodando = useDados3D((s) => s.rodando !== null && s.rodando === tirada);
+  if (rodando) {
+    valor = null;
+    efectivo = null;
+  }
   return (
     <div className="relative flex flex-col items-center">
       <motion.svg

@@ -25,6 +25,8 @@ interface AjustesState {
   modoEventos: ModoEventos;
   /** Bajo rendimiento: sin los fondos animados de los eventos, el giro del Portal ni los efectos de victoria. */
   bajoRendimiento: boolean;
+  /** Dados 3D con física al lanzar (si no, solo los dados dibujados). */
+  dados3D: boolean;
   /** El panel de ajustes no se guarda: siempre arranca cerrado. */
   panelAbierto: boolean;
   /** La ventana de reglas tampoco se guarda. */
@@ -33,6 +35,7 @@ interface AjustesState {
   toggleSilencio: () => void;
   setModoEventos: (modo: ModoEventos) => void;
   setBajoRendimiento: (activo: boolean) => void;
+  setDados3D: (activo: boolean) => void;
   siguienteModo: () => void;
   abrirPanel: (abierto: boolean) => void;
   abrirReglas: (abiertas: boolean) => void;
@@ -47,12 +50,14 @@ export const useAjustes = create<AjustesState>()(
       silenciado: false,
       modoEventos: "normal",
       bajoRendimiento: false,
+      dados3D: true,
       panelAbierto: false,
       reglasAbiertas: false,
       setVolumen: (canal, valor) => set({ [canal]: Math.max(0, Math.min(1, valor)) } as Pick<AjustesState, typeof canal>),
       toggleSilencio: () => set((s) => ({ silenciado: !s.silenciado })),
       setModoEventos: (modoEventos) => set({ modoEventos }),
       setBajoRendimiento: (bajoRendimiento) => set({ bajoRendimiento }),
+      setDados3D: (dados3D) => set({ dados3D }),
       siguienteModo: () =>
         set((s) => {
           const i = MODOS_EVENTOS.findIndex((m) => m.id === s.modoEventos);
@@ -64,7 +69,7 @@ export const useAjustes = create<AjustesState>()(
     {
       name: "immernacht-ajustes",
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ musica, efectos, voces, silenciado, modoEventos, bajoRendimiento }) => ({ musica, efectos, voces, silenciado, modoEventos, bajoRendimiento }),
+      partialize: ({ musica, efectos, voces, silenciado, modoEventos, bajoRendimiento, dados3D }) => ({ musica, efectos, voces, silenciado, modoEventos, bajoRendimiento, dados3D }),
     }
   )
 );
