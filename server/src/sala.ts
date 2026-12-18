@@ -221,6 +221,8 @@ export class Sala extends DurableObject<Env> {
         return this.empezar(ws, yo);
       case "accion":
         return this.accion(ws, yo, msg.accion);
+      case "meVoy":
+        return this.desconexion(ws, true);
       case "salir":
         await this.salir(yo);
         ws.close(1000, "salió");
@@ -242,13 +244,18 @@ export class Sala extends DurableObject<Env> {
     await this.desconexion(ws);
   }
 
-  private async desconexion(ws: WebSocket) {
+  /** `seFue`: cerró el juego a propósito, así que un bot juega por él sin esperar. */
+  private async desconexion(ws: WebSocket, seFue = false) {
     const e = this.estado;
     const yo = (ws.deserializeAttachment() as { jugadorId?: string } | null)?.jugadorId;
     this.cerrados.add(ws);
     if (!e || !yo) return;
     // Puede tener otra pestaña abierta: solo cuenta como desconectado si no queda ninguna.
-    if (!this.conectados().has(yo) && e.jugadores.some((j) => j.id === yo)) e.desconectadoDesde[yo] = Date.now();
+    if (!this.conectados().has(yo) && e.jugadores.some((j) => j.id === yo)) {
+      const desde = seFue ? Date.now() - ESPERA_DESCONECTADO : Date.now();
+      // El cierre del socket llega después del aviso: no le devuelve la espera.
+      e.desconectadoDesde[yo] = Math.min(e.desconectadoDesde[yo] ?? desde, desde);
+    }
     // Se fue el último: la partida queda en pausa (sin jugadas automáticas que nadie vería).
     if (this.conectados().size === 0 && e.partida && e.partida.fase !== "fin") e.vaciaDesde ??= Date.now();
     e.actividad = Date.now();
@@ -638,7 +645,8 @@ export class Sala extends DurableObject<Env> {
       return limite === null ? null : { cuando: e.ultimoCambio + limite, accion, tomar: raza };
     }
     const comoMaquina = !quien || tomado;
-    const base = comoMaquina ? e.ultimoCambio + RITMO_MAQUINA : Math.max(e.ultimoCambio, desdeAusencia) + ESPERA_DESCONECTADO;
+    // Desconectado: espera un poco por si vuelve; pasado ese tiempo, el bot juega a su ritmo.
+    const base = comoMaquina ? e.ultimoCambio + RITMO_MAQUINA : Math.max(e.ultimoCambio + RITMO_MAQUINA, desdeAusencia + ESPERA_DESCONECTADO);
     const extra = !comoMaquina ? 0 : p.fase === "tirar" ? 0 : 250;
     return { cuando: base + extra, accion };
   }

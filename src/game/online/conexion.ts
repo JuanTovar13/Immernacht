@@ -201,6 +201,14 @@ export const useOnline = create<OnlineState>((set, get) => {
   };
 });
 
+// Al cerrar la página o el juego, avisa a la sala para que un bot juegue enseguida en su lugar.
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", (ev) => {
+    if (ev.persisted || ws?.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ t: "meVoy" } satisfies MensajeCliente));
+  });
+}
+
 /** Lleva la partida del servidor a la pantalla de juego, marcando qué razas son mías. */
 function sincronizarPartida(sala: VistaSala, yo: string) {
   if (!sala.partida) return;

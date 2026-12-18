@@ -1,5 +1,5 @@
 [
+  "Si alguien cierra el juego en plena partida en línea, un bot juega su turno enseguida para que nadie tenga que esperar. Si vuelve a entrar, recupera su raza.",
   "En las partidas en línea tienes más tiempo: 60 segundos para lanzar y hacer tu primera jugada, y 30 para mover el otro dado o el premio.",
-  "Guadaña Espectral alcanza fichas rivales a 6 casillas o menos por delante.",
-  "Raíces Atrapantes tiene ahora un CD de 6 turnos."
+  "Guadaña Espectral alcanza fichas rivales a 6 casillas o menos por delante, y Raíces Atrapantes tiene un CD de 6 turnos."
 ]

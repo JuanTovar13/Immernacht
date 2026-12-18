@@ -99,7 +99,9 @@ export type MensajeCliente =
   /** Tras la victoria: la sala vuelve a la selección de razas. */
   | { t: "volverASala" }
   | { t: "accion"; accion: AccionJuego }
-  | { t: "salir" };
+  | { t: "salir" }
+  /** Cerró la página o el juego: sigue en la sala, pero un bot juega por él sin esperar. */
+  | { t: "meVoy" };
 
 /** Del servidor al jugador. */
 export type MensajeServidor =
