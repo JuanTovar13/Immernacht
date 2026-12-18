@@ -198,7 +198,7 @@ export const OBJETOS: Objeto[] = [
 
   // Fichas (legendarias): las ven todos, en la raza con la que juega quien las tiene
   fichas("fichas-dinastia", "Guardianes del Tsukuyomi", {
-    elfos: [644, 660, 1288], // kodama
+    elfos: [626, 652, 1288], // kodama
     enanos: [669, 670, 1292], // oni
     humanos: [687, 654, 1272], // samurái
     nomuertos: [645, 675, 1294], // onryō
