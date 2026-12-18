@@ -190,6 +190,7 @@ export const OBJETOS: Objeto[] = [
   tarjeta("tarjeta-aurora", "Aurora Arcana", { colores: ["#b27fe8", "#8fb8e8", "#d9b8ff", "#6a3fa8"], brillo: true, giro: true }),
   tarjeta("tarjeta-sangrienta", "Luna Sangrienta", { colores: ["#ff6b6b", "#c0182f", "#3a0a12", "#ff9a9a"], brillo: true, giro: true }),
   tarjeta("tarjeta-bosque", "Raíces Vivas", { colores: ["#3fb48b", "#c9e0a0", "#1f5c46", "#8fe0b8"], brillo: true, giro: true }),
+  tarjeta("tarjeta-ciudadela", "Estandarte de la Ciudadela", { colores: ["#5b9bd5", "#e6eef8", "#1d3c6e", "#9cc4ec"], brillo: true, giro: true }),
   tarjeta("tarjeta-eclipse", "Eclipse Eterno", { colores: ["#ffe9a8", "#f2c94c", "#1a1208", "#f2c94c"], brillo: true, giro: true }),
 
   // Tableros (legendarios): solo los ve quien los tiene
@@ -203,7 +204,6 @@ export const OBJETOS: Objeto[] = [
     humanos: [687, 654, 1272], // samurái
     nomuertos: [645, 675, 1294], // onryō
   }),
-  fichas("fichas-estelar", "Flota Estelar"),
   fichas("fichas-laton", "Maquinaria de la Fundición", {
     elfos: [669, 687, 1290], // bioalquimistas
     enanos: [691, 670, 1260], // herreros
