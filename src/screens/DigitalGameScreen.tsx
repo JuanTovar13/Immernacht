@@ -33,7 +33,7 @@ import { audioManager } from "../audio/audioManager";
 import { useAjustes } from "../game/ajustes";
 import { useOnline } from "../game/online/conexion";
 import type { Asiento } from "../game/online/protocolo";
-import { dadoDe, fichasDe as imagenFichasDe, tableroDe } from "../game/objetos";
+import { dadoDe, fichasDe as imagenFichasDe, tableroDe, type PiezaFicha } from "../game/objetos";
 import { useCuenta } from "../game/cuenta";
 import { useImagenesListas } from "../components/cuenta/ArteAltar";
 import { BotonEmotes, GloboEmote } from "../components/Emotes";
@@ -352,14 +352,14 @@ export function DigitalGameScreen() {
 
   // Aspectos del Altar (antes de salir si no hay partida: usa un hook).
   const miTablero = tableroDe(altarPropio?.equipado.tablero);
-  const fichasPorRaza: Partial<Record<RazaId, string>> = {};
+  const fichasPorRaza: Partial<Record<RazaId, PiezaFicha>> = {};
   if (enLinea) {
     for (const j of partida?.jugadores ?? []) {
-      const src = imagenFichasDe(salaOnline?.perfiles?.[j.raza]?.fichas);
-      if (src) fichasPorRaza[j.raza] = src;
+      const pieza = imagenFichasDe(salaOnline?.perfiles?.[j.raza]?.fichas, j.raza);
+      if (pieza) fichasPorRaza[j.raza] = pieza;
     }
   }
-  const imagenesListas = useImagenesListas([miTablero?.imagen, ...Object.values(fichasPorRaza)]);
+  const imagenesListas = useImagenesListas([miTablero?.imagen, ...Object.values(fichasPorRaza).map((p) => p?.src)]);
 
   if (!partida || !jugador) return null;
 
@@ -436,7 +436,7 @@ export function DigitalGameScreen() {
   const estiloDados = enLinea ? dadoDe(salaOnline?.perfiles?.[partida.ultimaTirada?.raza ?? raza]?.dado) : null;
   // Aspectos del Altar: el tablero es el de quien mira (también sin conexión); las fichas, las
   // de quien juega cada raza (solo en línea). Solo se usan cuando su imagen ya cargó.
-  const aspectoFichas = Object.fromEntries(Object.entries(fichasPorRaza).filter(([, src]) => imagenesListas.has(src!))) as Partial<Record<RazaId, string>>;
+  const aspectoFichas = Object.fromEntries(Object.entries(fichasPorRaza).filter(([, p]) => imagenesListas.has(p!.src))) as Partial<Record<RazaId, PiezaFicha>>;
   const aspectoTablero = miTablero && imagenesListas.has(miTablero.imagen) ? miTablero : null;
 
   const jugadoresDados = partida.jugadores.map((j) => ({

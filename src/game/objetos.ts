@@ -5,6 +5,8 @@
    Las ofrendas se tiran SIEMPRE en el servidor.
    ============================================================ */
 
+import type { RazaId } from "./types";
+
 export type TipoObjeto = "icono" | "emote" | "marco" | "dado" | "tarjeta" | "tablero" | "fichas";
 export type Rareza = "comun" | "raro" | "epico" | "legendario";
 
@@ -71,6 +73,17 @@ export interface EstiloTablero {
   tema?: "jade" | "vapor";
 }
 
+/**
+ * Una ficha de un aspecto: la imagen (1341×1341, fondo transparente, en el mismo estilo que
+ * public/fichas) con el centro del dibujo y su lado más largo, para centrarla y darle el mismo
+ * tamaño que las fichas normales.
+ */
+export interface PiezaFicha {
+  src: string;
+  centro: { x: number; y: number };
+  lado: number;
+}
+
 interface Base {
   id: string;
   nombre: string;
@@ -87,7 +100,7 @@ export type Objeto =
   | (Base & { tipo: "dado"; dado: EstiloDado })
   | (Base & { tipo: "tarjeta"; tarjeta: EstiloMarco })
   | (Base & { tipo: "tablero"; tablero: EstiloTablero })
-  | (Base & { tipo: "fichas"; imagen: string });
+  | (Base & { tipo: "fichas"; imagen: string; piezas?: Record<RazaId, PiezaFicha> });
 
 const icono = (id: string, nombre: string, rareza: Rareza): Objeto => ({ id, nombre, rareza, tipo: "icono", imagen: `/altar/iconos/${id}.jpg` });
 const emote = (id: string, nombre: string, rareza: Rareza): Objeto => ({ id, nombre, rareza, tipo: "emote", imagen: `/altar/emotes/${id}.png` });
@@ -95,7 +108,17 @@ const marco = (id: string, nombre: string, rareza: Rareza, m: EstiloMarco): Obje
 const dado = (id: string, nombre: string, rareza: Rareza, d: EstiloDado): Objeto => ({ id, nombre, rareza, tipo: "dado", dado: d });
 const tarjeta = (id: string, nombre: string, m: EstiloMarco): Objeto => ({ id, nombre, rareza: "epico", tipo: "tarjeta", tarjeta: m });
 const tablero = (id: string, nombre: string, t: Omit<EstiloTablero, "imagen">): Objeto => ({ id, nombre, rareza: "legendario", tipo: "tablero", tablero: { ...t, imagen: `/altar/tableros/${id}.png` } });
-const fichas = (id: string, nombre: string): Objeto => ({ id, nombre, rareza: "legendario", tipo: "fichas", imagen: `/altar/fichas/${id}.png` });
+/** Medidas de cada dibujo: [centro x, centro y, lado más largo] en píxeles de la imagen. */
+type Medidas = Record<RazaId, [number, number, number]>;
+const fichas = (id: string, nombre: string, medidas?: Medidas): Objeto => {
+  const piezas = medidas
+    ? (Object.fromEntries(
+        Object.entries(medidas).map(([raza, [x, y, lado]]) => [raza, { src: `/altar/fichas/${id}/${raza}.png`, centro: { x, y }, lado }]),
+      ) as Record<RazaId, PiezaFicha>)
+    : undefined;
+  // La vista previa de la colección es la ficha humana del aspecto.
+  return { id, nombre, rareza: "legendario", tipo: "fichas", imagen: piezas ? piezas.humanos.src : `/altar/fichas/${id}.png`, piezas };
+};
 
 export const OBJETOS: Objeto[] = [
   // Fotos de perfil (comunes y raras)
@@ -174,9 +197,19 @@ export const OBJETOS: Objeto[] = [
   tablero("tablero-vapor", "Fundición de Vapor", { marco: "#a8643a", pista: "#a7abb1", tema: "vapor" }),
 
   // Fichas (legendarias): las ven todos, en la raza con la que juega quien las tiene
-  fichas("fichas-dinastia", "Guardianes del Tsukuyomi"),
+  fichas("fichas-dinastia", "Guardianes del Tsukuyomi", {
+    elfos: [644, 660, 1288], // kodama
+    enanos: [669, 670, 1292], // oni
+    humanos: [687, 654, 1272], // samurái
+    nomuertos: [645, 675, 1294], // onryō
+  }),
   fichas("fichas-estelar", "Flota Estelar"),
-  fichas("fichas-laton", "Maquinaria de la Fundición"),
+  fichas("fichas-laton", "Maquinaria de la Fundición", {
+    elfos: [669, 687, 1290], // bioalquimistas
+    enanos: [691, 670, 1260], // herreros
+    humanos: [698, 671, 1234], // guardia real
+    nomuertos: [641, 680, 1280], // necrotecnología
+  }),
 ];
 
 export const OBJETO_POR_ID: Record<string, Objeto> = Object.fromEntries(OBJETOS.map((o) => [o.id, o]));
@@ -205,7 +238,8 @@ export const iconoDe = (id: string | null | undefined): string | null => deTipo(
 export const dadoDe = (id: string | null | undefined): EstiloDado | null => deTipo(id, "dado")?.dado ?? null;
 export const tarjetaDe = (id: string | null | undefined): EstiloMarco | null => deTipo(id, "tarjeta")?.tarjeta ?? null;
 export const tableroDe = (id: string | null | undefined): EstiloTablero | null => deTipo(id, "tablero")?.tablero ?? null;
-export const fichasDe = (id: string | null | undefined): string | null => deTipo(id, "fichas")?.imagen ?? null;
+/** La ficha de ese aspecto para una raza (null si no tiene o aún no tiene arte). */
+export const fichasDe = (id: string | null | undefined, raza: RazaId): PiezaFicha | null => deTipo(id, "fichas")?.piezas?.[raza] ?? null;
 
 /* ---------------- Emotes ---------------- */
 

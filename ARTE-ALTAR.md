@@ -98,10 +98,10 @@ PNG de 1600×1600. Se ve debajo de las casillas, que quedan translúcidas; el ce
 
 ## Fichas (legendarias)
 
-PNG de 512×512 con fondo transparente, el dibujo centrado. Se dibuja dentro de un aro del color de la raza, a unos 30 px.
+Una carpeta por aspecto con una ficha por raza (`elfos.png`, `enanos.png`, `humanos.png`, `nomuertos.png`): PNG de 1341×1341 con fondo transparente, en el mismo estilo que las fichas normales de `public/fichas/`. Se dibujan igual que ellas, sin aro. En `objetos.ts` se anota el centro del dibujo y su lado más largo de cada una, para centrarla y darle el mismo tamaño. La vista previa de la colección es la ficha humana.
 
 | Archivo | Nombre | Rareza | Estado |
 |---|---|---|---|
-| `public/altar/fichas/fichas-dinastia.png` | Guardianes del Tsukuyomi | legendario | falta |
-| `public/altar/fichas/fichas-estelar.png` | Flota Estelar | legendario | falta |
-| `public/altar/fichas/fichas-laton.png` | Maquinaria de la Fundición | legendario | falta |
+| `public/altar/fichas/fichas-dinastia/` | Guardianes del Tsukuyomi | legendario | ✅ kodama, oni, samurái, onryō |
+| `public/altar/fichas/fichas-estelar/` | Flota Estelar | legendario | falta |
+| `public/altar/fichas/fichas-laton/` | Maquinaria de la Fundición | legendario | ✅ bioalquimistas, herreros, guardia real, necrotecnología |

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import type { EstiloTablero } from "../../game/objetos";
+import type { EstiloTablero, PiezaFicha } from "../../game/objetos";
 import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { RAZAS, type RazaId } from "../../game/types";
 import { useAjustes } from "../../game/ajustes";
@@ -43,7 +43,7 @@ interface BoardProps {
   /** Aspecto de tablero del Altar de quien mira (solo lo ve él). */
   aspectoTablero?: EstiloTablero | null;
   /** Aspecto de fichas del Altar de cada raza (imagen), el de quien la juega. */
-  aspectoFichas?: Partial<Record<RazaId, string>>;
+  aspectoFichas?: Partial<Record<RazaId, PiezaFicha>>;
   fichas: Ficha[];
   razasEnJuego: RazaId[];
   turno: RazaId;
@@ -1132,6 +1132,8 @@ const ICONO_FICHA: Record<RazaId, { src: string; centro: Punto }> = {
 };
 /** Tamaño de la imagen completa en el tablero (el dibujo mide ~32 unidades). */
 const FICHA_W = 41;
+/** Lado más largo del dibujo de las fichas normales, en píxeles de la imagen: los aspectos se igualan a él. */
+const LADO_FICHA = 1150;
 
 /** Aura de una ficha protegida: halo suave + anillo punteado que gira, por fuera del ícono. */
 /** Color del aura según el evento que dio la protección. */
@@ -1190,8 +1192,8 @@ function FichaToken({
   onClick,
   aspecto,
 }: {
-  /** Imagen del aspecto de fichas del Altar de quien juega esta raza. */
-  aspecto?: string;
+  /** Ficha del aspecto del Altar de quien juega esta raza. */
+  aspecto?: PiezaFicha;
   ficha: Ficha;
   offset: Punto;
   movible: boolean;
@@ -1252,10 +1254,21 @@ function FichaToken({
         {ficha.escudo && <AuraProteccion color={COLOR_AURA[ficha.escudo]} r={24} />}
         <ellipse cx={0} cy={15} rx={14} ry={4.5} fill="#000" opacity={0.4} />
         {aspecto ? (
-          <>
-            <circle r={16.5} fill="#0b0816" stroke={COLOR_TABLERO[ficha.raza].claro} strokeWidth={2.5} />
-            <image href={aspecto} x={-15} y={-15} width={30} height={30} style={{ pointerEvents: "none" }} />
-          </>
+          // Mismo estilo que las fichas normales: se centra por su dibujo y se escala para que
+          // su lado más largo mida lo mismo que el de las fichas normales.
+          (() => {
+            const w = FICHA_W * Math.min(1, LADO_FICHA / aspecto.lado);
+            return (
+              <image
+                href={aspecto.src}
+                x={-(aspecto.centro.x / ICONO_TAM) * w}
+                y={-(aspecto.centro.y / ICONO_TAM) * w}
+                width={w}
+                height={w}
+                style={{ pointerEvents: "none" }}
+              />
+            );
+          })()
         ) : (
           <image
             href={ICONO_FICHA[ficha.raza].src}
