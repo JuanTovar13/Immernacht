@@ -104,4 +104,4 @@ PNG de 512×512 con fondo transparente, el dibujo centrado. Se dibuja dentro de 
 |---|---|---|---|
 | `public/altar/fichas/fichas-dinastia.png` | Guardianes del Tsukuyomi | legendario | falta |
 | `public/altar/fichas/fichas-estelar.png` | Flota Estelar | legendario | falta |
-| `public/altar/fichas/fichas-laton.png` | Engranajes de Latón | legendario | falta |
+| `public/altar/fichas/fichas-laton.png` | Autómatas de la Fundición | legendario | falta |
