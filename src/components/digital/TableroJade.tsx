@@ -14,7 +14,7 @@ import {
 } from "../../game/digital/board";
 
 /*
- * Santuario de Jade: el tablero pintado con tinta y acuarela sobre papel de arroz.
+ * Crónicas del Tsukuyomi: el tablero pintado con tinta y acuarela sobre papel de arroz.
  * Se dibuja con la geometría real del juego, así las casillas quedan exactas; los
  * anillos de pincel, el enso del centro y las bases son recortes
  * del arte original y las cuatro bases son las pintadas a mano (public/altar/tableros/jade).

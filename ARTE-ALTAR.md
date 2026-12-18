@@ -93,7 +93,7 @@ PNG de 1600×1600. Se ve debajo de las casillas, que quedan translúcidas; el ce
 
 | Archivo | Nombre | Rareza | Estado |
 |---|---|---|---|
-| `public/altar/tableros/tablero-jade.png` | Santuario de Jade | legendario | ✅ dibujado en código (`TableroJade.tsx`); la imagen es solo la vista previa. Usa las cuatro bases pintadas (`base-<raza>.jpg`) y recortes del arte en `public/altar/tableros/jade/` |
+| `public/altar/tableros/tablero-jade.png` | Crónicas del Tsukuyomi | legendario | ✅ dibujado en código (`TableroJade.tsx`); la imagen es solo la vista previa. Usa las cuatro bases pintadas (`base-<raza>.jpg`) y recortes del arte en `public/altar/tableros/jade/` |
 | `public/altar/tableros/tablero-vapor.png` | Fundición de Vapor | legendario | ✅ dibujado en código (`TableroVapor.tsx`); la imagen es solo la vista previa. Medallones recortados en `public/altar/tableros/vapor/` |
 
 ## Fichas (legendarias)
@@ -102,6 +102,6 @@ PNG de 512×512 con fondo transparente, el dibujo centrado. Se dibuja dentro de 
 
 | Archivo | Nombre | Rareza | Estado |
 |---|---|---|---|
-| `public/altar/fichas/fichas-dinastia.png` | Dinastía de Jade | legendario | falta |
+| `public/altar/fichas/fichas-dinastia.png` | Guardianes del Tsukuyomi | legendario | falta |
 | `public/altar/fichas/fichas-estelar.png` | Flota Estelar | legendario | falta |
 | `public/altar/fichas/fichas-laton.png` | Engranajes de Latón | legendario | falta |

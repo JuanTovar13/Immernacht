@@ -170,11 +170,11 @@ export const OBJETOS: Objeto[] = [
   tarjeta("tarjeta-eclipse", "Eclipse Eterno", { colores: ["#ffe9a8", "#f2c94c", "#1a1208", "#f2c94c"], brillo: true, giro: true }),
 
   // Tableros (legendarios): solo los ve quien los tiene
-  tablero("tablero-jade", "Santuario de Jade", { marco: "#c9a45c", pista: "#f3e8d3", tema: "jade" }),
+  tablero("tablero-jade", "Crónicas del Tsukuyomi", { marco: "#c9a45c", pista: "#f3e8d3", tema: "jade" }),
   tablero("tablero-vapor", "Fundición de Vapor", { marco: "#a8643a", pista: "#a7abb1", tema: "vapor" }),
 
   // Fichas (legendarias): las ven todos, en la raza con la que juega quien las tiene
-  fichas("fichas-dinastia", "Dinastía de Jade"),
+  fichas("fichas-dinastia", "Guardianes del Tsukuyomi"),
   fichas("fichas-estelar", "Flota Estelar"),
   fichas("fichas-laton", "Engranajes de Latón"),
 ];
