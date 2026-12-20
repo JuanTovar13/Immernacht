@@ -636,21 +636,37 @@ function Revelacion({ resultados, onCerrar }: { resultados: ResultadoOfrenda[]; 
             <motion.div
               key={i}
               className={`flex flex-col items-center gap-1 rounded-md border-2 bg-black/50 ${uno ? "w-48 px-2 py-6" : "w-full px-1 py-2"}`}
-              style={{ borderColor: info.color, boxShadow: `0 0 ${ORDEN_RAREZA[r.rareza] >= 2 ? 24 : 10}px color-mix(in srgb, ${info.color} 60%, transparent)` }}
+              // Los repetidos se apagan: lo que importa de ellos son los Ecos que dan.
+              style={
+                r.repetido
+                  ? { borderColor: `color-mix(in srgb, ${info.color} 30%, transparent)` }
+                  : { borderColor: info.color, boxShadow: `0 0 ${ORDEN_RAREZA[r.rareza] >= 2 ? 24 : 10}px color-mix(in srgb, ${info.color} 60%, transparent)` }
+              }
               initial={{ opacity: 0, rotateY: 90, scale: 0.8 }}
               animate={{ opacity: 1, rotateY: 0, scale: 1 }}
               transition={{ delay: espera + i * paso, duration: 0.45, ease: "easeOut" }}
             >
-              <div className="flex items-center justify-center" style={{ height: uno ? 96 : 50 }}>
-                <VistaObjeto o={o} tam={uno ? 92 : 46} />
+              <div className="flex flex-col items-center gap-1" style={{ opacity: r.repetido ? 0.35 : 1 }}>
+                <div className="flex items-center justify-center" style={{ height: uno ? 96 : 50 }}>
+                  <VistaObjeto o={o} tam={uno ? 92 : 46} />
+                </div>
+                <span className="text-center font-display text-[11px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>
+                <span className="text-center text-[10px] leading-tight" style={{ color: info.claro }}>
+                  {uno ? `${info.nombre} · ${INFO_TIPO[o.tipo].nombre}` : info.nombre}
+                </span>
               </div>
-              <span className="text-center font-display text-[11px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>
-              <span className="text-center text-[10px] leading-tight" style={{ color: info.claro }}>
-                {uno ? `${info.nombre} · ${INFO_TIPO[o.tipo].nombre}` : info.nombre}
-              </span>
-              <span className="text-center text-[10px] leading-tight" style={{ color: r.repetido ? "#bfe0ff" : "#ffe9a8" }}>
-                {r.repetido ? (uno ? `Repetido · +${r.ecos} Ecos` : `+${r.ecos} ◈`) : "¡Nuevo!"}
-              </span>
+              {r.repetido ? (
+                <span
+                  className="rounded-full border px-2 py-0.5 text-center text-[10px] font-semibold leading-tight"
+                  style={{ color: "#dff0ff", borderColor: "rgba(191,224,255,0.6)", background: "rgba(90,168,240,0.18)", textShadow: "0 0 8px rgba(120,190,255,0.9)", boxShadow: "0 0 10px rgba(90,168,240,0.45)" }}
+                >
+                  {uno ? `Repetido · +${r.ecos} Ecos` : `+${r.ecos} ◈`}
+                </span>
+              ) : (
+                <span className="text-center text-[10px] leading-tight" style={{ color: "#ffe9a8" }}>
+                  ¡Nuevo!
+                </span>
+              )}
             </motion.div>
           );
         })}
