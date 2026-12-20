@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { usePortalAltar } from "../game/panelMenu";
 import { soportaWebGL } from "./PanoramaValle";
 import type { Portal } from "../escena/portal";
 import { motion } from "framer-motion";
@@ -230,8 +231,49 @@ function Guardian({ escena, derecha = false }: { escena: Escena; derecha?: boole
  */
 export function PortalAltar({ activo, visible = true, agitado = false }: { activo: boolean; visible?: boolean; agitado?: boolean }) {
   const [sinWebGL, setSinWebGL] = useState(() => !soportaWebGL());
-  if (sinWebGL) return <PortalAltarSVG activo={activo} />;
-  return <PortalVivo activo={activo} visible={visible} agitado={agitado} onFalla={() => setSinWebGL(true)} />;
+  const caja = useRef<HTMLDivElement>(null);
+  useMarcoPortal(caja);
+  return (
+    <div ref={caja} className="relative flex h-full items-center justify-center">
+      {sinWebGL ? <PortalAltarSVG activo={activo} /> : <PortalVivo activo={activo} visible={visible} agitado={agitado} onFalla={() => setSinWebGL(true)} />}
+    </div>
+  );
+}
+
+/**
+ * Dentro del menú deslizable, avisa dónde está el Portal en su panel para que el valle le
+ * dibuje detrás el marco de piedra. Mide el cuadro del Portal (sin la animación de escala).
+ */
+function useMarcoPortal(caja: RefObject<HTMLDivElement | null>) {
+  const poner = usePortalAltar((s) => s.poner);
+  useEffect(() => {
+    const el = caja.current;
+    const panel = el?.closest<HTMLElement>('[data-panel-menu="-1"]');
+    if (!el || !panel) return;
+    const medir = () => {
+      const cuadro = el.firstElementChild as HTMLElement | null;
+      if (!cuadro || !cuadro.offsetWidth) return;
+      // Posición sin transformaciones: se suman los desplazamientos hasta el panel.
+      let x = cuadro.offsetWidth / 2;
+      let y = cuadro.offsetHeight / 2;
+      let n: HTMLElement | null = cuadro;
+      while (n && n !== panel) {
+        x += n.offsetLeft;
+        y += n.offsetTop;
+        n = n.offsetParent as HTMLElement | null;
+        if (n && !panel.contains(n) && n !== panel) return;
+      }
+      poner({ x, y, r: cuadro.offsetWidth / 2 });
+    };
+    medir();
+    const vigia = new ResizeObserver(medir);
+    vigia.observe(el);
+    vigia.observe(panel);
+    return () => {
+      vigia.disconnect();
+      poner(null);
+    };
+  }, [caja, poner]);
 }
 
 function PortalVivo({ activo, visible, agitado, onFalla }: { activo: boolean; visible: boolean; agitado: boolean; onFalla: () => void }) {

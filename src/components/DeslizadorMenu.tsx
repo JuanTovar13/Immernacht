@@ -84,7 +84,7 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
   };
 
   const panel = (l: Lado, contenido: ReactNode) => (
-    <div className="relative h-full" style={{ width: ancho || "33.334%" }} aria-hidden={lado !== l} inert={lado !== l || undefined}>
+    <div className="relative h-full" data-panel-menu={l} style={{ width: ancho || "33.334%" }} aria-hidden={lado !== l} inert={lado !== l || undefined}>
       {contenido}
     </div>
   );

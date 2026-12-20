@@ -1,5 +1,4 @@
 import { motion } from "framer-motion";
-import { WalkingFigures } from "./WalkingFigures";
 
 /**
  * Escenario del Santuario Atávico en parallax (3 capas + ruinas en primer plano).
@@ -37,7 +36,6 @@ export function SanctuaryScene() {
       </svg>
 
       {/* Siluetas de las 4 razas caminando */}
-      <WalkingFigures />
 
       {/* Suelo del santuario */}
       <div

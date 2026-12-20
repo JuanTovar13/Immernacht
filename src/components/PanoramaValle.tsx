@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { MotionValue } from "framer-motion";
 import type { Valle } from "../escena/valle";
+import { usePortalAltar } from "../game/panelMenu";
 
 /** Si el navegador puede dibujar con WebGL (si no, el menú usa los fondos de siempre). */
 export function soportaWebGL() {
@@ -47,12 +48,17 @@ export function PanoramaValle({
       .then((v) => {
         if (!vivo) return v.destruir();
         valle = v;
-        if (desplazamiento) v.camara(desplazamiento.get());
+        if (desplazamiento) {
+          v.camara(desplazamiento.get());
+          v.marcoPortal(usePortalAltar.getState().marco);
+        }
         el.style.opacity = "1";
       })
       .catch(() => vivo && falla.current());
 
     const dejar = desplazamiento?.on("change", (c) => valle?.camara(c));
+    // El marco de piedra del Portal del Altar sigue al Portal (solo dentro del menú deslizable).
+    const dejarMarco = desplazamiento ? usePortalAltar.subscribe((s) => valle?.marcoPortal(s.marco)) : undefined;
     const vigia = new ResizeObserver(() => {
       const nueva = `${el.clientWidth}x${el.clientHeight}`;
       if (nueva === medida || !el.clientWidth || !el.clientHeight) return;
@@ -64,6 +70,7 @@ export function PanoramaValle({
     return () => {
       vivo = false;
       dejar?.();
+      dejarMarco?.();
       vigia.disconnect();
       valle?.destruir();
     };

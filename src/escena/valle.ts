@@ -8,15 +8,22 @@
  * a su propio ritmo (`factor`): el cielo poco, las montañas lejanas algo más y el suelo igual
  * que los paneles, lo que da la profundidad al deslizar.
  */
-import { Application, Container, Graphics, GraphicsPath, Sprite, type Texture } from "pixi.js";
-import { ORDEN_RAZAS, RAZAS } from "../game/types";
-import { crearCaminante, type Caminante } from "./caminantes";
+import { Application, Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { crearBrasero, type Brasero } from "./braseros";
-import { texturaBrillo, texturaCielo, texturaDegradado, texturaLlama, texturaNiebla, texturaRayo } from "./texturas";
+import { texturaBrillo, texturaCielo, texturaLlama, texturaNiebla, texturaRayo } from "./texturas";
+
+/** Dónde está el Portal del Altar dentro de su panel (centro y radio en px). */
+export interface MarcoPortal {
+  x: number;
+  y: number;
+  r: number;
+}
 
 export interface Valle {
   /** Desplazamiento del menú: 0 en el Santuario, +ancho en el Altar y -ancho en la Bóveda. */
   camara(c: number): void;
+  /** Coloca el marco de piedra alrededor del Portal del Altar (o lo quita con null). */
+  marcoPortal(m: MarcoPortal | null): void;
   redimensionar(ancho: number, alto: number): void;
   destruir(): void;
 }
@@ -58,12 +65,6 @@ const suave = (a: number, b: number, x: number) => {
   return k * k * (3 - 2 * k);
 };
 
-function colorCss(variable: string, defecto: number) {
-  const v = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
-  const m = /^#([0-9a-f]{6})$/i.exec(v);
-  return m ? parseInt(m[1], 16) : defecto;
-}
-
 /** Mezcla dos colores 0xRRGGBB. */
 function mezcla(a: number, b: number, k: number) {
   const c = (s: number) => [(s >> 16) & 255, (s >> 8) & 255, s & 255];
@@ -104,12 +105,14 @@ export async function crearValle(contenedor: HTMLElement, ancho: number, alto: n
   let camara = 0;
   let t = 0;
   let anchoActual = ancho;
+  let marco: MarcoPortal | null = null;
 
   const construir = (w: number, h: number) => {
     anchoActual = w;
     mundo?.raiz.destroy({ children: true });
     mundo = construirMundo(w, h, tex);
     app.stage.addChild(mundo.raiz);
+    mundo.marcoPortal(marco);
     mundo.camara(camara);
     mundo.mover(t, 0);
   };
@@ -136,6 +139,11 @@ export async function crearValle(contenedor: HTMLElement, ancho: number, alto: n
       mundo?.camara(c);
       if (quieto) app.render();
     },
+    marcoPortal(m) {
+      marco = m;
+      mundo?.marcoPortal(m);
+      if (quieto) app.render();
+    },
     redimensionar(w, h) {
       app.renderer.resize(w, h);
       construir(w, h);
@@ -156,6 +164,7 @@ interface Capa {
 interface Mundo {
   raiz: Container;
   camara(c: number): void;
+  marcoPortal(m: MarcoPortal | null): void;
   mover(t: number, dt: number): void;
 }
 
@@ -177,13 +186,11 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   const altoEscena = H * (ancha ? 0.55 : 0.6);
   const arribaEscena = H - altoEscena;
   const arribaSuelo = H - altoEscena * 0.16;
-  const lineaPasos = H - altoEscena * 0.15;
-  const razas = {
-    humanos: colorCss("--raza-humanos", 0x5aa8f0),
-    elfos: colorCss("--raza-elfos", 0x4fbf8a),
-    enanos: colorCss("--raza-enanos", 0xe0a050),
-    nomuertos: colorCss("--raza-nomuertos", 0xd04a6a),
-  };
+  /** El Altar está sobre una plataforma de piedra; una escalera baja de ella al césped. */
+  const escalon = Math.max(5, altoEscena * 0.022);
+  const arribaPlataforma = arribaSuelo - escalon * 3;
+  const escalera0 = -W * 0.16;
+  const escalera1 = -W * 0.04;
 
   // ── Cielo ────────────────────────────────────────────────────────────────────────────
   const fCielo = 0.5;
@@ -311,17 +318,15 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   const fMedio = 0.75;
   const medio = capa(fMedio);
   const [m0, m1] = rango(fMedio);
-  const azarPicos = semilla(23);
+  const ruidoMedio = crearRuido(23);
+  const cresta = (u: number) => 1 - Math.abs(ruidoMedio(u));
   const crestaMedio: number[] = [];
   let x = m0;
-  let arriba = true;
-  while (x <= m1 + W * 0.12) {
+  for (; x <= m1 + 6; x += 6) {
     const p = region(x, fMedio);
     const hondo = suave(-0.6, -1, p) * suave(-1.4, -1, p); // el paso donde se alza el Altar
-    const pico = arribaEscena + altoEscena * (arriba ? 0.37 + azarPicos() * 0.08 : 0.5 + azarPicos() * 0.08);
-    crestaMedio.push(x, pico + altoEscena * 0.12 * hondo * (arriba ? 1.4 : 1));
-    x += W * (0.05 + azarPicos() * 0.06);
-    arriba = !arriba;
+    const alto = 0.62 * cresta(x / (W * 0.26)) ** 2 + 0.26 * cresta(x / (W * 0.09) + 17) ** 2 + 0.06 * ruidoMedio(x / (W * 0.025) + 50);
+    crestaMedio.push(x, arribaEscena + altoEscena * (0.6 - 0.25 * alto + 0.1 * hondo));
   }
   const gMedio = new Graphics();
   gMedio.poly([...crestaMedio, x, H, m0, H]).fill(0x181d38);
@@ -361,72 +366,42 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     return p;
   });
 
+  const borde0 = ancha ? 84 : 52;
+
+  // ── Ruinas del templo, detrás del Altar ──────────────────────────────────────────────
+  const fRuinas = 0.88;
+  const ruinas = capa(fRuinas);
+  const centroRuinas = W / 2 - W * fRuinas;
+  dibujarRuinas(ruinas, centroRuinas);
+
   // ── Suelo ────────────────────────────────────────────────────────────────────────────
   const suelo = capa(1);
   const [s0, s1] = rango(1);
-  const texSuelo = texturaDegradado([
-    [0, "#0d1024"],
-    [1, "#050710"],
-  ]);
-  raiz.on("destroyed", () => texSuelo.destroy(true));
-  const losas = new Sprite(texSuelo);
-  losas.position.set(s0, arribaSuelo);
-  losas.width = s1 - s0;
-  losas.height = H - arribaSuelo;
-  suelo.addChild(losas);
-  const juntas = new Graphics();
-  for (let jx = Math.floor(s0 / 64) * 64; jx < s1; jx += 64) {
-    const tinte = colorRegion(region(jx, 1), 0xb27fe8, 0xe8c468, 0x8fb8e8);
-    juntas.rect(jx, arribaSuelo, 2, H - arribaSuelo).fill({ color: tinte, alpha: 0.05 });
-  }
-  for (let jy = arribaSuelo; jy < H; jy += 18) juntas.rect(s0, jy, s1 - s0, 1).fill({ color: 0x000000, alpha: 0.3 });
-  juntas.rect(s0, arribaSuelo, s1 - s0, 1).fill({ color: 0x8fa6e0, alpha: 0.12 });
-  suelo.addChild(juntas);
+  dibujarSuelo(suelo, s0, s1);
 
   // Luz violeta del Altar derramada sobre las losas.
   const luzAltar = new Sprite(tex.brillo);
   luzAltar.anchor.set(0.5);
   luzAltar.tint = 0x9a6ae0;
   luzAltar.blendMode = "add";
-  luzAltar.position.set(-W / 2, arribaSuelo + 4);
+  luzAltar.position.set(-W / 2, arribaPlataforma + 4);
   luzAltar.width = W * 0.9;
   luzAltar.height = altoEscena * 0.14;
   luzAltar.alpha = 0.35;
   suelo.addChild(luzAltar);
 
-  // Ruinas, escalinata y montículos del primer plano (dibujos de 400×100 unidades por pantalla).
-  const primerPlano = new Container();
-  const plano = (desde: number, trazos: string[]) => {
-    const g = new Graphics();
-    for (const d of trazos) g.path(new GraphicsPath(d)).fill(0x05070f);
-    g.position.set(desde, H - altoEscena * 0.42);
-    g.scale.set(W / 400, (altoEscena * 0.42) / 100);
-    primerPlano.addChild(g);
-  };
-  plano(-W, ["M150,100 L150,92 L250,92 L250,100 Z", "M166,92 L166,86 L234,86 L234,92 Z", "M0,100 L0,70 Q12,62 26,74 L40,100 Z", "M378,100 L378,86 Q390,80 400,86 L400,100 Z"]);
-  plano(0, ["M18,100 L18,30 L30,30 L30,55 L24,62 L30,68 L30,100 Z", "M355,100 L355,22 L369,22 L369,48 L361,58 L369,64 L369,100 Z", "M0,100 L0,86 Q10,80 22,86 L22,100 Z", "M378,100 L378,84 Q390,78 400,84 L400,100 Z"]);
-  plano(W, ["M0,100 L0,84 Q10,78 22,84 L22,100 Z", "M372,100 L376,66 L388,58 L400,62 L400,100 Z"]);
-  suelo.addChild(primerPlano);
+  // Marco de piedra del Portal (se coloca cuando se sabe dónde está el Portal).
+  const marco = new Container();
+  suelo.addChild(marco);
 
   // Obeliscos del Altar y pedestales de la Bóveda, donde el Santuario tiene los braseros.
   const borde = ancha ? 84 : 52;
   const escalaPieza = ancha ? 2 : 1.65;
   const guardianes = [
-    ...[-W + borde, -borde].map((gx, i) => crearGuardian("altar", gx, arribaSuelo + 2, escalaPieza, i, tex)),
+    ...[-W + borde, escalera0 - borde * 0.7].map((gx, i) => crearGuardian("altar", gx, arribaPlataforma + 2, escalaPieza, i, tex)),
     ...[W + borde, 2 * W - borde].map((gx, i) => crearGuardian("boveda", gx, arribaSuelo + 2, escalaPieza, i, tex)),
   ];
   for (const g of guardianes) suelo.addChild(g.vista);
-
-  // Los cuatro héroes cruzan el Santuario.
-  const grupo = new Container();
-  grupo.y = lineaPasos;
-  suelo.addChild(grupo);
-  const caminantes: Caminante[] = ORDEN_RAZAS.map((r, i) => {
-    const c = crearCaminante(r, razas[r] ?? colorCss(RAZAS[r].colorVar, 0xffffff), i * 0.16, 1.25, tex.brillo);
-    c.vista.x = i * 31;
-    grupo.addChild(c.vista);
-    return c;
-  });
 
   const braseros: Brasero[] = [borde, W - borde].map((bx, i) => {
     const b = crearBrasero(escalaPieza, i * 0.9, tex);
@@ -435,9 +410,18 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     return b;
   });
 
+  // ── Columna del templo, en primer plano: tapa la escalera desde el Altar y se aparta al deslizar ──
+  const fColumna = 1.5;
+  const columna = capa(fColumna);
+  dibujarColumna(columna, W * 0.93 - W * fColumna, Math.max(42, W * 0.1));
+
   let camara = 0;
   return {
     raiz,
+    marcoPortal(m) {
+      marco.removeChildren().forEach((c) => c.destroy());
+      if (m) dibujarMarco(marco, -W + m.x, m.y, m.r);
+    },
     camara(c) {
       camara = c;
       for (const { c: cont, factor } of capas) cont.x = c * factor;
@@ -488,13 +472,206 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
         if (fugazVida > 0.7) fugazVida = -1;
       }
 
-      const recorrido = ((t % 16) / 16) * W * 1.45 - W * 0.25;
-      grupo.x = recorrido;
-      for (const c of caminantes) c.mover(t);
       for (const b of braseros) b.mover(t, dt);
       for (const g of guardianes) g.mover(t);
     },
   };
+
+  /** Losas de la plataforma del Altar, la escalera y el césped con rocas hasta la Bóveda. */
+  function dibujarSuelo(c: Container, x0: number, x1: number) {
+    const g = new Graphics();
+    // Plataforma de piedra
+    g.rect(x0, arribaPlataforma, escalera0 - x0, H - arribaPlataforma).fill(0x14152a);
+    for (let lx = Math.floor(x0 / 58) * 58; lx < escalera0; lx += 58) g.rect(lx, arribaPlataforma, 1.5, H - arribaPlataforma).fill({ color: 0x000000, alpha: 0.45 });
+    for (let ly = arribaPlataforma + 14; ly < H; ly += 16) g.rect(x0, ly, escalera0 - x0, 1).fill({ color: 0x000000, alpha: 0.35 });
+    g.rect(x0, arribaPlataforma, escalera0 - x0, 1.5).fill({ color: 0xb9a6f0, alpha: 0.28 });
+    // Escalera: tres peldaños que bajan hacia el Santuario
+    const paso = (escalera1 - escalera0) / 3;
+    for (let i = 0; i < 3; i++) {
+      const ex = escalera0 + paso * i;
+      const ey = arribaPlataforma + escalon * (i + 1);
+      g.rect(ex, ey, escalera1 - ex + paso * 0.4, H - ey).fill(i % 2 ? 0x17182e : 0x1a1b33);
+      g.rect(ex, ey, escalera1 - ex + paso * 0.4, 1.2).fill({ color: 0xb9a6f0, alpha: 0.22 });
+      g.rect(ex, ey - escalon, 1.5, escalon).fill({ color: 0x000000, alpha: 0.5 });
+    }
+    c.addChild(g);
+
+    // Césped: tierra oscura con el borde de hierba irregular, teñido según la región
+    const cesped = new Graphics();
+    const ruido = crearRuido(61);
+    const desde = escalera1 + paso * 0.2;
+    const borde: number[] = [];
+    for (let px = desde; px <= x1; px += 3) borde.push(px, arribaSuelo - 1.5 - Math.abs(ruido(px / 9)) * 4 - Math.max(0, ruido(px / 2.3 + 9)) * 3);
+    cesped.poly([desde, H, ...borde, x1, H]).fill(0x0f2426);
+    cesped.poly(borde, false).stroke({ width: 1.4, color: 0x7fd0a8, alpha: 0.32 });
+    for (let ly = arribaSuelo + 10; ly < H; ly += 12) cesped.rect(desde, ly, x1 - desde, 6).fill({ color: 0x000000, alpha: 0.12 });
+    c.addChild(cesped);
+    const brillo = new Sprite(tex.niebla);
+    brillo.anchor.set(0, 0.5);
+    brillo.tint = 0x4fbf8a;
+    brillo.alpha = 0.08;
+    brillo.position.set(desde, arribaSuelo + 6);
+    brillo.width = x1 - desde;
+    brillo.height = altoEscena * 0.1;
+    c.addChild(brillo);
+
+    // Rocas pequeñas esparcidas por el valle
+    const azar = semilla(77);
+    const rocas = new Graphics();
+    for (let rx = desde + 30; rx < x1; rx += 40 + azar() * 90) {
+      if (Math.abs(rx - borde0) < 40 || Math.abs(rx - (W - borde0)) < 40) continue; // no tapar los braseros
+      const tam = 3 + azar() * (azar() < 0.2 ? 9 : 5);
+      const ry = arribaSuelo + 2 + azar() * (H - arribaSuelo) * 0.55;
+      const pts: number[] = [];
+      const lados = 6;
+      for (let k = 0; k < lados; k++) {
+        const a = Math.PI + (k / (lados - 1)) * Math.PI;
+        const rr = tam * (0.75 + azar() * 0.35);
+        pts.push(rx + Math.cos(a) * rr * 1.4, ry + Math.sin(a) * rr);
+      }
+      rocas.poly(pts).fill(mezcla(0x252b44, 0x2f3652, azar()));
+      rocas.poly(pts.slice(2, 8), false).stroke({ width: 1, color: 0xc6d2f5, alpha: 0.3 });
+      rocas.ellipse(rx, ry + 0.5, tam * 1.5, tam * 0.3).fill({ color: 0x000000, alpha: 0.35 });
+    }
+    c.addChild(rocas);
+  }
+
+  /** Restos del templo tras el Altar: columnas rotas y un arco caído, en silueta. */
+  function dibujarRuinas(c: Container, cx: number) {
+    const g = new Graphics();
+    const base = arribaPlataforma - escalon * 0.2;
+    const color = 0x151731;
+    const filo = { width: 1, color: 0xb27fe8, alpha: 0.22 };
+    const col = (x: number, alto: number, ancho: number, roto: number) => {
+      const arriba = base - alto;
+      g.rect(x - ancho / 2, arriba, ancho, alto).fill(color);
+      // remate roto
+      g.poly([x - ancho / 2, arriba, x - ancho * 0.1, arriba - roto, x + ancho * 0.2, arriba - roto * 0.4, x + ancho / 2, arriba - roto * 0.8, x + ancho / 2, arriba]).fill(color);
+      g.rect(x - ancho * 0.65, base - ancho * 0.35, ancho * 1.3, ancho * 0.35).fill(color);
+      g.moveTo(x - ancho / 2, base).lineTo(x - ancho / 2, arriba).stroke(filo);
+      g.moveTo(x, base); // que el trazo siguiente no salga de aquí
+    };
+    const a = altoEscena;
+    // Arco en pie a la izquierda: dos pilares y medio arco que se rompe hacia la derecha
+    const p0 = cx - W * 0.42;
+    const p1 = cx - W * 0.26;
+    const altoArco = a * 0.6;
+    const ancho = W * 0.045;
+    col(p0, altoArco, ancho, 0);
+    col(p1, a * 0.34, ancho, a * 0.05);
+    const ax = (p0 + p1) / 2;
+    const ar = (p1 - p0) / 2;
+    const ay = base - altoArco;
+    const grosor = ancho * 0.9;
+    const pts: number[] = [];
+    const fin = Math.PI * 1.62;
+    for (let k = 0; k <= 14; k++) {
+      const t = Math.PI + ((fin - Math.PI) * k) / 14;
+      pts.push(ax + Math.cos(t) * (ar + grosor / 2), ay + Math.sin(t) * (ar + grosor / 2));
+    }
+    for (let k = 14; k >= 0; k--) {
+      const t = Math.PI + ((fin - Math.PI) * k) / 14;
+      pts.push(ax + Math.cos(t) * (ar - grosor / 2), ay + Math.sin(t) * (ar - grosor / 2));
+    }
+    g.poly(pts).fill(color);
+    g.moveTo(pts[0], pts[1]);
+    for (let k = 2; k < 30; k += 2) g.lineTo(pts[k], pts[k + 1]);
+    g.stroke(filo);
+    // Columna rota a la derecha del Portal
+    col(cx + W * 0.3, a * 0.44, ancho, a * 0.06);
+    // Bloques caídos
+    g.roundRect(cx + W * 0.36, base - 10, 22, 10, 2).fill(color);
+    g.roundRect(cx - W * 0.2, base - 7, 16, 7, 2).fill(color);
+    c.addChild(g);
+  }
+
+  /** Marco de piedra del Portal: un anillo de dovelas sobre un pedestal que baja hasta las losas. */
+  function dibujarMarco(c: Container, x: number, y: number, r: number) {
+    const g = new Graphics();
+    const piedra = 0x23223b;
+    const sombra = 0x121224;
+    const filo = 0xc9b0ff;
+    const R0 = r * 1.0;
+    const R1 = r * 1.17;
+    // Pedestal: del anillo a la plataforma, más ancho abajo, con dos escalones
+    const piso = arribaPlataforma;
+    const arriba = y + R0 * 0.7;
+    if (piso > arriba + 4) {
+      const w0 = R1 * 0.62;
+      const w1 = R1 * 0.95;
+      g.poly([x - w0, arriba, x + w0, arriba, x + w1, piso - escalon * 2, x - w1, piso - escalon * 2]).fill(piedra);
+      g.poly([x + w0 * 0.2, arriba, x + w0, arriba, x + w1, piso - escalon * 2, x + w1 * 0.3, piso - escalon * 2]).fill({ color: sombra, alpha: 0.7 });
+      g.rect(x - R1 * 1.15, piso - escalon * 2, R1 * 2.3, escalon).fill(piedra);
+      g.rect(x - R1 * 1.35, piso - escalon, R1 * 2.7, escalon).fill(sombra);
+      g.rect(x - R1 * 1.15, piso - escalon * 2, R1 * 2.3, 1.2).fill({ color: filo, alpha: 0.3 });
+      g.rect(x - R1 * 1.35, piso - escalon, R1 * 2.7, 1.2).fill({ color: filo, alpha: 0.2 });
+      // Hilada de bloques en el pedestal
+      for (let k = 1; k < 4; k++) {
+        const yy = arriba + ((piso - escalon * 2 - arriba) * k) / 4;
+        const ww = w0 + (w1 - w0) * (k / 4);
+        g.rect(x - ww, yy, ww * 2, 1).fill({ color: 0x000000, alpha: 0.4 });
+      }
+    }
+    // Anillo de dovelas
+    const n = 16;
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2 + 0.012;
+      const a1 = ((k + 1) / n) * Math.PI * 2 - 0.012;
+      const pts: number[] = [];
+      for (let j = 0; j <= 4; j++) {
+        const a = a0 + ((a1 - a0) * j) / 4;
+        pts.push(x + Math.cos(a) * R1, y + Math.sin(a) * R1);
+      }
+      for (let j = 4; j >= 0; j--) {
+        const a = a0 + ((a1 - a0) * j) / 4;
+        pts.push(x + Math.cos(a) * R0, y + Math.sin(a) * R0);
+      }
+      // Luz desde arriba a la izquierda (la luna y el Portal)
+      const luz = Math.max(0, Math.cos((a0 + a1) / 2 + Math.PI * 0.75));
+      g.poly(pts).fill(mezcla(sombra, 0x34314f, 0.35 + 0.65 * luz));
+    }
+    g.circle(x, y, R1).stroke({ width: 1.4, color: filo, alpha: 0.3 });
+    g.circle(x, y, R0).stroke({ width: 1.2, color: 0x000000, alpha: 0.6 });
+    // Clave del arco, arriba
+    g.poly([x - r * 0.1, y - R1 - r * 0.05, x + r * 0.1, y - R1 - r * 0.05, x + r * 0.07, y - R0 + r * 0.02, x - r * 0.07, y - R0 + r * 0.02]).fill(0x3a365a).stroke({ width: 1, color: filo, alpha: 0.4 });
+    c.addChild(g);
+    // Resplandor del Portal sobre la piedra
+    const halo = new Sprite(tex.brillo);
+    halo.anchor.set(0.5);
+    halo.tint = 0x9a6ae0;
+    halo.blendMode = "add";
+    halo.alpha = 0.28;
+    halo.position.set(x, y);
+    halo.width = halo.height = R1 * 2.6;
+    c.addChild(halo);
+  }
+
+  /** Columna estriada del templo, de arriba abajo, apoyada en la plataforma. */
+  function dibujarColumna(c: Container, x: number, ancho: number) {
+    const g = new Graphics();
+    const piso = arribaPlataforma;
+    const fuste = ancho * 0.78;
+    const capitel = H * 0.12;
+    // Fuste con estrías: franjas de luz a sombra
+    const franjas = 7;
+    for (let k = 0; k < franjas; k++) {
+      const u = k / (franjas - 1);
+      const luz = 0.25 + 0.75 * Math.sin(Math.PI * (0.15 + u * 0.7)) * (1 - u * 0.6);
+      g.rect(x - fuste / 2 + (fuste * k) / franjas, capitel, fuste / franjas + 0.5, piso - capitel - ancho * 0.3).fill(mezcla(0x0b0b18, 0x2c2a48, luz));
+    }
+    for (let k = 1; k < franjas; k++) g.rect(x - fuste / 2 + (fuste * k) / franjas, capitel, 1, piso - capitel - ancho * 0.3).fill({ color: 0x000000, alpha: 0.35 });
+    // Capitel (sale por arriba de la pantalla) y basa
+    g.rect(x - ancho / 2, -10, ancho, capitel * 0.55 + 10).fill(0x1d1c33);
+    g.rect(x - ancho * 0.45, capitel * 0.55, ancho * 0.9, capitel * 0.45).fill(0x24223e);
+    g.rect(x - ancho / 2, capitel * 0.55, ancho, 1.5).fill({ color: 0xc9b0ff, alpha: 0.3 });
+    g.rect(x - ancho * 0.56, piso - ancho * 0.3, ancho * 1.12, ancho * 0.18).fill(0x24223e);
+    g.rect(x - ancho * 0.62, piso - ancho * 0.12, ancho * 1.24, ancho * 0.12).fill(0x1a1930);
+    g.rect(x - ancho * 0.56, piso - ancho * 0.3, ancho * 1.12, 1.2).fill({ color: 0xc9b0ff, alpha: 0.25 });
+    // Grieta y musgo
+    g.moveTo(x - fuste * 0.1, H * 0.35).lineTo(x + fuste * 0.05, H * 0.42).lineTo(x - fuste * 0.05, H * 0.5).stroke({ width: 1, color: 0x000000, alpha: 0.6 });
+    g.ellipse(x - fuste * 0.3, piso - ancho * 0.32, fuste * 0.25, 3).fill({ color: 0x2f5c4a, alpha: 0.6 });
+    c.addChild(g);
+  }
 
   /** Bancos de bruma que se desplazan despacio, del color de cada región. */
   function crearBruma(c: Container, f: number, y: number, cuantos: number, alfa: number) {

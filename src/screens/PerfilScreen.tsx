@@ -22,7 +22,10 @@ import { PestanaHabilidades } from "../components/habilidades/PestanaHabilidades
 /** Tu perfil: foto, nombre, lema, raza favorita, contraseña y cerrar sesión. */
 export function PerfilScreen() {
   const irA = useGameStore((s) => s.irA);
-  const { usuario, guardarPerfil, cerrarSesion, perfil, cargarLogros } = useCuenta();
+  const { usuario, guardarPerfil, cerrarSesion, perfil, cargarLogros, altar, cargarAltar } = useCuenta();
+  useEffect(() => {
+    if (usuario && !altar) void cargarAltar();
+  }, [usuario, altar, cargarAltar]);
   const [nombre, setNombre] = useState(usuario?.nombre ?? "");
   const [lema, setLema] = useState(usuario?.lema ?? "");
   const [raza, setRaza] = useState<RazaId | null>(usuario?.raza ?? null);
@@ -127,7 +130,13 @@ export function PerfilScreen() {
       <div className="mt-4 flex w-full flex-col items-center gap-3 rounded-md border border-white/10 bg-black/25 px-4 py-4">
         <div className="flex w-full items-center justify-between">
           <span className="text-[11px] tracking-wide text-[color:var(--color-muted)]">Esquirlas Lunares</span>
-          <Esquirlas n={usuario.esquirlas} className="text-base" />
+          <Esquirlas n={altar?.esquirlas ?? usuario.esquirlas} className="text-base" />
+        </div>
+        <div className="-mt-1 flex w-full items-center justify-between">
+          <span className="text-[11px] tracking-wide text-[color:var(--color-muted)]">Ecos</span>
+          <span className="font-display text-base tabular-nums" style={{ color: "#bfe0ff" }}>
+            ◈ {(altar?.ecos ?? 0).toLocaleString("es")}
+          </span>
         </div>
         {numeros && numeros.vitrina.length > 0 ? (
           <Vitrina logros={numeros.vitrina} />

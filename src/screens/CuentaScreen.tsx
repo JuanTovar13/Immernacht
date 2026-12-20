@@ -44,6 +44,12 @@ export function CuentaScreen() {
 
   const conSesion = !!(token && usuario);
 
+  // Al iniciar sesión aquí se vuelve al inicio (salvo si se llegó con un enlace de invitación a un grupo).
+  const sinSesionAlEntrar = useRef(!conSesion);
+  useEffect(() => {
+    if (conSesion && sinSesionAlEntrar.current && !grupoPendiente) irA("preparacion");
+  }, [conSesion, grupoPendiente, irA]);
+
   return (
     <FondoCuenta
       esquina={<BotonVolverEsquina onClick={volver} texto={grupoAbierto ? "Grupos" : "Menú"} etiqueta={grupoAbierto ? "Volver a tus grupos" : "Volver al menú"} />}
@@ -260,16 +266,6 @@ function MiTarjeta() {
             style={ESTILO_SECUNDARIO}
           >
             Logros
-          </button>
-          <button
-            onClick={() => {
-              audioManager.playSfxBoton();
-              irA("altar");
-            }}
-            className={`${BOTON_SECUNDARIO} flex-1 px-3 py-1.5`}
-            style={ESTILO_SECUNDARIO}
-          >
-            Altar
           </button>
         </div>
       </div>
