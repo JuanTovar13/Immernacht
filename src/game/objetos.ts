@@ -245,17 +245,16 @@ export const fichasDe = (id: string | null | undefined, raza: RazaId): PiezaFich
 
 /**
  * Emotes gratuitos: todos los tienen desde el principio y no están en el catálogo del Altar
- * (no salen al ofrendar ni en la colección). Arte en public/altar/emotes/gratis/<id>.png;
- * mientras no exista se ve un marcador con el nombre.
+ * (no salen al ofrendar ni cuentan en la colección). Arte en public/altar/emotes/gratis/.
  */
 export const EMOTES_BASICOS: { id: string; nombre: string; imagen: string }[] = [
-  "gratis-1",
-  "gratis-2",
-  "gratis-3",
-  "gratis-4",
-  "gratis-5",
-  "gratis-6",
-].map((id, i) => ({ id, nombre: `Emote gratis ${i + 1}`, imagen: `/altar/emotes/gratis/${id}.png` }));
+  ["aplausos", "Aplausos"],
+  ["nice", "¡Nice!"],
+  ["ok", "OK"],
+  ["por-favor", "Por favor"],
+  ["sorry", "Sorry…"],
+  ["pulgar", "¡Bien!"],
+].map(([archivo, nombre]) => ({ id: `gratis-${archivo}`, nombre, imagen: `/altar/emotes/gratis/${archivo}.png` }));
 const ID_BASICOS = new Set(EMOTES_BASICOS.map((e) => e.id));
 
 /** Si alguien que tiene esos objetos puede usar ese emote. */
