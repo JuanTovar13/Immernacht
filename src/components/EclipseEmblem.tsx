@@ -10,6 +10,29 @@ const R_LUNA = 60;
 const LLEGA = 3.1;
 const QUEDA = 15;
 
+/** Mares oscuros de la luna (posición respecto al centro). */
+const MARES = [
+  { x: -14, y: -16, rx: 20, ry: 13, giro: -20, o: 0.7 },
+  { x: 14, y: 6, rx: 16, ry: 22, giro: 25, o: 0.6 },
+  { x: -18, y: 22, rx: 13, ry: 9, giro: 10, o: 0.55 },
+  { x: 24, y: -26, rx: 10, ry: 7, giro: -35, o: 0.5 },
+];
+
+/** Cráteres de la luna: posición respecto al centro y radio. */
+const CRATERES = [
+  { x: -22, y: -24, r: 8 },
+  { x: 16, y: 22, r: 11 },
+  { x: 26, y: -30, r: 5 },
+  { x: -30, y: 18, r: 4 },
+  { x: 4, y: -8, r: 3.2 },
+  { x: -6, y: 34, r: 5.5 },
+  { x: 36, y: 2, r: 3.6 },
+  { x: -38, y: -4, r: 2.6 },
+  { x: 8, y: -38, r: 2.8 },
+  { x: 30, y: 30, r: 2.4 },
+  { x: -12, y: 8, r: 2 },
+];
+
 /** Rayos de la corona: largo y ancho de cada uno (más largos hacia los lados, como en un eclipse real). */
 const RAYOS = Array.from({ length: 22 }, (_, i) => {
   const ang = (i / 22) * 360 + ((i * 37) % 11);
@@ -34,8 +57,8 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
     <div className={`relative ${className}`}>
       {/* Resplandor amplio detrás: crece en la totalidad. */}
       <motion.div
-        className="absolute -inset-6 rounded-full"
-        style={{ background: "radial-gradient(circle, rgba(255,252,235,0.6) 0%, rgba(255,240,180,0.22) 38%, transparent 68%)" }}
+        className="absolute inset-0 rounded-full"
+        style={{ background: "radial-gradient(circle, rgba(255,252,235,0.55) 0%, rgba(255,240,180,0.2) 42%, transparent 64%)" }}
         initial={{ opacity: 0.5, scale: 0.85 }}
         animate={{ opacity: [0.5, 0.65, 1], scale: [0.85, 0.95, 1.05] }}
         transition={{ duration: dur(LLEGA + 0.4), times: [0, 0.7, 1], ease: "easeInOut" }}
@@ -75,10 +98,34 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
             <stop offset="100%" stopColor="#ffe9a0" stopOpacity="0" />
           </radialGradient>
           {/* Superficie de la luna y la ventana al espacio. */}
-          <radialGradient id={`${id}-luna`} cx="38%" cy="34%" r="75%">
-            <stop offset="0%" stopColor="#262b4d" />
-            <stop offset="100%" stopColor="#05070f" />
+          <radialGradient id={`${id}-luna`} cx="34%" cy="40%" r="78%">
+            <stop offset="0%" stopColor="#2c3258" />
+            <stop offset="55%" stopColor="#161a33" />
+            <stop offset="100%" stopColor="#06070f" />
           </radialGradient>
+          <radialGradient id={`${id}-crater`} cx="62%" cy="62%" r="70%">
+            <stop offset="0%" stopColor="#1c2242" />
+            <stop offset="70%" stopColor="#10142b" />
+            <stop offset="100%" stopColor="#0a0d1d" />
+          </radialGradient>
+          <radialGradient id={`${id}-volumen`} cx="30%" cy="42%" r="80%">
+            <stop offset="45%" stopColor="#000" stopOpacity="0" />
+            <stop offset="100%" stopColor="#000" stopOpacity="0.6" />
+          </radialGradient>
+          <linearGradient id={`${id}-roce`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#fffbe6" stopOpacity="0.9" />
+            <stop offset="22%" stopColor="#fff1c0" stopOpacity="0.35" />
+            <stop offset="45%" stopColor="#fff1c0" stopOpacity="0" />
+          </linearGradient>
+          {/* Polvo de la superficie: un grano fino y tenue. */}
+          <filter id={`${id}-polvo`} x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="r" />
+            <feColorMatrix in="r" type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.6  0 0 0 0 0.85  0 0 0 0.16 -0.02" />
+            <feComposite in2="SourceGraphic" operator="in" />
+          </filter>
+          <clipPath id={`${id}-disco-luna`}>
+            <circle cx={C} cy={C} r={R_LUNA} />
+          </clipPath>
         </defs>
 
         {/* Corona: rayos difusos que giran muy despacio y se encienden al taparse el sol. */}
@@ -132,14 +179,26 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
 
         {/* La luna: llega desde la derecha hasta tapar el sol del todo. */}
         <motion.g initial={{ x: quieto ? QUEDA : 84 }} animate={{ x: QUEDA }} transition={{ duration: dur(LLEGA - 0.6), delay: t(0.6), ease: [0.33, 0, 0.2, 1] }}>
-          {/* Superficie con cráteres. */}
-          <g>
+          {/* Superficie: mares oscuros, textura de polvo y cráteres con su borde iluminado. */}
+          <g clipPath={ref("disco-luna")}>
             <circle cx={C} cy={C} r={R_LUNA} fill={ref("luna")} />
-            <circle cx={C - 22} cy={C - 24} r={8} fill="#0a0d1c" opacity="0.5" />
-            <circle cx={C + 16} cy={C + 22} r={12} fill="#0a0d1c" opacity="0.42" />
-            <circle cx={C + 26} cy={C - 30} r={5} fill="#0a0d1c" opacity="0.5" />
-            <circle cx={C - 30} cy={C + 18} r={4} fill="#0a0d1c" opacity="0.45" />
+            {MARES.map((m, i) => (
+              <ellipse key={i} cx={C + m.x} cy={C + m.y} rx={m.rx} ry={m.ry} fill="#070917" opacity={m.o} transform={`rotate(${m.giro} ${C + m.x} ${C + m.y})`} filter={ref("difuso")} />
+            ))}
+            <circle cx={C} cy={C} r={R_LUNA} fill="#fff" filter={ref("polvo")} opacity="0.5" />
+            {CRATERES.map((c, i) => (
+              <g key={i}>
+                {/* Borde levantado, claro del lado de la luz (arriba a la izquierda). */}
+                <circle cx={C + c.x - c.r * 0.12} cy={C + c.y - c.r * 0.12} r={c.r + 0.6} fill="#3c447a" opacity="0.22" />
+                <circle cx={C + c.x} cy={C + c.y} r={c.r} fill={ref("crater")} opacity="0.75" />
+                {c.r > 5 && <circle cx={C + c.x + c.r * 0.12} cy={C + c.y + c.r * 0.1} r={c.r * 0.22} fill="#3a4170" opacity="0.35" />}
+              </g>
+            ))}
+            {/* Sombra del lado contrario al sol, que da volumen a la esfera. */}
+            <circle cx={C} cy={C} r={R_LUNA} fill={ref("volumen")} />
           </g>
+          {/* Luz del sol rozando el borde izquierdo de la luna. */}
+          <circle cx={C} cy={C} r={R_LUNA - 0.8} fill="none" stroke={ref("roce")} strokeWidth="2.2" />
 
           {/* Filo de luz en el borde de la luna (la corona interior que la rodea). */}
           <motion.circle
@@ -159,8 +218,8 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
 
       {/* Anillo exterior grabado */}
       <motion.div
-        className="absolute -inset-3 rounded-full"
-        style={{ border: "1px solid rgba(232,196,104,0.3)" }}
+        className="absolute inset-[4%] rounded-full"
+        style={{ border: "1px solid rgba(232,196,104,0.32)" }}
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ duration: dur(1.5), delay: t(1.6) }}
