@@ -33,22 +33,21 @@ const PASOS: Paso[] = [
     titulo: "Bienvenido a Immernacht",
     texto: [
       "En el Reino de la Noche Eterna, Humanos, Elfos, Enanos y No muertos compiten por cruzar el Portal del Eclipse.",
-      "Lanza los dados, saca tus fichas de la base y recorre el tablero hasta el Portal del centro. Captura a los rivales, refúgiate en las casillas seguras y aprovecha los eventos del Eclipse. Gana quien lleve primero todas sus fichas al Portal.",
+      "Lanza los dados, saca tus fichas de la base y recorre el tablero hasta llegar ante el Portal. Captura a los rivales, refúgiate en las casillas seguras y aprovecha los eventos del Eclipse. Gana quien lleve primero todas sus fichas ante el Portal.",
     ],
   },
   {
     titulo: "El Altar del Eclipse",
     objetivo: "altar",
     texto: [
-      "Por esta flecha llegas al Altar. Ofrece tus Esquirlas Lunares al Portal y recibe objetos: fotos y bordes de perfil, emotes, dados, tableros y fichas.",
-      "Si te sale uno que ya tienes, se convierte en Ecos, y con Ecos canjeas el objeto que elijas.",
+      "A este lado está el Altar. Ofrece tus Esquirlas Lunares al Portal y recibe objetos para darle tu estilo a tu perfil y a tus partidas.",
     ],
   },
   {
-    titulo: "Los Logros",
+    titulo: "Logros",
     objetivo: "logros",
     texto: [
-      "Por esta flecha llegas a tus Logros: retos que cumples jugando en línea.",
+      "A este lado están tus Logros: retos que cumples jugando en línea.",
       "Cada logro te da Esquirlas. Junto con lo que ganas en tus partidas del día, son tu forma de conseguir Esquirlas para el Altar.",
     ],
   },
