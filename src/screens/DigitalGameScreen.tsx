@@ -801,7 +801,7 @@ export function DigitalGameScreen() {
           {/* Crónica */}
           <div
             ref={cronicaRef}
-            className="hidden max-h-40 flex-col overflow-y-auto rounded-sm border border-white/5 bg-black/20 px-2 py-1.5 ancha:flex sm:flex"
+            className="hidden max-h-40 flex-col overflow-y-auto rounded-sm border border-white/5 bg-black/20 px-2 py-1.5 ancha:flex"
           >
             {partida.log.slice(-30).map((e) => (
               <p key={e.id} className="py-0.5 text-[11px] leading-snug" style={{ color: e.raza ? COLOR_TABLERO[e.raza].claro : "var(--color-muted)" }}>
