@@ -392,7 +392,7 @@ function Coleccion() {
                   {puesto && (
                     <span className="absolute right-1 top-1 rounded-sm bg-black/60 px-1 text-[9px] text-[color:var(--color-eclipse-gold)]">Equipado</span>
                   )}
-                  <div className="flex h-14 items-center justify-center" style={{ opacity: lo ? 1 : 0.35, filter: lo ? undefined : "grayscale(0.85)" }}>
+                  <div className="flex min-h-14 items-center justify-center" style={{ opacity: lo ? 1 : 0.35, filter: lo ? undefined : "grayscale(0.85)" }}>
                     <VistaObjeto o={o} tam={52} />
                   </div>
                   <span className="line-clamp-2 text-center text-[10px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>
@@ -647,7 +647,7 @@ function Revelacion({ resultados, onCerrar }: { resultados: ResultadoOfrenda[]; 
               transition={{ delay: espera + i * paso, duration: 0.45, ease: "easeOut" }}
             >
               <div className="flex flex-col items-center gap-1" style={{ opacity: r.repetido ? 0.35 : 1 }}>
-                <div className="flex items-center justify-center" style={{ height: uno ? 96 : 50 }}>
+                <div className="flex items-center justify-center" style={{ minHeight: uno ? 96 : 50 }}>
                   <VistaObjeto o={o} tam={uno ? 92 : 46} />
                 </div>
                 <span className="text-center font-display text-[11px] leading-tight text-[color:var(--color-parchment)]">{o.nombre}</span>

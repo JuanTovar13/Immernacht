@@ -77,8 +77,13 @@ export function BordeTarjeta({ estilo, children, className = "", redondeo = 6 }:
 /** Lo que se ve de cada objeto en la colección y al revelarlo. */
 export function VistaObjeto({ o, tam = 56 }: { o: Objeto; tam?: number }) {
   switch (o.tipo) {
-    case "marco":
-      return <Avatar foto={null} nombre={o.nombre} tam={tam} marco={o.id} />;
+    case "marco": {
+      // Con arte propio, el borde crece para que la foto de su hueco mida al menos
+      // el 80 % de una foto de perfil normal del mismo tamaño.
+      const hueco = o.marco.imagen?.hueco;
+      const lado = hueco ? Math.round((tam * 0.8) / hueco) : tam;
+      return <Avatar foto={null} nombre={o.nombre} tam={lado} marco={o.id} />;
+    }
     case "icono":
       return <ImagenObjeto src={o.imagen} nombre={o.nombre} rareza={o.rareza} tipo={o.tipo} tam={tam} redondo />;
     case "emote":
