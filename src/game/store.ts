@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { usePanelMenu } from "./panelMenu";
 import { EVENTOS, ORDEN_RAZAS, type EventoDef, type RazaId } from "./types";
 import type { HitoFinal } from "./digital/hitos";
  
@@ -57,7 +58,15 @@ export const useGameStore = create<GameState>((set) => ({
   turnoActual: "humanos",
   audioActivo: true,
  
-  irA: (estado) => set({ estado }),
+  // El Altar y los logros viven en los paneles laterales del menú: se abre el menú ya deslizado hacia ellos.
+  irA: (estado) => {
+    if (estado === "altar" || estado === "logros") {
+      usePanelMenu.setState({ pedido: estado === "altar" ? -1 : 1 });
+      set({ estado: "preparacion" });
+      return;
+    }
+    set({ estado });
+  },
  
   iniciarPartida: () => {
     const inicio = Math.floor(Math.random() * ORDEN_RAZAS.length);

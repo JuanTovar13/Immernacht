@@ -25,7 +25,8 @@ type Lado = -1 | 0 | 1;
 export function DeslizadorMenu({ children }: { children: ReactNode }) {
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(0);
-  const [lado, setLado] = useState<Lado>(0);
+  // Si se llegó pidiendo el Altar o los logros (desde el perfil, la cuenta…), se abre ya en ese panel.
+  const [lado, setLado] = useState<Lado>(() => usePanelMenu.getState().pedido ?? 0);
   /** Sin WebGL (o si falla al crearse) cada panel vuelve a pintar su propio fondo. */
   const [sinValle, setSinValle] = useState(() => !soportaWebGL());
   /** Posición de la tira de tres paneles: 0 muestra el Altar, -ancho el menú y -2·ancho los logros. */
@@ -66,6 +67,15 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
     },
     [posicion, x],
   );
+
+  // El pedido se consume al montarse (ya abrió en ese panel) o, si el menú seguía montado, desliza hasta él.
+  const pedido = usePanelMenu((s) => s.pedido);
+  useEffect(() => {
+    if (pedido === null) return;
+    usePanelMenu.setState({ pedido: null });
+    if (pedido !== lado) ir(pedido);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedido]);
 
   useEffect(() => {
     if (lado === 0) return;
