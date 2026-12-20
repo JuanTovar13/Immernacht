@@ -52,14 +52,22 @@ export function Avatar({
   return <FotoAvatar foto={imagen} nombre={nombre} tam={tam} borde={borde} />;
 }
 
-/** Borde con arte propio: la imagen ocupa el lugar del avatar y la foto va en su hueco. */
-function MarcoImagen({ estilo, tam, foto, nombre }: { estilo: EstiloMarco; tam: number; foto: string | null | undefined; nombre: string }) {
+/** Cuánto mide la foto dentro de un borde con arte, frente a una foto sin borde del mismo tamaño. */
+export const FOTO_EN_BORDE = 0.8;
+
+
+/**
+ * Borde con arte propio. El elemento crece para que la foto de su hueco mida el
+ * 80 % de una foto de perfil normal de ese tamaño; el arte la rodea.
+ */
+function MarcoImagen({ estilo, tam: base, foto, nombre }: { estilo: EstiloMarco; tam: number; foto: string | null | undefined; nombre: string }) {
   const [fallo, setFallo] = useState(false);
   const arte = estilo.imagen!;
+  const tam = Math.round((base * FOTO_EN_BORDE) / arte.hueco);
   if (fallo) {
     return (
-      <MarcoAnillo estilo={estilo} tam={tam}>
-        <FotoAvatar foto={foto} nombre={nombre} tam={tam - 2 * grosorMarco(tam)} />
+      <MarcoAnillo estilo={estilo} tam={base}>
+        <FotoAvatar foto={foto} nombre={nombre} tam={base - 2 * grosorMarco(base)} />
       </MarcoAnillo>
     );
   }

@@ -25,7 +25,7 @@ import {
   type TipoObjeto,
 } from "../game/objetos";
 import { VistaObjeto } from "../components/cuenta/ArteAltar";
-import { Avatar } from "../components/cuenta/piezas";
+import { Avatar, FOTO_EN_BORDE } from "../components/cuenta/piezas";
 import { RAZAS } from "../game/types";
 import { audioManager } from "../audio/audioManager";
 import {
@@ -490,8 +490,14 @@ function VistaAmpliable({ o }: { o: Objeto }) {
   const abrir = () => ref.current && setCaja(ref.current.getBoundingClientRect());
 
   let grande;
-  if (o.tipo === "marco" && usuario) {
-    grande = <Avatar foto={usuario.foto} icono={usuario.icono} nombre={usuario.nombre} tam={LADO_GRANDE} marco={o.id} />;
+  // En la vista grande el borde ocupa el lado entero (los bordes con arte crecen sobre su tamaño).
+  const tamMarco = o.tipo === "marco" && o.marco.imagen ? Math.round((LADO_GRANDE * o.marco.imagen.hueco) / FOTO_EN_BORDE) : LADO_GRANDE;
+  if (o.tipo === "marco") {
+    grande = usuario ? (
+      <Avatar foto={usuario.foto} icono={usuario.icono} nombre={usuario.nombre} tam={tamMarco} marco={o.id} />
+    ) : (
+      <VistaObjeto o={o} tam={tamMarco} />
+    );
   } else if (o.tipo === "dado") {
     grande = (
       <div className="my-10" style={{ transform: "scale(2.6)" }}>
