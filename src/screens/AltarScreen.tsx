@@ -5,7 +5,6 @@ import { useGameStore } from "../game/store";
 import { useCuenta } from "../game/cuenta";
 import {
   ECOS_REPETIDO,
-  EMOTES_BASICOS,
   GRUPOS_ICONO,
   grupoIcono,
   INFO_RAREZA,
@@ -25,7 +24,7 @@ import {
   TIPOS,
   type TipoObjeto,
 } from "../game/objetos";
-import { ImagenObjeto, VistaObjeto } from "../components/cuenta/ArteAltar";
+import { VistaObjeto } from "../components/cuenta/ArteAltar";
 import { Avatar } from "../components/cuenta/piezas";
 import { RAZAS } from "../game/types";
 import { audioManager } from "../audio/audioManager";
@@ -359,28 +358,6 @@ function Coleccion() {
       </div>
 
       <div className="min-h-0 flex-1 scroll-fino -mr-2 overflow-y-auto overscroll-contain pb-1 pr-2">
-        {/* Emotes gratuitos: los tiene todo el mundo y no cuentan en la colección. */}
-        {tipo === "emote" && (
-          <div className="mb-3">
-            <h3 className="mb-1.5 px-0.5 font-display text-[11px] uppercase tracking-[0.18em] text-[color:var(--color-eclipse-gold)]">Gratis</h3>
-            <div className="grid auto-rows-max grid-cols-3 gap-2 sm:grid-cols-4">
-              {EMOTES_BASICOS.map((e) => (
-                <div
-                  key={e.id}
-                  className="flex flex-col items-center gap-1 rounded-md border px-1.5 pb-2 pt-3"
-                  style={{ borderColor: "rgba(232,196,104,0.35)", background: "rgba(0,0,0,0.35)" }}
-                >
-                  <div className="flex h-14 items-center justify-center">
-                    <ImagenObjeto src={e.imagen} nombre={e.nombre} rareza="comun" tipo="emote" tam={52} />
-                  </div>
-                  <span className="line-clamp-2 text-center text-[10px] leading-tight text-[color:var(--color-parchment)]">{e.nombre}</span>
-                  <span className="text-[9px] text-[color:var(--color-muted)]">Gratis</span>
-                </div>
-              ))}
-            </div>
-            <h3 className="mb-1.5 mt-3 px-0.5 font-display text-[11px] uppercase tracking-[0.18em] text-[color:var(--color-eclipse-gold)]">Del Altar</h3>
-          </div>
-        )}
         {grupos.map((g) => (
           <div key={g.clave} className="mb-3 last:mb-0">
             {g.titulo && (

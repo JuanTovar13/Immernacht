@@ -403,7 +403,6 @@ function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: b
             <p className="text-center text-sm text-[color:var(--color-parchment-dim)]">
               {listosConectados}/{conectados.length} listos
             </p>
-            <BotonEmotes />
           </div>
           {enEspera && (
             <p className="text-center text-xs text-emerald-200">
@@ -515,7 +514,7 @@ function ListaJugadores({
           const puedeSacar = soyAnfitrion && j.id !== yo;
           return (
             <li key={j.id} className="relative flex min-h-11 items-center gap-2.5 px-3 py-1.5 text-sm">
-              {!raza && <GloboEmote jugadorId={j.id} tam={36} className="absolute -top-3 right-24" />}
+              {!raza && <GloboEmote jugadorId={j.id} tam={36} nombre={j.nombre} className="absolute left-1/2 top-0" />}
               <span
                 className="h-2 w-2 shrink-0 rounded-full"
                 style={{ background: j.conectado ? "#34d399" : "rgba(255,255,255,0.25)" }}
@@ -527,6 +526,8 @@ function ListaJugadores({
                 {j.id === yo && <span className="text-[color:var(--color-muted)]"> (tú)</span>}
                 {!j.conectado && <span className="text-[11px] text-[color:var(--color-muted)]"> · desconectado</span>}
               </span>
+              {/* Sin raza no hay tarjeta propia: los emotes van en mi fila. */}
+              {!raza && j.id === yo && <BotonEmotes className="h-7 w-7 shrink-0 rounded-full" />}
               <span className="shrink-0 text-[11px]" style={{ color: raza ? `var(${RAZAS[raza].colorVar})` : "var(--color-muted)" }}>
                 {raza ? RAZAS[raza].nombre : <span className="inline-flex items-center gap-1"><IcOjo /> Espectador</span>}
               </span>
@@ -671,7 +672,9 @@ function AsientoCard({
       <span className="pointer-events-none font-display text-sm tracking-wide" style={{ color }}>
         {RAZAS[raza].nombre}
       </span>
-      <GloboEmote jugadorId={ocupante} tam={44} className="absolute left-1/2 top-1 -translate-x-1/2" />
+      <GloboEmote jugadorId={ocupante} tam={44} color={COLOR_TABLERO[raza].claro} nombre={nombre} className="absolute left-1/2 top-0" />
+      {/* Mis emotes, en mi propia tarjeta. */}
+      {mio && asiento.tipo === "humano" && <BotonEmotes className="absolute left-2 top-2 z-20 h-8 w-8 rounded-full" />}
       <span className="pointer-events-none inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/15 px-3 py-0.5 text-[11px] text-[color:var(--color-parchment-dim)]">
         {perfil && asiento.tipo === "humano" ? <Avatar foto={perfil.foto} icono={perfil.icono} marco={perfil.marco} nombre={nombre} tam={18} /> : iconoEtiqueta}
         <span className="truncate">{etiqueta}</span>

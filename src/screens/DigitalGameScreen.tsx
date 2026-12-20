@@ -1054,7 +1054,7 @@ function EmotesTablero({ razas, giro, asientos }: { razas: RazaId[]; giro: numbe
         const a = asientos[r];
         if (a.tipo !== "humano") return null;
         const esquina = ((((4 - CUARTO[r]) % 4) + Math.round(giro / 90)) % 4 + 4) % 4;
-        return <GloboEmote key={r} jugadorId={a.jugadorId} tam={56} className={`absolute ${posicion[esquina]}`} />;
+        return <GloboEmote key={r} jugadorId={a.jugadorId} tam={56} color={COLOR_TABLERO[r].claro} className={`absolute ${posicion[esquina]}`} />;
       })}
     </>
   );

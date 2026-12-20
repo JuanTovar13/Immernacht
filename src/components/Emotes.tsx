@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EMOTES_BASICOS, ESPERA_EMOTE, OBJETOS, OBJETO_POR_ID } from "../game/objetos";
 import { useOnline } from "../game/online/conexion";
@@ -16,29 +16,128 @@ function DibujoEmote({ id, tam }: { id: string; tam: number }) {
   return <ImagenObjeto src={o.imagen} nombre={o.nombre} rareza={o.rareza} tipo="emote" tam={tam} />;
 }
 
+/** Margen del globo con los bordes de la pantalla. */
+const MARGEN = 8;
+/** Globos que quedaron sueltos arriba de la pantalla, en orden de llegada: se apilan sin encimarse. */
+const sueltos: object[] = [];
+
 /**
- * El emote que acaba de mandar `jugadorId`, flotando unos segundos. Se coloca con `className`
- * (posición absoluta) dentro de la tarjeta o el panel de ese jugador.
+ * El emote que acaba de mandar `jugadorId`, unos segundos, en un globo de texto del color de ese jugador.
+ * `className` coloca (en posición absoluta) el punto de la tarjeta o el panel del que sale el globo;
+ * el globo se dibuja sobre toda la pantalla y nunca se sale de ella. Si ese punto quedó fuera de la vista
+ * (p. ej. la tarjeta está más abajo en el scroll), aparece arriba de la pantalla con el nombre del jugador.
  */
-export function GloboEmote({ jugadorId, className = "", tam = 48 }: { jugadorId: string | null | undefined; className?: string; tam?: number }) {
+export function GloboEmote({
+  jugadorId,
+  className = "",
+  tam = 48,
+  color = "#e8c468",
+  nombre,
+}: {
+  jugadorId: string | null | undefined;
+  className?: string;
+  tam?: number;
+  /** Color de quien lo mandó (el de su raza): el globo se tiñe con él. */
+  color?: string;
+  nombre?: string;
+}) {
   const emote = useOnline((s) => (jugadorId ? s.emotes[jugadorId] : undefined));
+  const ancla = useRef<HTMLSpanElement>(null);
+  const globo = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number; suelto: boolean; abajo: boolean } | null>(null);
+  const yo = useRef({});
+
+  // Mientras se ve, sigue al punto de anclaje (scroll, cambio de tamaño) y se ajusta a la pantalla.
+  useLayoutEffect(() => {
+    if (!emote) return;
+    let raf = 0;
+    const medir = () => {
+      const a = ancla.current?.getBoundingClientRect();
+      const g = globo.current?.getBoundingClientRect();
+      if (!a) return;
+      const ancho = g?.width ?? tam + 24;
+      const alto = g?.height ?? tam + 24;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const suelto = a.bottom < 0 || a.top > vh;
+      const x = Math.min(vw - MARGEN - ancho / 2, Math.max(MARGEN + ancho / 2, a.left + a.width / 2));
+      let y: number;
+      let abajo = false;
+      const i = sueltos.indexOf(yo.current);
+      if (suelto && i < 0) sueltos.push(yo.current);
+      if (!suelto && i >= 0) sueltos.splice(i, 1);
+      if (suelto) y = MARGEN + Math.max(0, sueltos.indexOf(yo.current)) * (alto + 6);
+      else {
+        y = a.top - alto - 10;
+        // Sin sitio arriba: debajo del punto, con la cola hacia arriba.
+        if (y < MARGEN) {
+          y = Math.min(vh - alto - MARGEN, a.bottom + 10);
+          abajo = true;
+        }
+      }
+      setPos((p) => (p && p.x === x && p.y === y && p.suelto === suelto && p.abajo === abajo ? p : { x, y, suelto, abajo }));
+    };
+    const bucle = () => {
+      medir();
+      raf = requestAnimationFrame(bucle);
+    };
+    bucle();
+    const propio = yo.current;
+    return () => {
+      cancelAnimationFrame(raf);
+      const i = sueltos.indexOf(propio);
+      if (i >= 0) sueltos.splice(i, 1);
+    };
+  }, [emote, tam]);
+
   return (
-    <div className={`pointer-events-none z-30 ${className}`}>
-      <AnimatePresence>
-        {emote && (
-          <motion.div
-            key={emote.n}
-            initial={{ opacity: 0, scale: 0.4, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.8, y: -6 }}
-            transition={{ type: "spring", stiffness: 420, damping: 20 }}
-            className="drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
-          >
-            <DibujoEmote id={emote.id} tam={tam} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+    <>
+      <span ref={ancla} className={`pointer-events-none ${className}`} aria-hidden />
+      {createPortal(
+        <AnimatePresence>
+          {emote && (
+            <motion.div
+              key={emote.n}
+              ref={globo}
+              initial={{ opacity: 0, scale: 0.5 }}
+              animate={{ opacity: pos ? 1 : 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.85 }}
+              transition={{ type: "spring", stiffness: 420, damping: 22 }}
+              className="pointer-events-none fixed z-[60] flex flex-col items-center gap-0.5 rounded-xl border-2 px-2.5 pb-1.5 pt-2"
+              style={{
+                left: pos?.x ?? -999,
+                top: pos?.y ?? -999,
+                translateX: "-50%",
+                borderColor: color,
+                background: `linear-gradient(180deg, color-mix(in srgb, ${color} 34%, #120e22), color-mix(in srgb, ${color} 14%, #0b0916))`,
+                boxShadow: `0 6px 18px rgba(0,0,0,0.55), 0 0 16px color-mix(in srgb, ${color} 45%, transparent)`,
+              }}
+            >
+              <DibujoEmote id={emote.id} tam={tam} />
+              {pos?.suelto && nombre && (
+                <span className="max-w-[9rem] truncate text-[10px] font-semibold" style={{ color }}>
+                  {nombre}
+                </span>
+              )}
+              {/* Cola del globo hacia quien lo mandó (no si quedó suelto arriba de la pantalla). */}
+              {pos && !pos.suelto && (
+                <span
+                  className="absolute left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-2"
+                  style={{
+                    borderColor: color,
+                    background: pos.abajo ? `color-mix(in srgb, ${color} 34%, #120e22)` : `color-mix(in srgb, ${color} 14%, #0b0916)`,
+                    ...(pos.abajo
+                      ? { top: -7, borderRight: "none", borderBottom: "none" }
+                      : { bottom: -7, borderLeft: "none", borderTop: "none" }),
+                  }}
+                />
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+    </>
   );
 }
 
