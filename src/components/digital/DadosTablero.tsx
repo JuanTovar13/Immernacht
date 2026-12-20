@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import type { ReactNode } from "react";
 import { RAZAS, type RazaId } from "../../game/types";
 import { BASE_RECT0, COLOR_TABLERO, CUARTO, rotar, TAM } from "../../game/digital/board";
 import { COLOR_FORTUNA, Dado } from "./Dice";
@@ -35,6 +36,8 @@ export interface JugadorDados {
   turno: boolean;
   /** Runa de la Fortuna / Bendición Estelar: turnos que le quedan. */
   fortuna?: number;
+  /** Su habilidad activa lista para usar, junto a los dados (para que no se olvide antes de lanzar). */
+  habilidad?: ReactNode;
 }
 
 /**
@@ -146,7 +149,15 @@ function ParDados({ j, izquierda, girado, onTirar }: { j: JugadorDados; izquierd
       style={{ transform: girado ? "rotate(180deg)" : undefined, flexDirection: izquierda !== girado ? "row" : "row-reverse" }}
     >
       {escudo}
-      {par}
+      <span className="relative flex h-full items-center">
+        {par}
+        {/* La activa lista: insignia en la esquina de los dados que da al centro */}
+        {j.habilidad && (
+          <span className="absolute -top-[18%] z-10" style={izquierda !== girado ? { right: -14 } : { left: -14 }}>
+            {j.habilidad}
+          </span>
+        )}
+      </span>
     </div>
   );
 }

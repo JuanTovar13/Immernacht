@@ -154,6 +154,8 @@ export interface Jugador {
   enfriamiento?: number;
   /** Regreso de la Tumba: turnos propios que faltan para que vuelva a funcionar. */
   tumba?: number;
+  /** La activa acaba de salir del CD: se avisa al empezar su próximo turno en que se pueda usar. */
+  avisoLista?: boolean;
 }
 
 export interface Ficha {
@@ -163,7 +165,7 @@ export interface Ficha {
   /** null = en la base; -4..71 = recorrido; 72..75 = carril final */
   rel: number | null;
   /** Escudo de Luz, Tormenta de Arena, Formación de Escudos o Guadaña Espectral: no puede ser comida hasta el próximo turno de su dueño. */
-  escudo: false | "luz" | "arena" | "formacion" | "guadana";
+  escudo: false | "luz" | "arena" | "formacion" | "guadana" | "agilidad";
   /** Simbiosis de Enredaderas o Runa Guardiana: anula el primer ataque o trampa de la ronda. */
   proteccion: false | "enredaderas" | "runa";
   /** Derrumbe de Rocas: turnos de su dueño que le quedan inmovilizada. */
@@ -499,6 +501,9 @@ export interface Partida {
   /** Paso Firme: el dado extra (1 a 3) de la tirada en curso, y si ya se jugó. */
   dadoExtra?: number | null;
   usadoExtra?: boolean;
+  /** Paso Firme: la tirada en curso sacó 1 o 2 (se aplica al terminarla) y la última ficha movida con los dados. */
+  pasoFirme?: boolean;
+  ultimaConDado?: string | null;
   esPar: boolean;
   /** Pares seguidos en este turno: al tercero, magia negra (ver PARES_MAGIA_NEGRA). */
   paresSeguidos?: number;
@@ -529,6 +534,8 @@ export interface Partida {
   muros?: Muro[];
   /** Último efecto de evento para animar en el tablero. */
   efectoTablero?: EfectoTablero | null;
+  /** Último salto de Paso Firme: dónde estaban las fichas que cambió (para mostrarlo con una pausa). */
+  pasoFirmeSalto?: { id: number; antes: Record<string, number | null> } | null;
   /** Última captura (para su sonido). */
   golpe?: Golpe | null;
   sonido?: SonidoHabilidad | null;
@@ -551,6 +558,8 @@ export interface Movimiento {
   valor: number;
   destino: number;
   capturas: number;
+  /** Paso Firme: casilla a la que lleva el dado antes de las casillas extra (ahí también se come). */
+  paso?: number;
 }
 
 /* ---------------- Utilidades ---------------- */
@@ -1076,8 +1085,12 @@ function movimientosSinObligacion(p: Partida): Movimiento[] {
     for (const { opcion, valor } of libres) {
       const destino = destinoConDado(p, f, opcion, valor);
       if (!destinoValido(p, f, destino)) continue;
-      const capturas = destino <= REL_ENTRADA ? capturasPosibles(p, raza, loopIndex(raza, destino)) : 0;
-      res.push({ fichaId: f.id, opcion, valor, destino, capturas });
+      const comeEn = (d: number) => (d <= REL_ENTRADA ? capturasPosibles(p, raza, loopIndex(raza, d)) : 0);
+      const base = f.rel + valor;
+      if (destino !== base) {
+        // Paso Firme: mueve lo del dado (y come ahí) y luego las casillas extra.
+        res.push({ fichaId: f.id, opcion, valor, destino, capturas: comeEn(base) + comeEn(destino), paso: base });
+      } else res.push({ fichaId: f.id, opcion, valor, destino, capturas: comeEn(destino) });
     }
   }
   return res;
@@ -1090,11 +1103,16 @@ function movimientosSinObligacion(p: Partida): Movimiento[] {
 function destinoConDado(p: Partida, f: Ficha, opcion: OpcionDado, valor: number): number {
   const base = f.rel! + valor;
   const a = AJUSTE_HABILIDADES;
-  if (a.pasoFirmeModo !== "casillas" || typeof opcion !== "number" || !tiene(p, f.raza, "paso-firme")) return base;
-  const orig = p.dadosOriginales?.[opcion];
-  if (orig === undefined || orig > a.pasoFirmeHasta || valor > a.pasoFirmeHasta || base >= REL_ENTRADA) return base;
-  for (let d = Math.min(base + a.pasoFirmeCasillas, REL_ENTRADA); d > base; d--) if (destinoValido(p, f, d)) return d;
+  // Paso Firme ya no cambia el movimiento: se aplica al terminar la tirada (ver aplicarPasoFirme).
+  void a; void opcion; void valor; void f; void p;
   return base;
+}
+
+/** Paso Firme: desde `desde`, hasta 2 casillas más (las que se pueda), sin entrar al carril final. */
+function extraPasoFirme(p: Partida, f: Ficha, desde: number): number {
+  const a = AJUSTE_HABILIDADES;
+  for (let d = Math.min(desde + a.pasoFirmeCasillas, REL_ENTRADA); d > desde; d--) if (destinoValido(p, f, d)) return d;
+  return desde;
 }
 
 /**
@@ -1199,6 +1217,9 @@ export function tirar(prev: Partida): Partida {
   p.dadoExtra =
     AJUSTE_HABILIDADES.pasoFirmeModo === "dadoExtra" && tiene(p, j.raza, "paso-firme") ? 1 + Math.floor(Math.random() * AJUSTE_HABILIDADES.dadoExtraMax) : null;
   p.usadoExtra = false;
+  p.pasoFirme =
+    AJUSTE_HABILIDADES.pasoFirmeModo === "casillas" && tiene(p, j.raza, "paso-firme") && orig.some((d) => d <= AJUSTE_HABILIDADES.pasoFirmeHasta);
+  p.ultimaConDado = null;
   // En los tiros de salida (sin fichas en el recorrido) los pares no dan otro lanzamiento.
   p.esPar = orig[0] === orig[1] && tieneEnRecorrido(p, j.raza);
   p.fichaLiberada = null;
@@ -1343,6 +1364,7 @@ export function sacarFicha(prev: Partida): Partida {
   sincronizarFortalezas(p);
   p.fichaLiberada = ficha.id;
   j.ultimaFicha = ficha.id;
+  p.ultimaConDado = ficha.id;
   registrar(p, `${nombre(j.raza)} sacan una ficha de su base.`, j.raza);
   if (victima) {
     if (victima.marca?.botin) contar(p, j.raza, "botinesComidos");
@@ -1371,10 +1393,7 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   const seEsfuma = atraviesaObstaculo(p, f, mov.destino);
   f.rel = mov.destino;
   if (seEsfuma) {
-    // Invisible: no se mueve su próximo turno y nadie la come hasta el inicio del siguiente.
-    f.congelada = Math.max(f.congelada ?? 0, AJUSTE_HABILIDADES.turnosInvisible + 1);
-    f.invisible = AJUSTE_HABILIDADES.turnosInvisible + 1;
-    const texto = `¡Agilidad Élfica! La ficha de los ${nombre(j.raza)} atraviesa el obstáculo y se vuelve invisible.`;
+    const texto = `¡Agilidad Élfica! La ficha de los ${nombre(j.raza)} atraviesa el obstáculo y salta al refugio más cercano con un escudo.`;
     registrar(p, texto, j.raza);
     avisar(p, "¡Agilidad Élfica!");
     p.sonido = { id: ++p.contador, sonido: "atravesar-muro" };
@@ -1386,6 +1405,7 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   else p.usados[opcion] = true;
   // Cualquier movimiento, también el de un premio, marca la última ficha movida (blanco de los eventos).
   j.ultimaFicha = f.id;
+  if (!esBono) p.ultimaConDado = f.id;
   const e = est(p, j.raza);
   e.racha = 0;
   e.casillas += mov.destino - origen;
@@ -1393,16 +1413,33 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   if (origen < REL_META_INI && mov.destino >= REL_META_INI) e.llegadas += 1;
 
   let premios: number[] = [];
-  if (mov.destino <= REL_ENTRADA) {
+  if (mov.paso !== undefined && mov.paso !== mov.destino) {
+    // Paso Firme: primero lo del dado (y come ahí), luego las casillas extra (y come donde acabe).
+    f.rel = mov.paso;
+    premios = atacar(p, j.raza, loopIndex(j.raza, mov.paso), f).premios;
+    if (f.rel === mov.paso) {
+      const fin = extraPasoFirme(p, f, mov.paso);
+      f.rel = fin;
+      if (fin !== mov.paso) premios.push(...atacar(p, j.raza, loopIndex(j.raza, fin), f).premios);
+    }
+    e.casillas += f.rel! - mov.destino;
+  } else if (mov.destino <= REL_ENTRADA) {
     premios = atacar(p, j.raza, loopIndex(j.raza, mov.destino), f).premios;
   } else if (origen < REL_META_INI) {
     registrar(p, `Una ficha de los ${nombre(j.raza)} entra al carril del Portal.`, j.raza);
   }
+  if (seEsfuma && f.rel !== null && f.rel <= REL_ENTRADA) {
+    // Agilidad Élfica: impulso hasta el Refugio o la Salida más cercana por delante, con escudo hasta su próximo turno.
+    const antes = f.rel;
+    f.rel = impulsoAgilidad(p, f);
+    e.casillas += f.rel - antes;
+    f.escudo = "agilidad";
+  }
   sincronizarFortalezas(p);
   if (esBono) registrar(p, `Premio: una ficha de los ${nombre(j.raza)} avanza ${mov.valor} casillas.`, j.raza);
   else if (opcion === "extra") registrar(p, `Paso Firme: una ficha de los ${nombre(j.raza)} avanza ${mov.valor} con el dado extra.`, j.raza);
-  else if (mov.destino - origen > mov.valor) {
-    const mas = mov.destino - origen - mov.valor;
+  else if (f.rel !== null && f.rel - origen > mov.valor) {
+    const mas = f.rel - origen - mov.valor;
     registrar(p, `Paso Firme: la ficha de los ${nombre(j.raza)} avanza ${mas === 1 ? "una casilla" : `${mas} casillas`} más.`, j.raza);
   }
 
@@ -1423,6 +1460,24 @@ export function mover(prev: Partida, fichaId: string, opcion: OpcionDado): Parti
   if (p.bonos.length) return entrarBono(p, esBono ? p.trasBono : "continuar");
   if (esBono) return salirBono(p);
   return continuar(p);
+}
+
+/**
+ * Agilidad Élfica: salta a la casilla segura (Refugio o Salida, de cualquier raza) más cercana por
+ * delante, sin entrar al carril final. Si ya está en una, se queda; si esa casilla está llena o no
+ * se puede llegar, se queda en la casilla libre más cercana antes de ella (como con Paso Firme).
+ */
+function impulsoAgilidad(p: Partida, f: Ficha): number {
+  const desde = f.rel!;
+  let meta = desde;
+  for (let d = desde; d <= REL_ENTRADA; d++) {
+    if (esRefugio(loopIndex(f.raza, d))) {
+      meta = d;
+      break;
+    }
+  }
+  for (let d = meta; d > desde; d--) if (destinoValido(p, f, d)) return d;
+  return desde;
 }
 
 /** Abre la fase de premio. Si ninguna ficha puede usar un premio, ese premio se pierde. */
@@ -1457,7 +1512,41 @@ function continuar(p: Partida): Partida {
   return finTirada(p);
 }
 
+/**
+ * Paso Firme: al terminar de mover con los dados, si alguno sacó 1 o 2, la última ficha movida con
+ * ellos avanza 2 casillas más (las que se pueda, sin entrar al carril final) y come donde termina.
+ * Devuelve la partida en fase de premio si comió, o null si no hay nada más que hacer.
+ */
+function aplicarPasoFirme(p: Partida): Partida | null {
+  if (!p.pasoFirme) return null;
+  p.pasoFirme = false;
+  const j = jugadorActual(p);
+  const f = p.fichas.find((x) => x.id === p.ultimaConDado);
+  if (!f || f.raza !== j.raza || !enRecorrido(f) || f.rel! >= REL_ENTRADA || inmovil(p, f)) return null;
+  const desde = f.rel!;
+  const fin = extraPasoFirme(p, f, desde);
+  if (fin === desde) return null;
+  const relesAntes = new Map(p.fichas.map((x) => [x.id, x.rel] as const));
+  f.rel = fin;
+  j.ultimaFicha = f.id;
+  est(p, j.raza).casillas += fin - desde;
+  const { premios } = atacar(p, j.raza, loopIndex(j.raza, fin), f);
+  sincronizarFortalezas(p);
+  const antes: Record<string, number | null> = {};
+  for (const x of p.fichas) if (relesAntes.get(x.id) !== x.rel) antes[x.id] = relesAntes.get(x.id) ?? null;
+  p.pasoFirmeSalto = { id: ++p.contador, antes };
+  const mas = fin - desde;
+  registrar(p, `Paso Firme: la última ficha de los ${nombre(j.raza)} avanza ${mas === 1 ? "una casilla" : `${mas} casillas`} más.`, j.raza);
+  avisar(p, "¡Paso Firme!");
+  if (!premios.length) return null;
+  for (const valor of premios) p.bonos.push({ valor, motivo: "captura" });
+  // Si ningún premio se puede usar, entrarBono ya termina la tirada.
+  return entrarBono(p, "continuar");
+}
+
 function finTirada(p: Partida): Partida {
+  const conPaso = aplicarPasoFirme(p);
+  if (conPaso) return conPaso;
   if (p.esPar && !p.ganador) {
     p.fase = "tirar";
     p.dados = null;
@@ -1485,7 +1574,10 @@ function terminarTurno(p: Partida): Partida {
   if ((j.respiro ?? 0) > 0) j.respiro = j.respiro! - 1;
   if (j.maldicion > 0) j.maldicion -= 1;
   if ((j.fortuna ?? 0) > 0) j.fortuna = j.fortuna! - 1;
-  if ((j.enfriamiento ?? 0) > 0) j.enfriamiento = j.enfriamiento! - 1;
+  if ((j.enfriamiento ?? 0) > 0) {
+    j.enfriamiento = j.enfriamiento! - 1;
+    if (j.enfriamiento === 0) j.avisoLista = true;
+  }
   if ((j.tumba ?? 0) > 0) j.tumba = j.tumba! - 1;
   // Los efectos de los eventos sobre sus fichas gastan un turno de su dueño.
   for (const f of fichasDe(p, j.raza)) {
@@ -1614,6 +1706,8 @@ function avanzarTurno(p: Partida): Partida {
   p.usados = [false, false];
   p.dadoExtra = null;
   p.usadoExtra = false;
+  p.pasoFirme = false;
+  p.ultimaConDado = null;
   p.esPar = false;
   p.paresSeguidos = 0;
   p.numeroPares = null;
@@ -1621,6 +1715,14 @@ function avanzarTurno(p: Partida): Partida {
   p.bonos = [];
   p.trasBono = "continuar";
   p.intentos = intentosIniciales(p, j.raza);
+  // Recordatorio: la activa volvió a estar lista (solo a personas, y cuando alguna ficha puede usarla).
+  if (j.avisoLista) {
+    if (j.tipo !== "humano" || !j.habilidad) j.avisoLista = false;
+    else if (seleccionHabilidad(p).objetivos.some((o) => o.valido)) {
+      avisar(p, `Habilidad lista: ${HABILIDADES[j.habilidad].nombre}`);
+      j.avisoLista = false;
+    }
+  }
   return p;
 }
 
@@ -2224,7 +2326,8 @@ function motivoGuadana(p: Partida, a: Ficha, b: Ficha): string | null {
   const alcance = AJUSTE_HABILIDADES.alcanceGuadana;
   if (d < 1 || d > alcance || a.rel! + d > REL_ENTRADA) return `No está a ${casillas(alcance)} o menos por delante de tu ficha.`;
   const idx = loopIndex(b.raza, b.rel!);
-  if (casillaSegura(p, idx)) return "Está en un refugio.";
+  // La guadaña alcanza también en los Refugios; solo las Salidas siguen a salvo.
+  if (casillaSegura(p, idx) && tipoCasilla(idx).tipo === "salida") return "Está en una Salida.";
   if (niebla(p)) return "La Niebla Espesa no deja comer a nadie.";
   if (fortalezaEn(p, idx)) return "Está en una fortaleza.";
   if (derrumbeEn(p, idx)) return "Está bajo un bloqueo.";

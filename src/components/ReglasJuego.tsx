@@ -185,6 +185,9 @@ function Reglas() {
           el Portal pone un <T>botín</T> sobre tu raza: todas tus fichas quedan <T>marcadas</T> durante tus próximos {TURNOS_BOTIN} turnos
           (quien coma una gana {BONO_CAPTURA + EXTRA_BOTIN} casillas). En cuanto comen a una, el botín desaparece de las demás.
         </li>
+        <li>
+          Con teclado: <T>Espacio</T> lanza los dados y <T>E</T> usa tu habilidad activa (o cancela la elección).
+        </li>
       </Seccion>
 
       <Seccion icono={<IcPuerta />} titulo="Sacar fichas">
@@ -231,6 +234,10 @@ function Reglas() {
         <li>
           Los <T>movimientos adicionales</T> (como el empujón de un evento o las casillas extra de Paso Firme) nunca hacen entrar una ficha al <T>carril final</T>: como
           mucho la dejan en la entrada. Los <T>premios</T> no son movimientos adicionales, porque los juegas tú: con ellos sí puedes entrar.
+        </li>
+        <li>
+          Si una <T>habilidad</T> hace avanzar una ficha (como Paso Firme o el salto de Agilidad Élfica) y la casilla a la que iba está llena o
+          bloqueada, la ficha se queda en la <T>casilla libre más cercana</T> antes de ella.
         </li>
       </Seccion>
 

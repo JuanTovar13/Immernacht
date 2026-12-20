@@ -103,7 +103,9 @@ export type MensajeCliente =
   | { t: "accion"; accion: AccionJuego }
   /** Un emote (básico o del Altar) que ven todos sobre su tarjeta unos segundos. */
   | { t: "emote"; id: string }
-  | { t: "salir" };
+  | { t: "salir" }
+  /** Cerró la página o el juego: sigue en la sala, pero un bot juega por él sin esperar. */
+  | { t: "meVoy" };
 
 /** Del servidor al jugador. */
 export type MensajeServidor =

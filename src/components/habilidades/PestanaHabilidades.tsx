@@ -5,7 +5,7 @@ import { etiquetaTipo, habilidadesDe } from "../../game/habilidades";
 import { habilidadPreferida, useHabilidadesElegidas } from "../../game/habilidadesElegidas";
 import { ORDEN_RAZAS, RAZAS, type RazaId } from "../../game/types";
 import { audioManager } from "../../audio/audioManager";
-import { IconoHabilidad } from "./IconoHabilidad";
+import { IconoHabilidad, ListaEfecto } from "./IconoHabilidad";
 
 /**
  * Las habilidades de cada raza, para leerlas con calma y elegir con cuál jugar.
@@ -87,7 +87,7 @@ export function PestanaHabilidades() {
                 <p className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
                   {etiquetaTipo(h.id)}
                 </p>
-                <p className="mt-1.5 text-xs leading-snug text-[color:var(--color-parchment-dim)]">{h.efecto}</p>
+                <ListaEfecto puntos={h.efecto} className="mt-1.5" />
               </div>
             </motion.button>
           );

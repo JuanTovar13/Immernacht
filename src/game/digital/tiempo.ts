@@ -1,9 +1,9 @@
 import type { Partida } from "./engine";
 
 /** Tiempo para lanzar los dados, o para la primera jugada tras lanzarlos (también tras sacar pares). */
-export const TIEMPO_JUGADA = 30_000;
+export const TIEMPO_JUGADA = 60_000;
 /** Tiempo para seguir moviendo dentro del mismo turno (el otro dado, un premio). */
-export const TIEMPO_SIGUIENTE = 10_000;
+export const TIEMPO_SIGUIENTE = 30_000;
 
 /**
  * Cuánto tiene un jugador para su próxima jugada antes de que un bot la haga por él,

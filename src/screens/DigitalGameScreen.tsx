@@ -24,11 +24,14 @@ import {
   salidaBloqueada,
   activaDisponible,
   seleccionHabilidad,
+  type Ficha,
   type Jugador,
   type Movimiento,
   type ResultadoEvento,
 } from "../game/digital/engine";
 import { elegirAccion } from "../game/digital/bot";
+import { trasLosDados, useDados3D } from "../game/dados3d";
+import { CapaDados3D } from "../components/digital/CapaDados3D";
 import { audioManager } from "../audio/audioManager";
 import { useAjustes } from "../game/ajustes";
 import { useOnline } from "../game/online/conexion";
@@ -68,7 +71,7 @@ export function DigitalGameScreen() {
 
   const [seleccion, setSeleccion] = useState<string | null>(null);
   /** Eligiendo objetivo de la habilidad activa (con `primera`, ya se eligió la ficha propia). */
-  const [apuntando, setApuntando] = useState<{ primera?: string } | null>(null);
+  const [apuntando, setApuntando] = useState<{ primera?: string; objetivo?: string } | null>(null);
   const ultimoAvisoObjetivo = useRef(0);
   const [eventoVisible, setEventoVisible] = useState(false);
   const [salirAbierto, setSalirAbierto] = useState(false);
@@ -94,17 +97,50 @@ export function DigitalGameScreen() {
   const fase = partida?.fase;
   const turnoIdx = partida?.turno;
 
-  // La revelación del evento espera a que las fichas terminen de moverse.
+  // Paso Firme: la jugada llega de una vez (dado + salto), pero se muestra en dos tiempos.
+  // Mientras no termina la pausa, las fichas del salto se ven donde las dejó el dado; se
+  // decide al dibujar (no en un efecto) para que nunca se vea un instante la casilla final.
+  const salto = partida?.pasoFirmeSalto ?? null;
+  /** Último salto ya mostrado entero (al entrar en una partida, el que tuviera no se repite). */
+  const [saltoListo, setSaltoListo] = useState(salto?.id);
+  const enPausa = salto !== null && salto.id !== saltoListo;
+  /** Último salto que ya terminó de animarse (el Portal no se agita antes). */
+  const [saltoHecho, setSaltoHecho] = useState(salto?.id);
+  const saltando = salto !== null && salto.id !== saltoHecho;
+  const fichasPrevias = useRef(partida?.fichas);
+  /** Lo que dura la pausa del salto en curso: recorrido del dado + la pausa. */
+  const esperaActual = useRef(0);
+  /** Los dados 3D siguen rodando: nadie juega ni se anuncia nada hasta ver qué salió. */
+  const dadosRodando = useDados3D((s) => s.rodando !== null);
+  useEffect(() => {
+    if (!salto || salto.id === saltoListo) return;
+    esperaActual.current = esperaSalto(salto.antes, fichasPrevias.current);
+    const id = salto.id;
+    const t = setTimeout(() => setSaltoListo(id), esperaActual.current);
+    const t2 = setTimeout(() => setSaltoHecho(id), esperaActual.current + duracionSalto(salto.antes, partida?.fichas));
+    return () => {
+      clearTimeout(t);
+      clearTimeout(t2);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [salto?.id]);
+  useEffect(() => {
+    fichasPrevias.current = partida?.fichas;
+  }, [partida?.fichas]);
+
+  // La revelación del evento espera a que las fichas terminen de moverse
+  // (y, con Paso Firme, a que la ficha termine su salto).
   useEffect(() => {
     if (fase !== "evento") {
       setEventoVisible(false);
       return;
     }
+    if (enPausa || dadosRodando) return;
     // En modo rápido el evento aparece antes (todo dura menos de 3 s).
     const espera = useAjustes.getState().modoEventos === "saltar" ? 600 : 1100;
     const t = setTimeout(() => setEventoVisible(true), espera);
     return () => clearTimeout(t);
-  }, [fase]);
+  }, [fase, enPausa, dadosRodando]);
 
   // Al revelarse un evento, esta pantalla guarda su copia (un evento nuevo reemplaza al anterior).
   const eventoActual = partida?.eventoActual;
@@ -151,7 +187,10 @@ export function DigitalGameScreen() {
     const nuevos = (p.avisos?.length ? p.avisos : [p.aviso]).filter((a) => a.id > (ultimoAviso.current ?? -1));
     if (!nuevos.length) return;
     ultimoAviso.current = nuevos[nuevos.length - 1].id;
-    nuevos.forEach((a) => empujarAviso({ texto: a.texto }));
+    // Con Paso Firme, el aviso sale cuando la ficha da su salto.
+    if (!enPausa) return trasLosDados(() => nuevos.forEach((a) => empujarAviso({ texto: a.texto })));
+    const t = setTimeout(() => nuevos.forEach((a) => empujarAviso({ texto: a.texto })), esperaActual.current);
+    return () => clearTimeout(t);
   }, [avisoId]);
 
   // Cada aviso se queda unos segundos; si hay otros esperando, pasa más rápido.
@@ -215,8 +254,17 @@ export function DigitalGameScreen() {
   useEffect(() => {
     if (!golpe || golpe.id === ultimoGolpe.current) return;
     ultimoGolpe.current = golpe.id;
-    audioManager.playSfxCaptura(golpe.tipo, golpe.raza);
-  }, [golpe]);
+    // Si la captura la hizo el salto de Paso Firme, suena cuando la ficha llega.
+    const conSalto = enPausa && salto !== null && salto.id > golpe.id;
+    if (!conSalto) {
+      audioManager.playSfxCaptura(golpe.tipo, golpe.raza);
+      return;
+    }
+    const t = setTimeout(() => audioManager.playSfxCaptura(golpe.tipo, golpe.raza), esperaActual.current + 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [golpe?.id]);
+
 
   // Sonido de cada habilidad nueva (Formación de Escudos, Raíces, Túnel, atravesar un muro).
   const sonido = partida?.sonido ?? null;
@@ -279,7 +327,7 @@ export function DigitalGameScreen() {
   const reglasAbiertas = useAjustes((s) => s.reglasAbiertas);
   useEffect(() => {
     // En línea las máquinas las mueve el servidor.
-    if (!partida || !esIA || enLinea || reglasAbiertas || salirAbierto || ajustesAbiertos) return;
+    if (!partida || !esIA || enLinea || enPausa || reglasAbiertas || salirAbierto || ajustesAbiertos || dadosRodando) return;
     if (partida.fase !== "tirar" && partida.fase !== "mover" && partida.fase !== "bono") return;
     const t = setTimeout(() => {
       const accion = elegirAccion(partida);
@@ -290,9 +338,10 @@ export function DigitalGameScreen() {
       else mover(accion.fichaId, accion.opcion);
     }, partida.fase === "tirar" ? RETRASO_IA : RETRASO_IA + 250);
     return () => clearTimeout(t);
-  }, [partida, esIA, enLinea, reglasAbiertas, salirAbierto, ajustesAbiertos, tirar, sacar, mover, usarHabilidad]);
+  }, [partida, esIA, enLinea, enPausa, reglasAbiertas, salirAbierto, ajustesAbiertos, dadosRodando, tirar, sacar, mover, usarHabilidad]);
 
-  const movs = useMemo(() => (partida ? movimientosLegales(partida) : []), [partida]);
+  // Durante la pausa de Paso Firme no se elige nada: el tablero aún no muestra la jugada entera.
+  const movs = useMemo(() => (partida && !enPausa && !dadosRodando ? movimientosLegales(partida) : []), [partida, enPausa, dadosRodando]);
   /** La activa que este jugador puede usar ahora mismo (o null). */
   const activa = partida && puedoJugar ? activaDisponible(partida) : null;
   const apuntandoActivo = apuntando && activa ? apuntando : null;
@@ -322,7 +371,58 @@ export function DigitalGameScreen() {
         .map((o) => o.fichaId)
     );
   }, [partida, objetivos, apuntandoActivo, sel]);
-  const sacarDisponible = !!partida && puedoJugar && puedeSacar(partida);
+  const sacarDisponible = !!partida && puedoJugar && !dadosRodando && puedeSacar(partida);
+  const usarActiva = () => {
+    audioManager.playSfxBoton();
+    setSeleccion(null);
+    setApuntando((a) => (a ? null : {}));
+  };
+
+  // Atajos de teclado: Espacio lanza los dados, E usa (o cancela) la habilidad activa.
+  const puedeLanzar = !!partida && puedoJugar && partida.fase === "tirar" && !turnoTomado && !apuntandoActivo && !enPausa;
+  const puedeHabilidad = !!activa && (activaUtil || !!apuntandoActivo);
+  useEffect(() => {
+    if (reglasAbiertas || salirAbierto || ajustesAbiertos) return;
+    const alTeclear = (ev: KeyboardEvent) => {
+      if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (ev.code === "Space" && puedeLanzar) {
+        ev.preventDefault();
+        audioManager.playSfxBoton();
+        tirar();
+      } else if (ev.code === "KeyE" && puedeHabilidad) {
+        ev.preventDefault();
+        usarActiva();
+      }
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [puedeLanzar, puedeHabilidad, reglasAbiertas, salirAbierto, ajustesAbiertos, tirar]);
+
+  /** Objetivo de la habilidad elegido: "¿Usar … en …?" junto a su ficha. */
+  const objetivoHab = apuntandoActivo?.objetivo ? partida?.fichas.find((f) => f.id === apuntandoActivo.objetivo) : undefined;
+  const confirmacion =
+    activa && apuntandoActivo && objetivoHab
+      ? {
+          fichaId: objetivoHab.id,
+          texto: `¿Usar ${HABILIDADES[activa].nombre} en ${RAZAS[objetivoHab.raza].nombre}?`,
+          color: COLOR_TABLERO[HABILIDADES[activa].raza].claro,
+          onSi: () => {
+            audioManager.playSfxBoton();
+            const { primera, objetivo } = apuntandoActivo;
+            setApuntando(null);
+            // Raíces: la ficha propia solo sirve para medir el alcance; al motor va la rival.
+            if (primera && HABILIDADES[activa].pasos === 2) usarHabilidad(primera, objetivo!);
+            else usarHabilidad(objetivo!);
+          },
+          onNo: () => {
+            audioManager.playSfxBoton();
+            setApuntando({ primera: apuntandoActivo.primera });
+          },
+        }
+      : null;
 
   // Si solo hay una jugada posible (una ficha con un único destino, o solo sacar de la base), se hace sola.
   // Con dados iguales, mover con uno u otro es la misma jugada: se cuentan por ficha y destino.
@@ -333,14 +433,14 @@ export function DigitalGameScreen() {
     return distintas.size === 1 ? [...distintas.values()][0] : null;
   }, [partida, puedoJugar, movs]);
   useEffect(() => {
-    if (!jugadaUnica || reglasAbiertas || salirAbierto || ajustesAbiertos) return;
+    if (!jugadaUnica || reglasAbiertas || salirAbierto || ajustesAbiertos || dadosRodando) return;
     const t = setTimeout(() => {
       empujarAviso({ texto: "Única jugada posible" });
       if (jugadaUnica === "sacar") sacar();
       else mover(jugadaUnica.fichaId, jugadaUnica.opcion);
     }, 900);
     return () => clearTimeout(t);
-  }, [jugadaUnica, reglasAbiertas, salirAbierto, ajustesAbiertos, mover, sacar]);
+  }, [jugadaUnica, reglasAbiertas, salirAbierto, ajustesAbiertos, dadosRodando, mover, sacar]);
 
   // La crónica siempre muestra lo último que pasó.
   const cronicaRef = useRef<HTMLDivElement>(null);
@@ -377,7 +477,7 @@ export function DigitalGameScreen() {
   const onFicha = (id: string) => {
     if (!puedoJugar) return;
     if (apuntandoActivo && activa) {
-      if (id === apuntandoActivo.primera) {
+      if (id === apuntandoActivo.primera && sel?.pasos === 2) {
         // Tocar otra vez la ficha propia la suelta: se vuelve a elegir desde el principio.
         audioManager.playSfxBoton();
         setApuntando({});
@@ -398,10 +498,8 @@ export function DigitalGameScreen() {
         setApuntando({ primera: id });
         return;
       }
-      setApuntando(null);
-      // Raíces: la ficha propia solo sirve para medir el alcance; al motor va la rival.
-      if (apuntandoActivo.primera && HABILIDADES[activa].pasos === 2) usarHabilidad(apuntandoActivo.primera, id);
-      else usarHabilidad(id);
+      // Objetivo elegido: se confirma en la ventanita junto a su ficha.
+      setApuntando({ primera: apuntandoActivo.primera, objetivo: id });
       return;
     }
     const f = partida.fichas.find((x) => x.id === id);
@@ -439,12 +537,25 @@ export function DigitalGameScreen() {
   const aspectoFichas = Object.fromEntries(Object.entries(fichasPorRaza).filter(([, p]) => imagenesListas.has(p!.src))) as Partial<Record<RazaId, PiezaFicha>>;
   const aspectoTablero = miTablero && imagenesListas.has(miTablero.imagen) ? miTablero : null;
 
+  /** La activa lista, también junto a los dados (donde se mira al empezar el turno). */
+  const habilidadJuntoDados = (
+    <BotonHabilidad
+      jugador={jugador}
+      controla={puedoJugar}
+      usable={!!activa && activaUtil}
+      apuntando={!!apuntandoActivo}
+      onUsar={usarActiva}
+      tam={30}
+      soloSiLate
+    />
+  );
   const jugadoresDados = partida.jugadores.map((j) => ({
     raza: j.raza,
     dados: dadosDe(j.raza),
     activos: j.raza === raza && j.tipo === "humano" && !turnoTomado && partida.fase === "tirar",
     turno: j.raza === raza,
     fortuna: j.fortuna ?? 0,
+    habilidad: j.raza === raza ? habilidadJuntoDados : undefined,
   }));
 
   const confirmarSalida = () => {
@@ -455,7 +566,9 @@ export function DigitalGameScreen() {
   };
 
   let pista = "";
-  if (apuntandoActivo && activa) {
+  if (dadosRodando) {
+    pista = "Los dados ruedan…";
+  } else if (apuntandoActivo && activa) {
     pista = `${PIDE[activa][apuntandoActivo.primera ? 1 : 0] ?? ""} · toca la habilidad para cancelar`;
   } else if (!esIA && !esMio && partida.fase !== "evento" && partida.fase !== "fin") {
     pista = `Esperando a ${nombreTurno}…`;
@@ -543,7 +656,7 @@ export function DigitalGameScreen() {
             <Board
               aspectoTablero={aspectoTablero}
               aspectoFichas={aspectoFichas}
-              fichas={partida.fichas}
+              fichas={enPausa ? partida.fichas.map((f) => (f.id in salto!.antes ? { ...f, rel: salto!.antes[f.id] } : f)) : partida.fichas}
               razasEnJuego={partida.jugadores.map((j) => j.raza)}
               turno={raza}
               movibles={movibles}
@@ -556,11 +669,12 @@ export function DigitalGameScreen() {
               giro={giro}
               ralentizados={Object.fromEntries(partida.jugadores.map((j) => [j.raza, j.maldicion]))}
               sinRefugios={partida.global?.id === "luna-sangrienta"}
-              portalAgitado={partida.fase === "evento"}
+              portalAgitado={partida.fase === "evento" && !saltando}
               muros={partida.muros ?? []}
               efecto={partida.efectoTablero ?? null}
               tachadas={tachadas}
               atenuar={!!apuntandoActivo}
+              confirmar={confirmacion}
               rango={sel?.rango}
               dadosEnBases={!enLinea}
               onFicha={onFicha}
@@ -572,6 +686,7 @@ export function DigitalGameScreen() {
             />
             <AtmosferaGlobal id={partida.global?.id ?? null} />
             {enLinea && salaOnline && <EmotesTablero razas={partida.jugadores.map((j) => j.raza)} giro={giro} asientos={salaOnline.asientos} />}
+            <CapaDados3D tirada={partida.ultimaTirada} tocable={puedoJugar} rapida={esIA || !esMio} estilo={estiloDados} />
             <AvisoCentral aviso={avisoActual} />
           </div>
             {!enLinea && <FranjaDados lado="abajo" jugadores={jugadoresDados} onTirar={lanzar} />}
@@ -618,11 +733,7 @@ export function DigitalGameScreen() {
                 controla={puedoJugar}
                 usable={!!activa && activaUtil}
                 apuntando={!!apuntandoActivo}
-                onUsar={() => {
-                  audioManager.playSfxBoton();
-                  setSeleccion(null);
-                  setApuntando((a) => (a ? null : {}));
-                }}
+                onUsar={usarActiva}
               />
               <OrdenTurnos razas={partida.jugadores.map((j) => j.raza)} activa={raza} giro={giro} />
             </div>
@@ -662,9 +773,10 @@ export function DigitalGameScreen() {
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               {enLinea && partida.fase === "tirar" && puedoJugar ? (
+                <div className="flex items-center gap-2">
                 <motion.button
                   onClick={lanzar}
-                  className="relative rounded-sm border px-4 py-2.5 font-display text-sm tracking-wide"
+                  className="relative flex-1 rounded-sm border px-4 py-2.5 font-display text-sm tracking-wide"
                   style={{ borderColor: color.claro, color: "#fff6e6", background: `linear-gradient(180deg, ${color.base}, ${color.oscuro})` }}
                   whileTap={{ scale: 0.95 }}
                 >
@@ -678,6 +790,8 @@ export function DigitalGameScreen() {
                   />
                   Lanzar dados
                 </motion.button>
+                {habilidadJuntoDados}
+                </div>
               ) : null}
               <p className="text-xs leading-snug text-[color:var(--color-parchment-dim)]">{pista}</p>
             </div>
@@ -752,12 +866,17 @@ function BotonHabilidad({
   usable,
   apuntando,
   onUsar,
+  tam = 46,
+  soloSiLate = false,
 }: {
   jugador: Jugador;
   controla: boolean;
   usable: boolean;
   apuntando: boolean;
   onUsar: () => void;
+  tam?: number;
+  /** Solo se muestra cuando se puede usar (la copia junto a los dados). */
+  soloSiLate?: boolean;
 }) {
   const quieta = useAjustes((s) => s.bajoRendimiento);
   if (!jugador.habilidad) return null;
@@ -767,7 +886,8 @@ function BotonHabilidad({
   const late = controla && (usable || apuntando);
   // En blanco y negro: recargándose, o es tu turno y ahora no se puede usar.
   const byn = espera > 0 || (activa && controla && !late);
-  const icono = <IconoHabilidad id={h.id} tam={46} contador={espera || undefined} brillo={late} style={byn ? BYN : undefined} />;
+  if (soloSiLate && !(activa && late)) return null;
+  const icono = <IconoHabilidad id={h.id} tam={tam} contador={espera || undefined} brillo={late} style={byn ? BYN : undefined} />;
   if (!activa || !controla || !late) return <span className="shrink-0" aria-label={h.nombre}>{icono}</span>;
   return (
     <motion.button
@@ -782,6 +902,31 @@ function BotonHabilidad({
       {icono}
     </motion.button>
   );
+}
+
+/** Milisegundos que la ficha espera, donde la dejó el dado, antes del salto de Paso Firme. */
+const PAUSA_PASO_FIRME = 300;
+
+/** Lo que tarda la ficha en recorrer lo del dado (como lo anima el tablero) más la pausa. */
+function esperaSalto(antes: Record<string, number | null>, previas: Ficha[] | undefined): number {
+  let recorrido = 450;
+  for (const [id, rel] of Object.entries(antes)) {
+    const prev = previas?.find((f) => f.id === id)?.rel;
+    if (rel === null || prev === null || prev === undefined || rel <= prev) continue;
+    recorrido = Math.max(recorrido, Math.min(130 * (rel - prev + 1), 2200));
+  }
+  return recorrido + PAUSA_PASO_FIRME;
+}
+
+/** Lo que tarda la ficha en dar el salto de Paso Firme (como lo anima el tablero). */
+function duracionSalto(antes: Record<string, number | null>, ahora: Ficha[] | undefined): number {
+  let d = 450;
+  for (const [id, rel] of Object.entries(antes)) {
+    const fin = ahora?.find((f) => f.id === id)?.rel;
+    if (rel === null || fin === null || fin === undefined || fin <= rel) continue;
+    d = Math.max(d, Math.min(130 * (fin - rel + 1), 2200));
+  }
+  return d;
 }
 
 /** Segundos desde los que el reloj del turno se pone rojo. */
