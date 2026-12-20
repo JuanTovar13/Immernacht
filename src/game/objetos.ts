@@ -167,7 +167,7 @@ export const OBJETOS: Objeto[] = [
   marco("marco-forja", "Brasas de la Forja", "raro", { colores: ["#ffb35c", "#e0582a", "#7a3b12"], imagen: { src: "/altar/bordes/marco-forja.png", hueco: 0.645, centroY: 0.5 } }),
   marco("marco-bruma", "Bruma Sepulcral", "raro", { colores: ["#d9566e", "#9a8fb0", "#3a1d2a"], imagen: { src: "/altar/bordes/marco-bruma.png", hueco: 0.565, centroY: 0.498 } }),
 
-  // Emotes (comunes y raros); además todos tienen los básicos de EMOTES_BASICOS
+  // Emotes (comunes y raros); además todos tienen los gratuitos de EMOTES_BASICOS
   emote("emote-saludo", "Saludo", "comun"),
   emote("emote-risa", "Carcajada", "comun"),
   emote("emote-sorpresa", "¡¿Qué?!", "comun"),
@@ -243,13 +243,19 @@ export const fichasDe = (id: string | null | undefined, raza: RazaId): PiezaFich
 
 /* ---------------- Emotes ---------------- */
 
-/** Emotes que todos tienen, sin imagen: una frase corta en un globo. */
-export const EMOTES_BASICOS: { id: string; texto: string }[] = [
-  { id: "basico-bien", texto: "¡Bien jugado!" },
-  { id: "basico-suerte", texto: "¡Suerte!" },
-  { id: "basico-uy", texto: "¡Uy!" },
-  { id: "basico-gracias", texto: "Gracias" },
-];
+/**
+ * Emotes gratuitos: todos los tienen desde el principio y no están en el catálogo del Altar
+ * (no salen al ofrendar ni en la colección). Arte en public/altar/emotes/gratis/<id>.png;
+ * mientras no exista se ve un marcador con el nombre.
+ */
+export const EMOTES_BASICOS: { id: string; nombre: string; imagen: string }[] = [
+  "gratis-1",
+  "gratis-2",
+  "gratis-3",
+  "gratis-4",
+  "gratis-5",
+  "gratis-6",
+].map((id, i) => ({ id, nombre: `Emote gratis ${i + 1}`, imagen: `/altar/emotes/gratis/${id}.png` }));
 const ID_BASICOS = new Set(EMOTES_BASICOS.map((e) => e.id));
 
 /** Si alguien que tiene esos objetos puede usar ese emote. */

@@ -7,19 +7,10 @@ import { useCuenta } from "../game/cuenta";
 import { audioManager } from "../audio/audioManager";
 import { ImagenObjeto } from "./cuenta/ArteAltar";
 
-/** Un emote dibujado: la imagen del Altar o, los básicos, una frase en un globo. */
+/** Un emote dibujado: la imagen del Altar o la de uno gratuito. */
 function DibujoEmote({ id, tam }: { id: string; tam: number }) {
-  const basico = EMOTES_BASICOS.find((e) => e.id === id);
-  if (basico) {
-    return (
-      <span
-        className="whitespace-nowrap rounded-full border px-2.5 py-1 font-display text-[11px] leading-none text-[color:var(--color-parchment)]"
-        style={{ borderColor: "rgba(232,196,104,0.6)", background: "rgba(14,11,28,0.95)" }}
-      >
-        {basico.texto}
-      </span>
-    );
-  }
+  const gratis = EMOTES_BASICOS.find((e) => e.id === id);
+  if (gratis) return <ImagenObjeto src={gratis.imagen} nombre={gratis.nombre} rareza="comun" tipo="emote" tam={tam} />;
   const o = OBJETO_POR_ID[id];
   if (o?.tipo !== "emote") return null;
   return <ImagenObjeto src={o.imagen} nombre={o.nombre} rareza={o.rareza} tipo="emote" tam={tam} />;
@@ -115,28 +106,20 @@ export function BotonEmotes({ className = "h-10 w-10 rounded-full" }: { classNam
                 onClick={(e) => e.stopPropagation()}
               >
                 <p className="font-display text-sm tracking-wide text-[color:var(--color-eclipse-gold)]">Emotes</p>
-                <div className="flex flex-wrap gap-2">
-                  {EMOTES_BASICOS.map((e) => (
-                    <button key={e.id} onClick={() => mandar(e.id)} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/50">
-                      <DibujoEmote id={e.id} tam={0} />
+                <div className="grid grid-cols-4 gap-2">
+                  {[...EMOTES_BASICOS, ...propios].map((o) => (
+                    <button
+                      key={o.id}
+                      onClick={() => mandar(o.id)}
+                      className="flex flex-col items-center gap-1 rounded-md p-1 outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/50"
+                      title={o.nombre}
+                    >
+                      <DibujoEmote id={o.id} tam={52} />
+                      <span className="line-clamp-1 text-[9px] text-[color:var(--color-parchment-dim)]">{o.nombre}</span>
                     </button>
                   ))}
                 </div>
-                {propios.length > 0 ? (
-                  <div className="grid grid-cols-4 gap-2">
-                    {propios.map((o) => (
-                      <button
-                        key={o.id}
-                        onClick={() => mandar(o.id)}
-                        className="flex flex-col items-center gap-1 rounded-md p-1 outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/50"
-                        title={o.nombre}
-                      >
-                        <DibujoEmote id={o.id} tam={52} />
-                        <span className="line-clamp-1 text-[9px] text-[color:var(--color-parchment-dim)]">{o.nombre}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
+                {propios.length === 0 && (
                   <p className="text-[11px] text-[color:var(--color-muted)]">
                     {usuario ? "Consigue más emotes ofrendando en el Altar del Eclipse." : "Inicia sesión para usar los emotes del Altar del Eclipse."}
                   </p>
