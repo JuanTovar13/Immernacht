@@ -189,10 +189,20 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   /** El Altar está sobre una plataforma de piedra; una escalera baja de ella al césped. */
   const escalon = Math.max(5, altoEscena * 0.022);
   /** El suelo se ve en perspectiva: más estrecho al fondo, hacia el punto de fuga del centro de la pantalla. */
-  const FUGA = 0.45;
+  /** Lo cerca se ensancha (hasta 1 + FUGA) hacia el punto de fuga; la línea del fondo se mueve igual que los paneles. */
+  const FUGA = 0.8;
   /** Alto de cada peldaño de la escalera del templo. */
   const peldano = escalon * 2.2;
-  const arribaPlataforma = arribaSuelo - peldano * 3 * (1 - FUGA);
+  const arribaPlataforma = arribaSuelo - peldano * 3;
+  const cercaSuelo = H + peldano * 3 * (1 + FUGA) + escalon * 2;
+  /** Punto de fuga (en coordenadas del suelo): el centro de la pantalla según la cámara. */
+  let fuga = W / 2;
+  const encoge = (d: number) => 1 + (1 - d) * FUGA;
+  /** Un punto del suelo: x en la línea del fondo, d = profundidad (0 cerca, 1 al fondo) y e = altura. */
+  const proy = (xw: number, d: number, e = 0): [number, number] => {
+    const k = encoge(d);
+    return [fuga + (xw - fuga) * k, cercaSuelo - d * (cercaSuelo - arribaSuelo) - e * k];
+  };
   // La escalera queda en el borde izquierdo del inicio, tras el brasero; desde el Altar la tapa la columna.
   const escalera0 = 0;
   const escalera1 = W * 0.17;
@@ -400,8 +410,9 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   const suelo = capa(1);
   const [s0, s1] = rango(1);
   const dibujarPiedra = dibujarSuelo(suelo, s0, s1);
-  dibujarRocas(suelo, escalera1 + W * 0.12, s1);
+  const dibujarRocasSueltas = dibujarRocas(suelo, escalera1 + W * 0.12, s1);
   dibujarPiedra(0);
+  dibujarRocasSueltas();
 
   // Luz violeta del Altar derramada sobre las losas.
   const luzAltar = new Sprite(tex.brillo);
@@ -427,12 +438,27 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   ];
   for (const g of guardianes) suelo.addChild(g.vista);
 
-  const braseros: Brasero[] = [borde, W - borde].map((bx, i) => {
+  // Los braseros están un poco por delante de la línea del fondo: se colocan en perspectiva,
+  // sobre el peldaño o el césped que tienen debajo, para que acompañen al suelo al deslizar.
+  const D_BRASERO = 0.88;
+  const alturaEn = (xw: number) => {
+    const paso = (escalera1 - escalera0) / 2;
+    return xw < escalera0 ? peldano * 3 : xw < escalera0 + paso ? peldano * 2 : xw < escalera1 ? peldano : 0;
+  };
+  const braseros = [borde, W - borde].map((bx, i) => {
     const b = crearBrasero(escalaPieza, i * 0.9, tex);
-    b.vista.position.set(bx, arribaSuelo + 2);
+    const xw = W / 2 + (bx - W / 2) / encoge(D_BRASERO);
+    const e = alturaEn(xw);
     suelo.addChild(b.vista);
-    return b;
+    return {
+      ...b,
+      colocar() {
+        const [x, y] = proy(xw, D_BRASERO, e);
+        b.vista.position.set(x, y + 2);
+      },
+    } satisfies Brasero & { colocar(): void };
   });
+  for (const b of braseros) b.colocar();
 
   let camara = 0;
   return {
@@ -444,6 +470,8 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     camara(c) {
       camara = c;
       dibujarPiedra(c);
+      dibujarRocasSueltas();
+      for (const b of braseros) b.colocar();
       for (const { c: cont, factor } of capas) cont.x = c * factor;
       const haciaAltar = Math.max(0, Math.min(1, c / W));
       const haciaBoveda = Math.max(0, Math.min(1, -c / W));
@@ -522,8 +550,6 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     // Piedra del templo (plataforma, escalera y losas sueltas), redibujada en perspectiva según la cámara
     const piedra = new Graphics();
     c.addChild(piedra);
-    const lejos = arribaSuelo;
-    const cerca = H + escalon * 5;
     const azarL = semilla(131);
     // Losas sueltas que se adentran en el césped, cada vez más espaciadas
     const losasSueltas = Array.from({ length: 16 }, (_, k) => {
@@ -533,11 +559,8 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     const mechones = Array.from({ length: 22 }, () => ({ i: Math.floor(azarL() * 3), d: azarL(), alto: 3 + azarL() * 5 }));
 
     return (cam: number) => {
-      const fuga = W / 2 - cam;
-      const P = (xw: number, d: number, e = 0): [number, number] => {
-        const k = 1 - d * FUGA;
-        return [fuga + (xw - fuga) * k, cerca - d * (cerca - lejos) - e * k];
-      };
+      fuga = W / 2 - cam;
+      const P = proy;
       const quad = (pts: [number, number][]) => pts.flat();
       const g = piedra;
       g.clear();
@@ -583,7 +606,7 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
       // Mechones de hierba que asoman entre los peldaños y al pie de la escalera
       for (const m of mechones) {
         const [bx, by] = P(R[m.i] + 2, m.d, E[m.i + 1]);
-        const k = 1 - m.d * FUGA;
+        const k = encoge(m.d);
         g.poly([bx - 3 * k, by, bx - 1 * k, by - m.alto * k, bx, by - 1, bx + 1.5 * k, by - m.alto * 0.8 * k, bx + 3 * k, by]).fill({ color: 0x3f8a64, alpha: 0.75 });
       }
       // Losas sueltas sobre el césped
@@ -597,7 +620,7 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
         }
         g.poly(pts).fill(0x2f2f4e).stroke({ width: 1.2, color: 0x0a0a16, alpha: 0.75 });
         const [cx, cy] = P(l.x - l.rx * 0.3, l.d + l.rd * 0.4);
-        g.ellipse(cx, cy, l.rx * 0.35 * (1 - l.d * FUGA), 1.2).fill({ color: 0xc9b0ff, alpha: 0.12 });
+        g.ellipse(cx, cy, l.rx * 0.35 * encoge(l.d), 1.2).fill({ color: 0xc9b0ff, alpha: 0.12 });
         const [hx, hy] = P(l.x + l.rx * 0.8, l.d - l.rd * 0.6);
         g.ellipse(hx, hy, 4, 1.5).fill({ color: 0x3f8a64, alpha: 0.6 });
       }
@@ -606,27 +629,33 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
 
   /** Rocas pequeñas esparcidas por el valle (sobre el césped). */
   function dibujarRocas(c: Container, desde: number, x1: number) {
-    // Rocas pequeñas esparcidas por el valle
+    // Rocas pequeñas esparcidas por el valle, sobre el suelo en perspectiva
     const azar = semilla(77);
-    const rocas = new Graphics();
+    const datos: { x: number; d: number; tam: number; r: number[]; color: number }[] = [];
     for (let rx = desde + 30; rx < x1; rx += 40 + azar() * 90) {
       if (Math.abs(rx - borde0) < 40 || Math.abs(rx - (W - borde0)) < 40) continue; // no tapar los braseros
       const tam = 3 + azar() * (azar() < 0.2 ? 9 : 5);
-      const ry = arribaSuelo + 2 + azar() * (H - arribaSuelo) * 0.55;
-      const pts: number[] = [];
-      const lados = 6;
-      for (let k = 0; k < lados; k++) {
-        const a = Math.PI + (k / (lados - 1)) * Math.PI;
-        const rr = tam * (0.75 + azar() * 0.35);
-        pts.push(rx + Math.cos(a) * rr * 1.4, ry + Math.sin(a) * rr);
-      }
-      rocas.poly(pts).fill(mezcla(0x252b44, 0x2f3652, azar()));
-      rocas.poly(pts.slice(2, 8), false).stroke({ width: 1, color: 0xc6d2f5, alpha: 0.3 });
-      rocas.ellipse(rx, ry + 0.5, tam * 1.5, tam * 0.3).fill({ color: 0x000000, alpha: 0.35 });
+      const d = 1 - azar() * 0.55;
+      datos.push({ x: rx, d, tam, r: Array.from({ length: 6 }, () => 0.75 + azar() * 0.35), color: mezcla(0x252b44, 0x2f3652, azar()) });
     }
+    const rocas = new Graphics();
     c.addChild(rocas);
+    return () => {
+      rocas.clear();
+      for (const r of datos) {
+        const [rx, ry] = proy(r.x, r.d);
+        const tam = r.tam * encoge(r.d) * 0.85;
+        const pts: number[] = [];
+        for (let k = 0; k < 6; k++) {
+          const a = Math.PI + (k / 5) * Math.PI;
+          pts.push(rx + Math.cos(a) * tam * r.r[k] * 1.4, ry + Math.sin(a) * tam * r.r[k]);
+        }
+        rocas.poly(pts).fill(r.color);
+        rocas.poly(pts.slice(2, 8), false).stroke({ width: 1, color: 0xc6d2f5, alpha: 0.3 });
+        rocas.ellipse(rx, ry + 0.5, tam * 1.5, tam * 0.3).fill({ color: 0x000000, alpha: 0.35 });
+      }
+    };
   }
-
 
   /** Restos del templo tras el Altar: columnas rotas y un arco caído, en silueta. */
   function dibujarRuinas(c: Container, cx: number) {
