@@ -7,7 +7,7 @@ import { Dado } from "../components/digital/Dice";
 import { ALTO_FRANJA, FranjaDados, type DadosRaza } from "../components/digital/DadosTablero";
 import { EventOverlay } from "../components/digital/EventOverlay";
 import { AtmosferaGlobal } from "../components/digital/AtmosferaGlobal";
-import { EVENTOS_GLOBALES, RAZAS, type RazaId } from "../game/types";
+import { EVENTOS_GLOBALES, ORDEN_RAZAS, RAZAS, type RazaId } from "../game/types";
 import { useGameStore } from "../game/store";
 import { useDigitalStore } from "../game/digital/store";
 import { COLOR_TABLERO, CUARTO, REL_ENTRADA, REL_META_INI, giroParaRaza, loopIndex } from "../game/digital/board";
@@ -243,6 +243,12 @@ export function DigitalGameScreen() {
   const esMio = !enLinea || (!!jugador && misRazas.includes(jugador.raza));
   /** En línea sin raza: solo mira la partida. */
   const espectador = enLinea && misRazas.length === 0;
+  /** Conectados a la sala que no juegan ninguna raza: miran la partida. */
+  const espectadores = enLinea && salaOnline
+    ? salaOnline.jugadores.filter(
+        (j) => j.conectado && !ORDEN_RAZAS.some((r) => { const a = salaOnline.asientos[r]; return a.tipo === "humano" && a.jugadorId === j.id; }),
+      ).length
+    : 0;
   const puedoJugar = !esIA && esMio;
   const nombreTurno = jugador ? (nombres[jugador.raza] ?? "Jugador") : "";
   /** Giro del tablero: en línea, la raza propia queda abajo a la derecha. */
@@ -628,10 +634,23 @@ export function DigitalGameScreen() {
       {/* Emotes de la partida en línea, junto al botón de salir */}
       {enLinea && <BotonEmotes className="absolute left-14 top-3 z-40 h-9 w-9 rounded-sm sm:left-[4.75rem] sm:top-5 sm:h-11 sm:w-11" />}
 
-      {espectador && (
+      {espectador ? (
         <div className="pointer-events-none absolute left-1/2 top-3 z-40 -translate-x-1/2 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[11px] tracking-wide text-[color:var(--color-parchment-dim)] sm:top-5 sm:px-4 sm:py-1.5 sm:text-xs">
-          <span className="inline-flex items-center gap-1.5"><IcOjo /> Espectador</span>
+          <span className="inline-flex items-center gap-1.5">
+            <IcOjo /> Espectador{espectadores > 1 && <span className="text-[color:var(--color-muted)]"> · {espectadores} mirando</span>}
+          </span>
         </div>
+      ) : (
+        espectadores > 0 && (
+          // Quienes miran la partida sin jugar: un ojo discreto con cuántos son.
+          <div
+            className="pointer-events-none absolute left-1/2 top-3 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/10 bg-black/40 px-2.5 py-1 text-[11px] text-[color:var(--color-parchment-dim)] opacity-60 sm:top-5 sm:text-xs"
+            title={`${espectadores} ${espectadores === 1 ? "persona mira" : "personas miran"} la partida`}
+            aria-label={`${espectadores} ${espectadores === 1 ? "espectador" : "espectadores"}`}
+          >
+            <IcOjo /> {espectadores}
+          </div>
+        )
       )}
 
       <div className="relative flex h-full w-full flex-col ancha:flex-row">
