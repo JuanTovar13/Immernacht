@@ -6,8 +6,9 @@ const C = 100;
 const R_SOL = 58;
 const R_LUNA = 60;
 
-/** Cuándo llega la luna al centro (s) y cuánto antes empieza a volverse una ventana al espacio. */
+/** Cuándo se detiene la luna (s), cuánto queda desplazada (deja ver una media luna del sol) y cuánto antes empieza a volverse una ventana al espacio. */
 const LLEGA = 3.1;
+const QUEDA = 15;
 const ESPACIO = 0.9;
 
 /** Estrellas de la ventana al espacio: posiciones fijas dentro del disco de la luna. */
@@ -30,18 +31,11 @@ const RAYOS = Array.from({ length: 22 }, (_, i) => {
   return { ang, largo: 26 + lado * 30 + ((i * 53) % 13), ancho: 5 + ((i * 29) % 7) };
 });
 
-/** Protuberancias rojizas en el borde del sol, que asoman en la totalidad. */
-const PROTUBERANCIAS = [
-  { ang: -38, alto: 7, ancho: 9 },
-  { ang: 62, alto: 5, ancho: 7 },
-  { ang: 158, alto: 8, ancho: 11 },
-  { ang: 232, alto: 4, ancho: 6 },
-];
 
 /**
- * El eclipse de la portada: un sol de verdad (disco con granulado y oscurecimiento del borde, corona de
- * rayos y protuberancias) que la luna tapa por completo; al final la luna se vuelve una ventana estrellada
- * al espacio, como el Portal del Altar. `className` cambia su tamaño (por defecto, el de la portada).
+ * El eclipse de la portada: un sol blanco y cegador con corona de rayos, que la luna tapa casi entero
+ * (deja una media luna de luz); al final la luna se vuelve una ventana estrellada al espacio, como el
+ * Portal del Altar. `className` cambia su tamaño (por defecto, el de la portada).
  */
 export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { className?: string }) {
   const quieto = useReducedMotion();
@@ -56,7 +50,7 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
       {/* Resplandor amplio detrás: crece en la totalidad. */}
       <motion.div
         className="absolute -inset-6 rounded-full"
-        style={{ background: "radial-gradient(circle, rgba(255,226,160,0.42) 0%, rgba(232,196,104,0.16) 38%, transparent 68%)" }}
+        style={{ background: "radial-gradient(circle, rgba(255,252,235,0.6) 0%, rgba(255,240,180,0.22) 38%, transparent 68%)" }}
         initial={{ opacity: 0.5, scale: 0.85 }}
         animate={{ opacity: [0.5, 0.65, 1], scale: [0.85, 0.95, 1.05] }}
         transition={{ duration: dur(LLEGA + 0.4), times: [0, 0.7, 1], ease: "easeInOut" }}
@@ -66,15 +60,15 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
         <defs>
           {/* Disco del sol: blanco en el centro, naranja y más oscuro hacia el borde. */}
           <radialGradient id={`${id}-sol`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#fffbe8" />
-            <stop offset="45%" stopColor="#ffe08a" />
-            <stop offset="80%" stopColor="#f6a93b" />
-            <stop offset="100%" stopColor="#c4581c" />
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="50%" stopColor="#fffbe6" />
+            <stop offset="82%" stopColor="#fff8d6" />
+            <stop offset="100%" stopColor="#fff0a6" />
           </radialGradient>
           {/* Granulado de la superficie. */}
           <filter id={`${id}-grano`} x="0" y="0" width="100%" height="100%">
             <feTurbulence type="fractalNoise" baseFrequency="0.22" numOctaves="2" seed="7" result="ruido" />
-            <feColorMatrix in="ruido" type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.25  0 0 0 0 0.05  0 0 0 0.55 0" />
+            <feColorMatrix in="ruido" type="matrix" values="0 0 0 0 1  0 0 0 0 0.85  0 0 0 0 0.45  0 0 0 0.35 0" />
             <feComposite in2="SourceGraphic" operator="in" />
           </filter>
           <filter id={`${id}-difuso`} x="-50%" y="-50%" width="200%" height="200%">
@@ -86,14 +80,14 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
           {/* Rayo de la corona: blanco en la base y transparente en la punta. */}
           <linearGradient id={`${id}-rayo`} x1="0" y1="1" x2="0" y2="0">
             <stop offset="0%" stopColor="#fff6dc" stopOpacity="0.95" />
-            <stop offset="55%" stopColor="#ffe2a8" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#ffe2a8" stopOpacity="0" />
+            <stop offset="55%" stopColor="#fff2c4" stopOpacity="0.4" />
+            <stop offset="100%" stopColor="#fff2c4" stopOpacity="0" />
           </linearGradient>
           <radialGradient id={`${id}-corona`} cx="50%" cy="50%" r="50%">
             <stop offset={`${(R_SOL / (R_SOL + 26)) * 100 - 3}%`} stopColor="#fff8e6" stopOpacity="1" />
-            <stop offset={`${(R_SOL / (R_SOL + 26)) * 100 + 4}%`} stopColor="#ffe6ad" stopOpacity="0.7" />
-            <stop offset="88%" stopColor="#f3c36a" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#f3c36a" stopOpacity="0" />
+            <stop offset={`${(R_SOL / (R_SOL + 26)) * 100 + 4}%`} stopColor="#fff4cc" stopOpacity="0.75" />
+            <stop offset="88%" stopColor="#ffe9a0" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#ffe9a0" stopOpacity="0" />
           </radialGradient>
           {/* Superficie de la luna y la ventana al espacio. */}
           <radialGradient id={`${id}-luna`} cx="38%" cy="34%" r="75%">
@@ -103,14 +97,6 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
           <radialGradient id={`${id}-vacio`} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#0d0a24" />
             <stop offset="100%" stopColor="#020208" />
-          </radialGradient>
-          <radialGradient id={`${id}-nebula-a`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#8a5cf0" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#8a5cf0" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id={`${id}-nebula-b`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#3c8de0" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#3c8de0" stopOpacity="0" />
           </radialGradient>
           {/* Sombra hacia el borde de la ventana, para que se vea hondo. */}
           <radialGradient id={`${id}-hondo`} cx="50%" cy="50%" r="50%">
@@ -166,31 +152,13 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
 
         {/* El disco del sol, con su granulado. */}
         <motion.g initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: dur(1.3), ease: "easeOut" }} style={{ transformBox: "view-box", transformOrigin: "100px 100px" }}>
-          <circle cx={C} cy={C} r={R_SOL + 3} fill="#ffd77a" opacity="0.55" filter={ref("difuso")} />
+          <circle cx={C} cy={C} r={R_SOL + 7} fill="#fffbe8" opacity="0.8" filter={ref("difuso")} />
           <circle cx={C} cy={C} r={R_SOL} fill={ref("sol")} />
-          <circle cx={C} cy={C} r={R_SOL} fill="#000" filter={ref("grano")} opacity="0.5" />
-        </motion.g>
-
-        {/* Protuberancias: asoman por el borde cuando la luna ya cubre el disco. */}
-        <motion.g
-          filter={ref("difuso-fino")}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 0, 0.95] }}
-          transition={{ duration: dur(LLEGA + 0.3), times: [0, 0.82, 1] }}
-        >
-          {PROTUBERANCIAS.map((p, i) => (
-            <path
-              key={i}
-              d={`M ${C - p.ancho / 2} ${C - R_LUNA + 1} Q ${C - p.ancho / 3} ${C - R_LUNA - p.alto} ${C} ${C - R_LUNA - p.alto * 0.9} Q ${C + p.ancho / 2} ${C - R_LUNA - p.alto * 0.7} ${C + p.ancho / 2} ${C - R_LUNA + 1} Z`}
-              fill="#ff5a4a"
-              opacity="0.85"
-              transform={`rotate(${p.ang} ${C} ${C})`}
-            />
-          ))}
+          <circle cx={C} cy={C} r={R_SOL} fill="#000" filter={ref("grano")} opacity="0.35" />
         </motion.g>
 
         {/* La luna: llega desde la derecha hasta tapar el sol del todo. */}
-        <motion.g initial={{ x: quieto ? 0 : 84 }} animate={{ x: 0 }} transition={{ duration: dur(LLEGA - 0.6), delay: t(0.6), ease: [0.33, 0, 0.2, 1] }}>
+        <motion.g initial={{ x: quieto ? QUEDA : 84 }} animate={{ x: QUEDA }} transition={{ duration: dur(LLEGA - 0.6), delay: t(0.6), ease: [0.33, 0, 0.2, 1] }}>
           {/* Superficie con cráteres: se desvanece al volverse ventana. */}
           <motion.g initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: dur(ESPACIO), delay: t(LLEGA - ESPACIO + 0.1), ease: "easeInOut" }}>
             <circle cx={C} cy={C} r={R_LUNA} fill={ref("luna")} />
@@ -200,7 +168,7 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
             <circle cx={C - 30} cy={C + 18} r={4} fill="#0a0d1c" opacity="0.45" />
           </motion.g>
 
-          {/* Ventana al espacio: estrellas que titilan y nebulosas que giran despacio. */}
+          {/* Ventana al espacio: solo estrellas, que titilan y giran despacio. */}
           <motion.g
             clipPath={ref("disco-luna")}
             initial={{ opacity: 0 }}
@@ -213,8 +181,6 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
               animate={{ rotate: quieto ? 0 : 360 }}
               transition={{ duration: 150, repeat: Infinity, ease: "linear" }}
             >
-              <ellipse cx={C - 18} cy={C - 10} rx={34} ry={22} fill={ref("nebula-a")} />
-              <ellipse cx={C + 20} cy={C + 16} rx={30} ry={18} fill={ref("nebula-b")} transform={`rotate(-30 ${C + 20} ${C + 16})`} />
               {ESTRELLAS.map((e, i) =>
                 quieto ? (
                   <circle key={i} cx={e.x} cy={e.y} r={e.t * 0.7} fill="#fff" opacity={e.o} />
@@ -248,20 +214,6 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
           />
         </motion.g>
 
-        {/* Anillo de diamante: el último destello del sol justo antes de la totalidad. */}
-        {!quieto && (
-          <motion.g
-            initial={{ opacity: 0, scale: 0.4 }}
-            animate={{ opacity: [0, 1, 0], scale: [0.4, 1.1, 0.6] }}
-            transition={{ duration: 0.9, delay: LLEGA - 0.45, times: [0, 0.35, 1], ease: "easeOut" }}
-            style={{ transformBox: "fill-box", transformOrigin: "center" }}
-          >
-            <circle cx={C - R_LUNA + 2} cy={C} r={9} fill="#fffbe8" filter={ref("difuso")} />
-            <circle cx={C - R_LUNA + 2} cy={C} r={3} fill="#fff" />
-            <path d={`M ${C - R_LUNA + 2} ${C - 16} L ${C - R_LUNA + 3} ${C} L ${C - R_LUNA + 2} ${C + 16} L ${C - R_LUNA + 1} ${C} Z`} fill="#fff" opacity="0.9" />
-            <path d={`M ${C - R_LUNA - 14} ${C} L ${C - R_LUNA + 2} ${C - 1} L ${C - R_LUNA + 18} ${C} L ${C - R_LUNA + 2} ${C + 1} Z`} fill="#fff" opacity="0.9" />
-          </motion.g>
-        )}
       </svg>
 
       {/* Anillo exterior grabado */}
