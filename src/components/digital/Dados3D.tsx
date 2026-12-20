@@ -50,8 +50,11 @@ const ASENTAR = 14;
 const LADO = 1;
 /** Medio ancho visible del suelo (en lados de dado) en la dimensión más corta del tablero. */
 const MEDIO_VISIBLE = 4.6;
-const ESPERA_FINAL = 550;
+/** Tras parar, los dados dibujados esperan este rato antes de mostrar el resultado. */
+const ESPERA_FINAL = 250;
 const DESVANECER = 260;
+/** Rato que los dados se quedan quietos sobre el tablero antes de retirarse. */
+const QUEDARSE = 1000;
 
 interface Fotograma {
   p: [THREE.Vector3, THREE.Vector3];
@@ -312,6 +315,7 @@ export default function Dados3D({
       camara.position.set(0, dist * 0.97, dist * 0.24);
       camara.lookAt(0, 0, 0);
       camara.updateProjectionMatrix();
+      renderer.render(escena, camara);
     };
     ajustar();
     const ro = new ResizeObserver(ajustar);
@@ -377,20 +381,34 @@ export default function Dados3D({
     cont.style.pointerEvents = tocable ? "auto" : "none";
     for (const d of dados) d.visible = true;
 
-    const terminar = () => {
-      if (fin) return;
+    // Al caer, el juego sigue y los dados se quedan un rato sobre el tablero (o hasta la siguiente tirada).
+    // Ya no reciben toques: las fichas que tapen se pueden tocar a través de ellos.
+    let saltado = false;
+    let retirar = 0;
+    const posar = () => {
       fin = true;
       cancelAnimationFrame(raf);
-      for (const d of dados) d.visible = false;
+      const f = fotogramas[fotogramas.length - 1];
+      for (const k of [0, 1] as const) {
+        dados[k].position.copy(f.p[k]);
+        dados[k].quaternion.copy(f.q[k]);
+      }
       renderer.render(escena, camara);
-      cont.style.opacity = "0";
       cont.style.pointerEvents = "none";
       saltarRef.current = null;
       terminaRef.current(tirada.n);
+      retirar = window.setTimeout(() => {
+        cont.style.transition = `opacity ${DESVANECER}ms ease-out`;
+        cont.style.opacity = "0";
+      }, QUEDARSE);
     };
-    saltarRef.current = terminar;
+    // Tocar salta al final: los dados aparecen ya quietos en su sitio.
+    saltarRef.current = () => {
+      if (fin) return;
+      saltado = true;
+      posar();
+    };
 
-    let desvaneciendo = false;
     const cuadro = () => {
       const t = performance.now() - inicio;
       const i = Math.min(fotogramas.length - 1, Math.floor((t / 1000) * 60 * velocidad));
@@ -404,31 +422,24 @@ export default function Dados3D({
       renderer.render(escena, camara);
       const duracion = (fotogramas.length / 60 / velocidad) * 1000;
       const espera = tirada.rapida ? ESPERA_FINAL * 0.6 : ESPERA_FINAL;
-      if (t > duracion + espera && !desvaneciendo) {
-        desvaneciendo = true;
-        cont.style.pointerEvents = "none";
-        cont.style.transition = `opacity ${DESVANECER}ms ease-out`;
-        cont.style.opacity = "0";
-        // Los dados dibujados muestran el resultado mientras los 3D se desvanecen.
-        terminaRef.current(tirada.n);
-      }
-      if (t > duracion + espera + DESVANECER) {
-        fin = true;
-        for (const d of dados) d.visible = false;
-        renderer.render(escena, camara);
-        saltarRef.current = null;
+      if (t > duracion + espera && !saltado) {
+        posar();
         return;
       }
       raf = requestAnimationFrame(cuadro);
     };
     raf = requestAnimationFrame(cuadro);
     return () => {
-      if (!fin) {
-        fin = true;
-        cancelAnimationFrame(raf);
-        for (const d of dados) d.visible = false;
-        cont.style.pointerEvents = "none";
-      }
+      // Siguiente tirada (o salir de la partida): se retiran los dados anteriores.
+      fin = true;
+      cancelAnimationFrame(raf);
+      clearTimeout(retirar);
+      saltarRef.current = null;
+      for (const d of dados) d.visible = false;
+      renderer.render(escena, camara);
+      cont.style.pointerEvents = "none";
+      cont.style.transition = `opacity ${DESVANECER}ms ease-out`;
+      cont.style.opacity = "0";
     };
     // tocable se lee al empezar cada tirada.
     // eslint-disable-next-line react-hooks/exhaustive-deps

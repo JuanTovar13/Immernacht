@@ -13,7 +13,8 @@ const Dados3D = lazy(cargar);
 const ESPERA_MAXIMA = 6000;
 
 /**
- * Capa sobre el tablero: con cada tirada nueva, los dos dados ruedan en 3D hasta el resultado que salió.
+ * Capa sobre el tablero: con cada tirada nueva, los dos dados ruedan en 3D hasta el resultado que salió
+ * y se quedan unos segundos quietos sobre el tablero.
  * Las tiradas que ya estaban al entrar (o al reconectar) no se animan.
  */
 export function CapaDados3D({
@@ -44,7 +45,11 @@ export function CapaDados3D({
   useLayoutEffect(() => {
     if (n === vista.current) return;
     vista.current = n;
-    if (!tirada || !usar) return;
+    // Partida nueva (o tirada sin animar): se retiran los dados que quedaron de antes.
+    if (!tirada || !usar) {
+      setEnCurso(null);
+      return;
+    }
     empezar(n);
     setEnCurso({ n, valores: tirada.orig, color: COLOR_TABLERO[tirada.raza], rapida });
     // Solo cambia con una tirada nueva.
