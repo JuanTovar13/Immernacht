@@ -3,7 +3,7 @@
  * derecha: la pantalla entera se desliza hacia un lado (con las flechas de los bordes
  * o arrastrando) y deja ver el panel de ese lado.
  */
-import { animate, motion, useMotionValue, useTransform, type MotionValue, type PanInfo } from "framer-motion";
+import { AnimatePresence, animate, motion, useMotionValue, useTransform, type MotionValue, type PanInfo } from "framer-motion";
 import { usePanelMenu } from "../game/panelMenu";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { audioManager } from "../audio/audioManager";
@@ -13,6 +13,7 @@ import { ContenidoAltar } from "../screens/AltarScreen";
 import { PanoramaValle, soportaWebGL } from "./PanoramaValle";
 import { PanoramaActivo } from "../escena/contexto";
 import { PilarTemplo } from "./PilarTemplo";
+import { TutorialEntrada, tutorialVisto } from "./TutorialEntrada";
 
 /** Parte del ancho (o velocidad, px/s) que hay que arrastrar para cambiar de panel. */
 const UMBRAL = 0.22;
@@ -23,6 +24,7 @@ const RESORTE = { type: "spring", stiffness: 320, damping: 36 } as const;
 type Lado = -1 | 0 | 1;
 
 export function DeslizadorMenu({ children }: { children: ReactNode }) {
+  const [tutorial, setTutorial] = useState(() => !tutorialVisto());
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(0);
   // Si se llegó pidiendo el Altar o los logros (desde el perfil, la cuenta…), se abre ya en ese panel.
@@ -139,6 +141,9 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
       {/* Las flechas del menú quedan fijas en los bordes (no se mueven con él) y se apagan al deslizar. */}
       <FlechaIr lado="izquierda" opacidad={opacidadMenu} activa={lado === 0} onClick={() => ir(-1)} etiqueta="Ver el Altar del Eclipse" titulo="Altar del Eclipse" />
       <FlechaIr lado="derecha" opacidad={opacidadMenu} activa={lado === 0} onClick={() => ir(1)} etiqueta="Ver los logros" titulo="Logros" />
+
+      {/* Tutorial de bienvenida: una sola vez, sobre el menú. */}
+      <AnimatePresence>{tutorial && lado === 0 && <TutorialEntrada onFin={() => setTutorial(false)} />}</AnimatePresence>
     </div>
     </PanoramaActivo.Provider>
   );
@@ -163,6 +168,7 @@ function FlechaIr({
   const izq = lado === "izquierda";
   return (
     <motion.button
+      data-tutorial={izq ? "altar" : "logros"}
       onClick={() => {
         audioManager.playSfxBoton();
         onClick();
