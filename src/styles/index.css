@@ -185,28 +185,30 @@ body {
   }
 }
 
-/* Barra de scroll fina y dorada para listas dentro de ventanas (colección del Altar…). */
+/* Barra de scroll fina y dorada en todo el juego (ventanas, listas, colección…). */
 /* Firefox: solo las reglas estándar. Chrome usa las ::-webkit de abajo (con las estándar
    ignoraría estas y volvería a mostrar las flechas). */
 @supports not selector(::-webkit-scrollbar) {
-  .scroll-fino {
+  * {
     scrollbar-width: thin;
     scrollbar-color: rgba(232, 196, 104, 0.35) transparent;
   }
 }
-.scroll-fino::-webkit-scrollbar {
+::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
-.scroll-fino::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
-.scroll-fino::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-thumb {
   background: linear-gradient(to bottom, rgba(232, 196, 104, 0.45), rgba(232, 196, 104, 0.2));
   border-radius: 999px;
 }
-.scroll-fino::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb:hover {
   background: rgba(232, 196, 104, 0.6);
 }
-.scroll-fino::-webkit-scrollbar-button {
+::-webkit-scrollbar-button {
   display: none;
 }

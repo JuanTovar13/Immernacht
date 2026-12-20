@@ -63,7 +63,7 @@ export function PestanaAspecto() {
                 {mios.length === 0 ? (
                   <p className="py-2 text-center text-[11px] text-[color:var(--color-muted)]">Aún no tienes ninguno. Consíguelos en el Altar del Eclipse.</p>
                 ) : (
-                  <div className="scroll-fino grid max-h-64 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
+                  <div className="grid max-h-64 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
                     <Opcion activo={!puesto} onClick={() => poner(tipo, null)} nombre="Predeterminado">
                       <span className="text-lg text-[color:var(--color-muted)]">—</span>
                     </Opcion>

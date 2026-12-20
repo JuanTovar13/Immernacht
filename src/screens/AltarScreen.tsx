@@ -357,7 +357,7 @@ function Coleccion() {
         ))}
       </div>
 
-      <div className="min-h-0 flex-1 scroll-fino -mr-2 overflow-y-auto overscroll-contain pb-1 pr-2">
+      <div className="min-h-0 flex-1 -mr-2 overflow-y-auto overscroll-contain pb-1 pr-2">
         {grupos.map((g) => (
           <div key={g.clave} className="mb-3 last:mb-0">
             {g.titulo && (
