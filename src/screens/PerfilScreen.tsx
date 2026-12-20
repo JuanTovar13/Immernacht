@@ -18,6 +18,7 @@ import {
 import { BotonBorrarCuenta } from "../components/cuenta/BorrarCuenta";
 import { Esquirlas, Vitrina } from "../components/cuenta/Insignias";
 import { PestanaHabilidades } from "../components/habilidades/PestanaHabilidades";
+import { PestanaAspecto } from "../components/cuenta/PestanaAspecto";
 
 /** Tu perfil: foto, nombre, lema, raza favorita, contraseña y cerrar sesión. */
 export function PerfilScreen() {
@@ -31,7 +32,7 @@ export function PerfilScreen() {
   const [raza, setRaza] = useState<RazaId | null>(usuario?.raza ?? null);
   const [guardado, setGuardado] = useState(false);
   const [numeros, setNumeros] = useState<PerfilPublico | null>(null);
-  const [pestana, setPestana] = useState<"perfil" | "habilidades">("perfil");
+  const [pestana, setPestana] = useState<"perfil" | "aspecto" | "habilidades">("perfil");
 
   useEffect(() => {
     audioManager.playMusicaAmbiental("/audio/musica/intro-loop.mp3");
@@ -82,8 +83,8 @@ export function PerfilScreen() {
   return (
     <FondoCuenta esquina={volver}>
       <h2 className="mb-4 text-center font-display text-xl tracking-wide text-[color:var(--color-eclipse-gold)]">Tu perfil</h2>
-      <div className="mb-5 grid w-full grid-cols-2 gap-1 rounded-sm border border-white/10 bg-black/30 p-1" role="tablist">
-        {(["perfil", "habilidades"] as const).map((t) => (
+      <div className="mb-5 grid w-full grid-cols-3 gap-1 rounded-sm border border-white/10 bg-black/30 p-1" role="tablist">
+        {(["perfil", "aspecto", "habilidades"] as const).map((t) => (
           <button
             key={t}
             role="tab"
@@ -99,12 +100,14 @@ export function PerfilScreen() {
                 : { color: "var(--color-parchment-dim)" }
             }
           >
-            {t === "perfil" ? "Perfil" : "Habilidades"}
+            {t === "perfil" ? "Perfil" : t === "aspecto" ? "Aspecto" : "Habilidades"}
           </button>
         ))}
       </div>
       {pestana === "habilidades" ? (
         <PestanaHabilidades />
+      ) : pestana === "aspecto" ? (
+        <PestanaAspecto />
       ) : (
       <>
       <ErrorCuenta />
