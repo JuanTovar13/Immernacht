@@ -272,7 +272,7 @@ export const PRECIO_OFRENDA = 100;
 export const PRECIO_DIEZ = 900;
 
 /** Probabilidad base de cada rareza (el legendario sube con la piedad). */
-export const PROBABILIDAD: Record<Rareza, number> = { comun: 0.632, raro: 0.28, epico: 0.08, legendario: 0.008 };
+export const PROBABILIDAD: Record<Rareza, number> = { comun: 0.742, raro: 0.2, epico: 0.05, legendario: 0.008 };
 
 /** Desde esta ofrenda sin legendario, cada una suma SUBIDA_LEGENDARIO a su probabilidad (soft pity). */
 export const SUAVE_LEGENDARIO = 74;
