@@ -64,8 +64,6 @@ export function PilarTemplo({ desdeMenu, ancho }: { desdeMenu: MotionValue<numbe
             <rect key={y} x="0" y={y} width="100" height="3" fill="#000" opacity="0.45" />
           ))}
         </svg>
-        <div className="absolute bottom-0 left-[4%] h-[9%] w-[30%] rounded-t-full bg-gradient-to-t from-[#2f5c4a]/80 to-transparent" />
-        <div className="absolute bottom-[3%] left-[2%] h-[4%] w-[12%] rounded-full bg-[#3f7a5e]/70" />
       </div>
       {/* Basa */}
       <svg viewBox="0 0 120 60" preserveAspectRatio="none" className="h-[7%] min-h-10 w-[112%] -translate-x-[5%] shrink-0">
@@ -75,7 +73,6 @@ export function PilarTemplo({ desdeMenu, ancho }: { desdeMenu: MotionValue<numbe
         <path d="M6 20 L114 20 L116 38 L4 38 Z" fill="url(#pilar-piedra)" />
         <rect x="0" y="38" width="120" height="22" fill="#121124" />
         <rect x="0" y="38" width="120" height="1.4" fill="#c9b0ff" opacity="0.3" />
-        <ellipse cx="22" cy="40" rx="16" ry="3" fill="#2f5c4a" opacity="0.7" />
       </svg>
     </motion.div>
   );

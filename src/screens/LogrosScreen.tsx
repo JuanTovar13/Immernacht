@@ -137,9 +137,8 @@ function TarjetaLogro({
   enVitrina,
   puedeFijar,
   onFijar,
-  conDatos,
 }: {
-  conDatos: boolean;
+  conDatos?: boolean;
   logro: DefLogro;
   ganado?: LogroGanado;
   progreso?: number;
@@ -154,11 +153,12 @@ function TarjetaLogro({
   const color = colorLogro(l);
 
   // Incremental: lo que lleva desde el nivel actual hacia el siguiente.
-  // De una sola vez: de 0 a la meta (ganado = completo). Sin sesión no hay progreso que mostrar.
+  // De una sola vez: de 0 a la meta (ganado = completo).
   let barra: { desde: number; hasta: number; valor: number } | null = null;
-  if (incremental && progreso !== undefined) {
-    barra = { desde: umbral(l.base!, nivel), hasta: umbral(l.base!, nivel + 1), valor: progreso };
-  } else if (!incremental && l.meta && !oculto && (progreso !== undefined || ganado || conDatos)) {
+  // Sin sesión la barra sale vacía (0 / meta).
+  if (incremental) {
+    barra = { desde: umbral(l.base!, nivel), hasta: umbral(l.base!, nivel + 1), valor: progreso ?? umbral(l.base!, nivel) };
+  } else if (l.meta && !oculto) {
     barra = { desde: 0, hasta: l.meta, valor: ganado ? l.meta : Math.min(progreso ?? 0, l.meta) };
   }
   const premio = incremental ? esquirlasNivel(nivel + 1) : ESQUIRLAS_DIFICULTAD[l.dificultad ?? "facil"];

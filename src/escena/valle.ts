@@ -188,7 +188,11 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   const arribaSuelo = H - altoEscena * 0.16;
   /** El Altar está sobre una plataforma de piedra; una escalera baja de ella al césped. */
   const escalon = Math.max(5, altoEscena * 0.022);
-  const arribaPlataforma = arribaSuelo - escalon * 3;
+  /** El suelo se ve en perspectiva: más estrecho al fondo, hacia el punto de fuga del centro de la pantalla. */
+  const FUGA = 0.45;
+  /** Alto de cada peldaño de la escalera del templo. */
+  const peldano = escalon * 2.2;
+  const arribaPlataforma = arribaSuelo - peldano * 3 * (1 - FUGA);
   // La escalera queda en el borde izquierdo del inicio, tras el brasero; desde el Altar la tapa la columna.
   const escalera0 = 0;
   const escalera1 = W * 0.17;
@@ -395,7 +399,9 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   // ── Suelo ────────────────────────────────────────────────────────────────────────────
   const suelo = capa(1);
   const [s0, s1] = rango(1);
-  dibujarSuelo(suelo, s0, s1);
+  const dibujarPiedra = dibujarSuelo(suelo, s0, s1);
+  dibujarRocas(suelo, escalera1 + W * 0.12, s1);
+  dibujarPiedra(0);
 
   // Luz violeta del Altar derramada sobre las losas.
   const luzAltar = new Sprite(tex.brillo);
@@ -437,6 +443,7 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     },
     camara(c) {
       camara = c;
+      dibujarPiedra(c);
       for (const { c: cont, factor } of capas) cont.x = c * factor;
       const haciaAltar = Math.max(0, Math.min(1, c / W));
       const haciaBoveda = Math.max(0, Math.min(1, -c / W));
@@ -492,39 +499,11 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
 
   /** Losas de la plataforma del Altar, la escalera y el césped con rocas hasta la Bóveda. */
   function dibujarSuelo(c: Container, x0: number, x1: number) {
-    const g = new Graphics();
-    // Plataforma de piedra
-    g.rect(x0, arribaPlataforma, escalera0 - x0, H - arribaPlataforma).fill(0x14152a);
-    for (let lx = Math.floor(x0 / 58) * 58; lx < escalera0; lx += 58) g.rect(lx, arribaPlataforma, 1.5, H - arribaPlataforma).fill({ color: 0x000000, alpha: 0.45 });
-    for (let ly = arribaPlataforma + 14; ly < H; ly += 16) g.rect(x0, ly, escalera0 - x0, 1).fill({ color: 0x000000, alpha: 0.35 });
-    g.rect(x0, arribaPlataforma, escalera0 - x0, 1.5).fill({ color: 0xb9a6f0, alpha: 0.28 });
-    // Escalera: tres peldaños que bajan hacia el Santuario, con huella clara y tabica en sombra
-    const paso = (escalera1 - escalera0) / 3;
-    const azarE = semilla(91);
-    for (let i = 0; i < 3; i++) {
-      const ex = escalera0 + paso * i;
-      const ey = arribaPlataforma + escalon * (i + 1);
-      const w = escalera1 - ex + paso * 0.4;
-      g.rect(ex, ey, w, H - ey).fill(i % 2 ? 0x1f1f3a : 0x252541);
-      g.rect(ex, ey, w, Math.max(2, escalon * 0.25)).fill({ color: 0x2c2b4a, alpha: 0.9 });
-      g.rect(ex, ey, w, 1.4).fill({ color: 0xe0cfff, alpha: 0.4 });
-      g.rect(ex - 0.5, ey - escalon, 2, escalon).fill({ color: 0x000000, alpha: 0.55 });
-      // juntas entre bloques y desconchones
-      for (let jx = ex + 26 + azarE() * 20; jx < ex + w; jx += 34 + azarE() * 24) g.rect(jx, ey + escalon * 0.3, 1, escalon * 0.7).fill({ color: 0x000000, alpha: 0.4 });
-      g.poly([ex + w * 0.3, ey, ex + w * 0.3 + 6, ey, ex + w * 0.3 + 3, ey + 2.5]).fill({ color: 0x0b0b18, alpha: 0.8 });
-      g.ellipse(ex + 4, ey + 1, 6, 1.6).fill({ color: 0x3f7a5e, alpha: 0.55 });
-    }
-    // Pretil de piedra a un lado de la escalera
-    g.poly([escalera0, arribaPlataforma - escalon * 1.6, escalera0 + paso * 0.5, arribaPlataforma - escalon * 1.6, escalera1, arribaSuelo - escalon * 1.2, escalera1, arribaSuelo + 2, escalera0, arribaPlataforma]).fill({ color: 0x0f1022, alpha: 0.85 });
-    g.moveTo(escalera0, arribaPlataforma - escalon * 1.6).lineTo(escalera0 + paso * 0.5, arribaPlataforma - escalon * 1.6).lineTo(escalera1, arribaSuelo - escalon * 1.2).stroke({ width: 1.2, color: 0xc9b0ff, alpha: 0.25 });
-    g.rect(escalera1 - 4, arribaSuelo - escalon * 2.2, 8, escalon * 2.2 + 2).fill(0x1d1c36);
-    g.rect(escalera1 - 5, arribaSuelo - escalon * 2.4, 10, 3).fill(0x2c2b4a);
-    c.addChild(g);
-
-    // Césped: tierra oscura con el borde de hierba irregular, teñido según la región
+    const paso = (escalera1 - escalera0) / 2;
+    // Césped bajo todo el valle: la piedra del templo está construida encima
     const cesped = new Graphics();
     const ruido = crearRuido(61);
-    const desde = escalera1 + paso * 0.2;
+    const desde = x0;
     const borde: number[] = [];
     for (let px = desde; px <= x1; px += 3) borde.push(px, arribaSuelo - 1.5 - Math.abs(ruido(px / 9)) * 4 - Math.max(0, ruido(px / 2.3 + 9)) * 3);
     cesped.poly([desde, H, ...borde, x1, H]).fill(0x0f2426);
@@ -540,6 +519,93 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     brillo.height = altoEscena * 0.1;
     c.addChild(brillo);
 
+    // Piedra del templo (plataforma, escalera y losas sueltas), redibujada en perspectiva según la cámara
+    const piedra = new Graphics();
+    c.addChild(piedra);
+    const lejos = arribaSuelo;
+    const cerca = H + escalon * 5;
+    const azarL = semilla(131);
+    // Losas sueltas que se adentran en el césped, cada vez más espaciadas
+    const losasSueltas = Array.from({ length: 16 }, (_, k) => {
+      const u = Math.pow(azarL(), 1.6);
+      return { x: escalera1 + paso * 0.15 + u * W * 0.45, d: 0.05 + azarL() * 0.9, rx: (16 + azarL() * 22) * (1 - u * 0.5), rd: 0.06 + azarL() * 0.07, giro: azarL() * 3, k };
+    });
+    const mechones = Array.from({ length: 22 }, () => ({ i: Math.floor(azarL() * 3), d: azarL(), alto: 3 + azarL() * 5 }));
+
+    return (cam: number) => {
+      const fuga = W / 2 - cam;
+      const P = (xw: number, d: number, e = 0): [number, number] => {
+        const k = 1 - d * FUGA;
+        return [fuga + (xw - fuga) * k, cerca - d * (cerca - lejos) - e * k];
+      };
+      const quad = (pts: [number, number][]) => pts.flat();
+      const g = piedra;
+      g.clear();
+      const E = [peldano * 3, peldano * 2, peldano, 0];
+      const R = [escalera0, escalera0 + paso, escalera1];
+      const vx0 = -cam - 60;
+      // Plataforma
+      if (vx0 < escalera0) {
+        const a = Math.min(vx0 - W * 1.5, escalera0);
+        g.poly(quad([P(a, 0, E[0]), P(escalera0, 0, E[0]), P(escalera0, 1, E[0]), P(a, 1, E[0])])).fill(0x16172d);
+        for (let lx = Math.ceil(a / 58) * 58; lx < escalera0; lx += 58) {
+          const [p, q] = [P(lx, 0, E[0]), P(lx, 1, E[0])];
+          g.moveTo(p[0], p[1]).lineTo(q[0], q[1]).stroke({ width: 1.4, color: 0x000000, alpha: 0.42 });
+        }
+        for (const d of [0.1, 0.22, 0.36, 0.52, 0.7, 0.88]) {
+          const [p, q] = [P(a, d, E[0]), P(escalera0, d, E[0])];
+          g.moveTo(p[0], p[1]).lineTo(q[0], q[1]).stroke({ width: 1, color: 0x000000, alpha: 0.32 });
+        }
+        const [f0, f1] = [P(a, 1, E[0]), P(escalera0, 1, E[0])];
+        g.moveTo(f0[0], f0[1]).lineTo(f1[0], f1[1]).stroke({ width: 1.5, color: 0xb9a6f0, alpha: 0.28 });
+      }
+      // Escalera: tabicas (miran hacia el inicio) y huellas
+      for (let i = 0; i < 3; i++) {
+        const xr = R[i];
+        if (fuga > xr) {
+          g.poly(quad([P(xr, 0, E[i]), P(xr, 1, E[i]), P(xr, 1, E[i + 1]), P(xr, 0, E[i + 1])])).fill(i % 2 ? 0x34325a : 0x3b3964);
+          for (const d of [0.3, 0.62]) {
+            const [p, q] = [P(xr, d, E[i]), P(xr, d, E[i + 1])];
+            g.moveTo(p[0], p[1]).lineTo(q[0], q[1]).stroke({ width: 1, color: 0x000000, alpha: 0.4 });
+          }
+        }
+        const [p, q] = [P(xr, 0, E[i]), P(xr, 1, E[i])];
+        g.moveTo(p[0], p[1]).lineTo(q[0], q[1]).stroke({ width: 1.4, color: 0xe0cfff, alpha: 0.35 });
+        if (i < 2) {
+          const xb = R[i + 1];
+          g.poly(quad([P(xr, 0, E[i + 1]), P(xb, 0, E[i + 1]), P(xb, 1, E[i + 1]), P(xr, 1, E[i + 1])])).fill(i % 2 ? 0x1c1c36 : 0x20203c);
+          for (const d of [0.25, 0.55, 0.82]) {
+            const [m, n] = [P(xr, d, E[i + 1]), P(xb, d, E[i + 1])];
+            g.moveTo(m[0], m[1]).lineTo(n[0], n[1]).stroke({ width: 1, color: 0x000000, alpha: 0.3 });
+          }
+        }
+      }
+      // Mechones de hierba que asoman entre los peldaños y al pie de la escalera
+      for (const m of mechones) {
+        const [bx, by] = P(R[m.i] + 2, m.d, E[m.i + 1]);
+        const k = 1 - m.d * FUGA;
+        g.poly([bx - 3 * k, by, bx - 1 * k, by - m.alto * k, bx, by - 1, bx + 1.5 * k, by - m.alto * 0.8 * k, bx + 3 * k, by]).fill({ color: 0x3f8a64, alpha: 0.75 });
+      }
+      // Losas sueltas sobre el césped
+      for (const l of losasSueltas) {
+        const pts: number[] = [];
+        for (let j = 0; j < 7; j++) {
+          const a = l.giro + (j / 7) * Math.PI * 2;
+          const r = 0.75 + ((j * 37 + l.k * 11) % 10) / 30;
+          const [px, py] = P(l.x + Math.cos(a) * l.rx * r, l.d + Math.sin(a) * l.rd * r);
+          pts.push(px, py);
+        }
+        g.poly(pts).fill(0x2f2f4e).stroke({ width: 1.2, color: 0x0a0a16, alpha: 0.75 });
+        const [cx, cy] = P(l.x - l.rx * 0.3, l.d + l.rd * 0.4);
+        g.ellipse(cx, cy, l.rx * 0.35 * (1 - l.d * FUGA), 1.2).fill({ color: 0xc9b0ff, alpha: 0.12 });
+        const [hx, hy] = P(l.x + l.rx * 0.8, l.d - l.rd * 0.6);
+        g.ellipse(hx, hy, 4, 1.5).fill({ color: 0x3f8a64, alpha: 0.6 });
+      }
+    };
+  }
+
+  /** Rocas pequeñas esparcidas por el valle (sobre el césped). */
+  function dibujarRocas(c: Container, desde: number, x1: number) {
     // Rocas pequeñas esparcidas por el valle
     const azar = semilla(77);
     const rocas = new Graphics();
@@ -560,6 +626,7 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     }
     c.addChild(rocas);
   }
+
 
   /** Restos del templo tras el Altar: columnas rotas y un arco caído, en silueta. */
   function dibujarRuinas(c: Container, cx: number) {
