@@ -246,13 +246,6 @@ export function BotonVolverEsquina({ onClick, texto = "Menú", etiqueta = "Volve
   );
 }
 
-/**
- * En el Altar, el pilar del templo ocupa el borde derecho (clamp(44px, 9vw, 120px), con
- * su capitel algo más ancho). Cuando la pantalla es angosta, el contenido se aparta de él
- * hacia la izquierda (su margen ya cubre una parte); en pantallas anchas no hace falta.
- */
-const HOLGURA_PILAR = "max(0px, calc(clamp(44px, 9vw, 120px) * 1.1 - 12px - (100vw - 48rem) / 2))";
-
 /** Fondo de las pantallas de cuenta, con el contenido centrado en una columna (`ancho`: más espacio, p. ej. para dos columnas). */
 export function FondoCuenta({
   children,
@@ -289,7 +282,7 @@ export function FondoCuenta({
       )}
       <Vineta unidos={unido ? [unido] : []} />
       {fijo ? (
-        <div className="absolute inset-0 overflow-hidden" style={valle && escena === "altar" ? { paddingRight: HOLGURA_PILAR } : undefined}>
+        <div className="absolute inset-0 overflow-hidden">
           <div className={`relative mx-auto flex h-full w-full ${ancho ? "max-w-3xl" : "max-w-md"} flex-col items-center px-5 pb-4 pt-16 sm:pb-6 sm:pt-20 bajita:pb-3 bajita:pt-14`}>{children}</div>
         </div>
       ) : (
