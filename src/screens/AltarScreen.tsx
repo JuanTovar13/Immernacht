@@ -145,8 +145,9 @@ export function ContenidoAltar({ activo, conVolver = false }: { activo: boolean;
           </div>
         </div>
 
-        {/* Abajo (o a la derecha): ofrendar, la piedad y las ventanas de colección y reglas. */}
-        <div className="flex w-full shrink-0 flex-col gap-3 sm:gap-4 bajita:flex-1 bajita:justify-center">
+        {/* Abajo (o a la derecha): ofrendar, la piedad y las ventanas de colección y reglas.
+            Por encima del pilar del templo (z-30): en pantallas angostas lo cruzan. */}
+        <div className="relative z-40 flex w-full shrink-0 flex-col gap-3 sm:gap-4 bajita:flex-1 bajita:justify-center">
           <div className="flex w-full shrink-0 gap-3">
             {([1, 10] as const).map((n) => {
               const precio = n === 10 ? PRECIO_DIEZ : PRECIO_OFRENDA;
