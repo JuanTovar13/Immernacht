@@ -331,16 +331,18 @@ function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: b
         );
       })}
 
-      {/* Razas a la izquierda; a la derecha, el botón de listo (debajo en pantallas angostas) */}
-      <div className="flex w-full flex-col items-center gap-5 sm:flex-row sm:items-stretch sm:justify-center">
-        <div className="grid w-full max-w-lg grid-cols-2 gap-3">
-          {ORDEN_RAZAS.map((r) => {
+      {/* Razas con el botón de listo en el centro; a la derecha, quién está en la sala (debajo en pantallas angostas). */}
+      <div className="flex w-full flex-col items-center gap-5 md:flex-row md:items-start md:justify-center">
+        <div className="flex w-full max-w-lg flex-col items-center gap-3">
+        <div className="relative grid w-full grid-cols-2 gap-3">
+          {ORDEN_RAZAS.map((r, i) => {
             const a = sala.asientos[r];
             const ocupante = a.tipo === "humano" ? a.jugadorId : null;
             return (
               <AsientoCard
                 key={r}
                 raza={r}
+                izquierda={i % 2 === 0}
                 asiento={a}
                 mio={ocupante === jugadorId}
                 nombre={ocupante ? nombreDe(ocupante) : ""}
@@ -373,14 +375,8 @@ function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: b
               />
             );
           })}
-        </div>
 
-        <div className="flex w-full max-w-xs flex-col items-stretch justify-center gap-3 sm:w-52">
-          {!tengoRaza && (
-            <p className="rounded-md border border-white/10 bg-black/30 px-3 py-2 text-center text-[11px] leading-relaxed text-[color:var(--color-parchment-dim)]">
-              Sin raza verás la partida como espectador. Para jugar, elige una raza libre o pide su lugar a un jugador.
-            </p>
-          )}
+          {/* Listo: en el centro de las cuatro razas, a la vista al llegar. */}
           <motion.button
             onClick={() => {
               audioManager.playSfxBoton();
@@ -388,45 +384,47 @@ function SalaDeEspera({ sala, reconectando }: { sala: VistaSala; reconectando: b
             }}
             disabled={!tengoRaza}
             aria-pressed={estoyListo}
-            className="rounded-md border-2 px-6 py-4 font-display text-lg tracking-[0.12em] transition-colors disabled:opacity-40"
+            className="absolute left-1/2 top-1/2 z-20 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-2 font-display tracking-[0.1em] transition-colors disabled:opacity-60 sm:h-28 sm:w-28"
             style={{
-              borderColor: estoyListo ? "#34d399" : "rgba(255,255,255,0.25)",
-              color: estoyListo ? "#d1fae5" : "var(--color-parchment-dim)",
-              background: estoyListo ? "linear-gradient(180deg, rgba(16,185,129,0.35), rgba(6,78,59,0.35))" : "rgba(0,0,0,0.3)",
-              boxShadow: estoyListo ? "0 0 24px rgba(52,211,153,0.45)" : "none",
+              borderColor: estoyListo ? "#34d399" : "color-mix(in srgb, var(--color-eclipse-gold) 80%, transparent)",
+              color: estoyListo ? "#d1fae5" : "var(--color-eclipse-gold)",
+              background: estoyListo
+                ? "radial-gradient(circle at 50% 45%, rgba(16,185,129,0.55) 0%, rgba(6,78,59,0.9) 70%, #04140f 100%)"
+                : "radial-gradient(circle at 50% 45%, #2a1f45 0%, #120d22 62%, #08060f 100%)",
+              boxShadow: estoyListo
+                ? "0 0 0 4px rgba(8,6,15,0.9), 0 0 26px rgba(52,211,153,0.55)"
+                : "0 0 0 4px rgba(8,6,15,0.9), 0 0 22px rgba(232,196,104,0.35), inset 0 0 18px rgba(232,196,104,0.18)",
             }}
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            whileHover={tengoRaza ? { scale: 1.05 } : undefined}
             whileTap={{ scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 320, damping: 20 }}
+            title={tengoRaza ? undefined : "Elige una raza para jugar"}
           >
-            {estoyListo ? "✓ LISTO" : "NO LISTO"}
-          </motion.button>
-          <div className="flex items-center justify-center gap-3">
-            <p className="text-center text-sm text-[color:var(--color-parchment-dim)]">
+            <span className="text-sm leading-tight sm:text-base">{estoyListo ? "✓ Listo" : "Listo"}</span>
+            <span className="mt-0.5 font-sans text-[10px] tracking-normal opacity-80">
               {listosConectados}/{conectados.length} listos
-            </p>
-          </div>
-          {enEspera && (
-            <p className="text-center text-xs text-emerald-200">
-              La partida empieza en <span className="font-display text-base">{cuenta}</span> s
-            </p>
-          )}
-          {soyAnfitrion && (
-            <motion.button
-              onClick={() => {
-                audioManager.playSfxBoton();
-                enviar({ t: "empezar" });
-              }}
-              disabled={!puedeEmpezar}
-              className={BOTON_PRINCIPAL}
-              style={ESTILO_PRINCIPAL}
-              whileTap={{ scale: 0.95 }}
-            >
-              Abrir el Portal
-            </motion.button>
-          )}
+            </span>
+          </motion.button>
+        </div>
+
+        {!tengoRaza && (
+          <p className="max-w-md rounded-md border border-white/10 bg-black/30 px-3 py-2 text-center text-[11px] leading-relaxed text-[color:var(--color-parchment-dim)]">
+            Sin raza verás la partida como espectador. Para jugar, elige una raza libre o pide su lugar a un jugador.
+          </p>
+        )}
+        {enEspera && (
+          <p className="text-center text-xs text-emerald-200">
+            La partida empieza en <span className="font-display text-base">{cuenta}</span> s
+          </p>
+        )}
+        </div>
+
+        <div className="w-full max-w-lg md:w-64 md:shrink-0">
+          <ListaJugadores sala={sala} yo={jugadorId} soyAnfitrion={soyAnfitrion} razaDe={razaDe} onSacar={(id) => enviar({ t: "expulsar", jugadorId: id })} />
         </div>
       </div>
-
-      <ListaJugadores sala={sala} yo={jugadorId} soyAnfitrion={soyAnfitrion} razaDe={razaDe} onSacar={(id) => enviar({ t: "expulsar", jugadorId: id })} />
 
       <AnimatePresence>
         {cuenta !== null && cuenta > 0 && cuenta <= SEGUNDOS_CUENTA && (
@@ -504,7 +502,7 @@ function ListaJugadores({
 }) {
   const [confirmar, setConfirmar] = useState<string | null>(null);
   return (
-    <div className="w-full max-w-lg">
+    <div className="w-full">
       <p className="mb-1.5 text-center text-[11px] uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
         En la sala ({sala.jugadores.length}/{MAX_SALA})
       </p>
@@ -576,6 +574,7 @@ function ListaJugadores({
 
 function AsientoCard({
   raza,
+  izquierda,
   asiento,
   mio,
   nombre,
@@ -596,6 +595,8 @@ function AsientoCard({
   onHabilidad,
 }: {
   raza: RazaId;
+  /** Tarjeta de la columna izquierda: sus controles van a la izquierda, para dejar libre el centro (el botón de listo). */
+  izquierda: boolean;
   asiento: Asiento;
   mio: boolean;
   nombre: string;
@@ -650,7 +651,7 @@ function AsientoCard({
     >
       {listo && (
         <motion.span
-          className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold text-white"
+          className={`absolute top-2 flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold text-white ${izquierda ? "left-2" : "right-2"}`}
           style={{ background: "#10b981", boxShadow: "0 0 10px rgba(16,185,129,0.8)" }}
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
@@ -674,7 +675,7 @@ function AsientoCard({
       </span>
       <GloboEmote jugadorId={ocupante} tam={44} color={COLOR_TABLERO[raza].claro} nombre={nombre} className="absolute left-1/2 top-0" />
       {/* Mis emotes, en mi propia tarjeta. */}
-      {mio && asiento.tipo === "humano" && <BotonEmotes className="absolute left-2 top-2 z-20 h-8 w-8 rounded-full" />}
+      {mio && asiento.tipo === "humano" && <BotonEmotes className={`absolute bottom-2 z-20 h-8 w-8 rounded-full ${izquierda ? "left-2" : "right-2"}`} />}
       <span className="pointer-events-none inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/15 px-3 py-0.5 text-[11px] text-[color:var(--color-parchment-dim)]">
         {perfil && asiento.tipo === "humano" ? <Avatar foto={perfil.foto} icono={perfil.icono} marco={perfil.marco} nombre={nombre} tam={18} /> : iconoEtiqueta}
         <span className="truncate">{etiqueta}</span>
@@ -701,7 +702,7 @@ function AsientoCard({
         </span>
       )}
       {soyAnfitrion && (asiento.tipo === "libre" || asiento.tipo === "ia") && (
-        <InterruptorBot raza={raza} activo={asiento.tipo === "ia"} onCambiar={(bot) => onAsiento(bot ? "ia" : "libre")} />
+        <InterruptorBot raza={raza} activo={asiento.tipo === "ia"} onCambiar={(bot) => onAsiento(bot ? "ia" : "libre")} izquierda={izquierda} />
       )}
       {soyAnfitrion && asiento.tipo === "libre" && (
         <button onClick={conSonido(() => onAsiento("nadie"))} className={ENLACE_ASIENTO}>
@@ -753,7 +754,7 @@ function Fondo({ children, esquina, ancho = false }: { children: ReactNode; esqu
       <StarField count={40} />
       <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 140px 40px rgba(0,0,0,0.75)" }} />
       <div className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-none">
-        <div className={`relative mx-auto flex min-h-full w-full ${ancho ? "max-w-3xl" : "max-w-lg"} flex-col items-center justify-center px-5 pb-10 pt-16`}>{children}</div>
+        <div className={`relative mx-auto flex min-h-full w-full ${ancho ? "max-w-4xl" : "max-w-lg"} flex-col items-center justify-center px-5 pb-10 pt-16`}>{children}</div>
       </div>
       {esquina}
     </div>
