@@ -7,7 +7,7 @@
  * Todo se dibuja en unidades de un cuadro de 200×200 centrado (radio 100, como el dibujo SVG
  * de antes) y se escala al tamaño del hueco.
  */
-import { Application, Container, Graphics, GraphicsPath, Sprite, Texture } from "pixi.js";
+import { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { texturaBrillo } from "./texturas";
 
 export interface Portal {
@@ -49,18 +49,6 @@ function texturaEspiral(brazos: number, torsion: number, tam = 256): Texture {
   g.putImageData(img, 0, 0);
   return Texture.from(c);
 }
-
-/** Runas del anillo (las mismas del dibujo SVG), en el cuadro de 200×200. */
-export const RUNAS_PORTAL = [
-  "M100 8 L100 20 M95 11 L105 17",
-  "M95 9 L100 19 L105 9",
-  "M96 9 L104 9 L96 19 L104 19",
-  "M100 8 L100 20 M100 12 L105 9 M100 12 L95 9",
-  "M95 9 L105 19 M105 9 L95 19",
-  "M100 8 L95 14 L100 20 L105 14 Z",
-  "M96 8 L96 20 M96 14 L104 9 M96 14 L104 19",
-  "M95 19 L100 8 L105 19 M97 15 L103 15",
-];
 
 export async function crearPortal(contenedor: HTMLElement, lado: number): Promise<Portal> {
   const app = new Application();
@@ -119,12 +107,12 @@ export async function crearPortal(contenedor: HTMLElement, lado: number): Promis
   raiz.addChild(fondoRemolino);
   const remolinoA = new Sprite(espiralA);
   remolinoA.anchor.set(0.5);
-  remolinoA.width = remolinoA.height = 140;
+  remolinoA.width = remolinoA.height = 170;
   remolinoA.tint = 0x9a6ae0;
   remolinoA.blendMode = "add";
   const remolinoB = new Sprite(espiralB);
   remolinoB.anchor.set(0.5);
-  remolinoB.width = remolinoB.height = 132;
+  remolinoB.width = remolinoB.height = 160;
   remolinoB.tint = ORO;
   remolinoB.alpha = 0.45;
   remolinoB.blendMode = "add";
@@ -137,59 +125,46 @@ export async function crearPortal(contenedor: HTMLElement, lado: number): Promis
     return { s, a: Math.random() * Math.PI * 2, r: 30 + Math.random() * 75, tam: 3 + Math.random() * 5 };
   });
 
-  // ── Eclipse del centro ──
-  const corona = brilloEn(ORO, 95);
-  corona.alpha = 0.7;
-  const eclipse = new Graphics();
-  eclipse.circle(0, 0, 24).fill(0x05070f);
-  eclipse.circle(-4, -5, 17).fill({ color: 0x1c2140, alpha: 0.55 });
-  eclipse.circle(0, 0, 24).stroke({ width: 1.6, color: ORO, alpha: 0.85 });
-  // Media luna de luz que se desliza por el borde del eclipse.
-  const luna = new Graphics().arc(0, 0, 25.5, -1.2, 1.2).stroke({ width: 2.4, color: 0xffe6a8 });
-  luna.blendMode = "add";
-  raiz.addChild(corona, eclipse, luna);
+  // ── Centro: una ventana al espacio, con estrellas y nebulosa que giran despacio ──
+  const R_CENTRO = 46;
+  const borde = brilloEn(0x9a6ae0, R_CENTRO * 2.9);
+  borde.alpha = 0.6;
+  raiz.addChild(borde);
+  const espacio = new Container();
+  const fondoEspacio = new Graphics().circle(0, 0, R_CENTRO).fill(0x03040c);
+  espacio.addChild(fondoEspacio);
+  const cielo = new Container();
+  espacio.addChild(cielo);
+  for (const [x, y, tam, tint, a] of [
+    [-14, -10, 70, 0x5a3a9a, 0.55],
+    [16, 14, 60, 0x2a4a8a, 0.5],
+    [4, -22, 34, 0xb27fe8, 0.3],
+  ] as const) {
+    const n = brilloEn(tint, tam, x, y);
+    n.alpha = a;
+    cielo.addChild(n);
+  }
+  const estrellas = Array.from({ length: 70 }, () => {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * R_CENTRO;
+    const grande = Math.random() < 0.08;
+    const e = brilloEn(Math.random() < 0.25 ? 0xcfe0ff : 0xfff3dc, grande ? 6 : 1.6 + Math.random() * 2.2, Math.cos(a) * r, Math.sin(a) * r);
+    cielo.addChild(e);
+    return { e, base: grande ? 1 : 0.5 + Math.random() * 0.5, fase: Math.random() * 10, vel: 1 + Math.random() * 2 };
+  });
+  // Sombra hacia el borde: da la sensación de mirar a través de un agujero.
+  const vineta = new Graphics();
+  for (let k = 0; k < 8; k++) vineta.circle(0, 0, R_CENTRO - k * 1.6).stroke({ width: 1.8, color: 0x000000, alpha: 0.32 - k * 0.035 });
+  espacio.addChild(vineta);
+  const mascara = new Graphics().circle(0, 0, R_CENTRO).fill(0xffffff);
+  espacio.addChild(mascara);
+  espacio.mask = mascara;
+  raiz.addChild(espacio);
 
   // ── Relámpagos (solo al ofrendar o con el Portal agitado) ──
   const rayos = new Graphics();
   rayos.blendMode = "add";
   raiz.addChild(rayos);
-
-  // ── Anillo de runas ──
-  const anillo = new Container();
-  raiz.addChild(anillo);
-  const aros = new Graphics();
-  aros.circle(0, 0, 96).stroke({ width: 0.9, color: ORO, alpha: 0.45 });
-  for (let i = 0; i < 56; i++) {
-    const a = (i / 56) * Math.PI * 2;
-    aros.circle(Math.cos(a) * 84, Math.sin(a) * 84, 0.7).fill({ color: VIOLETA, alpha: 0.6 });
-  }
-  anillo.addChild(aros);
-  const runas = RUNAS_PORTAL.map((d, i) => {
-    const c = new Container();
-    c.rotation = (i / RUNAS_PORTAL.length) * Math.PI * 2;
-    const g = new Graphics().path(new GraphicsPath(d)).stroke({ width: 1.3, color: ORO, cap: "round", join: "round" });
-    g.position.set(-100, -100);
-    const luz = brilloEn(ORO, 26, 0, -86);
-    c.addChild(luz, g);
-    anillo.addChild(c);
-    return { g, luz };
-  });
-
-  // ── Esquirlas en órbita ──
-  const orbita = new Container();
-  raiz.addChild(orbita);
-  const esquirlas = [0, 1, 2].map((i) => {
-    const c = new Container();
-    const a = (i / 3) * Math.PI * 2;
-    c.position.set(Math.cos(a) * 88, Math.sin(a) * 88);
-    c.rotation = a + Math.PI / 2;
-    const luz = brilloEn(VIOLETA, 34);
-    const joya = new Graphics().poly([0, -9, 5, -2, 0, 9, -5, -2]).fill(0xe3ccff);
-    joya.poly([0, -9, 5, -2, 0, -1]).fill({ color: 0xffffff, alpha: 0.7 });
-    c.addChild(luz, joya);
-    orbita.addChild(c);
-    return { c, luz, joya };
-  });
 
   // ── Animación ──
   let t = 0;
@@ -214,7 +189,7 @@ export async function crearPortal(contenedor: HTMLElement, lado: number): Promis
       const puntos: number[] = [];
       const pasos = 7;
       for (let j = 0; j <= pasos; j++) {
-        const r = 26 + ((92 - 26) * j) / pasos;
+        const r = R_CENTRO + ((96 - R_CENTRO) * j) / pasos;
         const desvio = j === 0 || j === pasos ? 0 : (Math.random() - 0.5) * 0.35;
         puntos.push(Math.cos(a + desvio) * r, Math.sin(a + desvio) * r);
       }
@@ -239,37 +214,23 @@ export async function crearPortal(contenedor: HTMLElement, lado: number): Promis
     halo.tint = mezclar(VIOLETA, ORO, oro * 0.7);
     halo.alpha = 0.4 + 0.12 * latido + 0.35 * fuerza;
     halo.width = halo.height = 270 * (1 + 0.06 * latido + 0.15 * fuerza);
-    corona.alpha = 0.55 + 0.25 * latido + 0.3 * fuerza;
-    luna.rotation = t * 0.5 * ritmo;
+    borde.alpha = 0.45 + 0.2 * latido + 0.3 * fuerza;
+    borde.tint = mezclar(0x9a6ae0, ORO, oro * 0.7);
+    cielo.rotation += dt * 0.03 * ritmo;
+    for (const e of estrellas) e.e.alpha = e.base * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * e.vel + e.fase)));
 
     for (const p of polvo) {
       p.r -= dt * (10 + 40 * fuerza) * (60 / (p.r + 20));
       p.a += dt * (0.6 + 2.5 * fuerza) * (90 / (p.r + 25));
-      if (p.r < 24) {
+      if (p.r < R_CENTRO) {
         p.r = 95 + Math.random() * 15;
         p.a = Math.random() * Math.PI * 2;
       }
       p.s.position.set(Math.cos(p.a) * p.r, Math.sin(p.a) * p.r);
-      const k = Math.min(1, (p.r - 24) / 20) * Math.min(1, (110 - p.r) / 20);
+      const k = Math.min(1, (p.r - R_CENTRO) / 16) * Math.min(1, (110 - p.r) / 20);
       p.s.alpha = k * (0.55 + 0.4 * fuerza);
       p.s.width = p.s.height = p.tam * (0.6 + 0.4 * (p.r / 100));
     }
-
-    anillo.rotation -= dt * 0.08 * ritmo;
-    runas.forEach((r, i) => {
-      // Una ola de luz recorre las runas, más rápida al ofrendar.
-      const ola = Math.pow(0.5 + 0.5 * Math.sin(t * (1.2 + 3 * fuerza) - i * 0.8), 4);
-      r.luz.alpha = 0.15 + 0.85 * ola;
-      r.g.alpha = 0.6 + 0.4 * ola;
-    });
-
-    orbita.rotation += dt * 0.32 * ritmo;
-    esquirlas.forEach((e, i) => {
-      const u = t * 2 + i * 2.1;
-      e.joya.y = Math.sin(u) * 2;
-      e.luz.alpha = 0.55 + 0.35 * Math.sin(u * 1.3);
-      e.luz.tint = mezclar(VIOLETA, ORO, oro);
-    });
 
     if (vidaRayo > 0) {
       vidaRayo -= dt;

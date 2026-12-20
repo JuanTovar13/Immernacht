@@ -12,6 +12,7 @@ import { ContenidoLogros } from "../screens/LogrosScreen";
 import { ContenidoAltar } from "../screens/AltarScreen";
 import { PanoramaValle, soportaWebGL } from "./PanoramaValle";
 import { PanoramaActivo } from "../escena/contexto";
+import { PilarTemplo } from "./PilarTemplo";
 
 /** Parte del ancho (o velocidad, px/s) que hay que arrastrar para cambiar de panel. */
 const UMBRAL = 0.22;
@@ -109,6 +110,7 @@ export function DeslizadorMenu({ children }: { children: ReactNode }) {
             <FondoCuenta ancho fijo escena="altar" unido="derecha">
               <ContenidoAltar activo={lado === -1} />
             </FondoCuenta>
+            {!sinValle && ancho > 0 && <PilarTemplo desdeMenu={desdeMenu} ancho={ancho} />}
             <FlechaVolver lado="derecha" opacidad={opacidadVolverAltar} onClick={() => ir(0)} />
           </>,
         )}

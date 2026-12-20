@@ -190,7 +190,6 @@ function TarjetaLogro({
             <span className="shrink-0 text-[10px] tabular-nums text-[color:var(--color-parchment-dim)]">
               {l.record && !ganado ? "Mejor: " : ""}
               {barra.valor} / {barra.hasta}
-              {l.unidad ? ` ${l.unidad}` : ""}
             </span>
           </div>
         )}

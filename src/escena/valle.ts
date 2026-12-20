@@ -189,8 +189,9 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   /** El Altar está sobre una plataforma de piedra; una escalera baja de ella al césped. */
   const escalon = Math.max(5, altoEscena * 0.022);
   const arribaPlataforma = arribaSuelo - escalon * 3;
-  const escalera0 = -W * 0.16;
-  const escalera1 = -W * 0.04;
+  // La escalera queda en el borde izquierdo del inicio, tras el brasero; desde el Altar la tapa la columna.
+  const escalera0 = 0;
+  const escalera1 = W * 0.17;
 
   // ── Cielo ────────────────────────────────────────────────────────────────────────────
   const fCielo = 0.5;
@@ -336,17 +337,34 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   const domoX = W / 2 + W * fMedio;
   const domoY = arribaEscena + altoEscena * 0.47;
   const domo = new Graphics();
-  domo.rect(domoX - W * 0.07, domoY, W * 0.14, altoEscena * 0.2).fill(0x181d38);
-  domo.ellipse(domoX, domoY, W * 0.07, altoEscena * 0.075).fill(0x181d38);
-  domo.rect(domoX - 2, domoY - altoEscena * 0.07, 4, altoEscena * 0.07).fill({ color: 0x8fb8e8, alpha: 0.75 });
+  const rDomo = W * 0.07;
+  const altoTambor = altoEscena * 0.2;
+  const hDomo = altoEscena * 0.085;
+  // Tambor de piedra con hiladas
+  domo.rect(domoX - rDomo, domoY, rDomo * 2, altoTambor).fill(0x1a2040);
+  domo.rect(domoX + rDomo * 0.2, domoY, rDomo * 0.8, altoTambor).fill({ color: 0x0b0e20, alpha: 0.6 });
+  for (let k = 1; k < 5; k++) domo.rect(domoX - rDomo, domoY + (altoTambor * k) / 5, rDomo * 2, 1).fill({ color: 0x000000, alpha: 0.35 });
+  for (let k = 0; k < 3; k++) domo.roundRect(domoX - rDomo * 0.75 + k * rDomo * 0.55, domoY + altoTambor * 0.3, rDomo * 0.18, altoTambor * 0.35, 3).fill({ color: 0x8fb8e8, alpha: 0.16 + (k === 1 ? 0.1 : 0) });
+  domo.rect(domoX - rDomo * 1.06, domoY - 2, rDomo * 2.12, 4).fill(0x252c52);
+  domo.rect(domoX - rDomo * 1.06, domoY - 2, rDomo * 2.12, 1).fill({ color: 0xb9c6f0, alpha: 0.3 });
+  // Cúpula con nervios
+  domo.ellipse(domoX, domoY - 1, rDomo, hDomo).fill(0x1c2346);
+  domo.ellipse(domoX + rDomo * 0.25, domoY - 1, rDomo * 0.75, hDomo * 0.95).fill({ color: 0x0b0e20, alpha: 0.45 });
+  for (const k of [-0.6, -0.3, 0.3, 0.6]) {
+    domo.moveTo(domoX + rDomo * k, domoY - 1).quadraticCurveTo(domoX + rDomo * k * 0.6, domoY - hDomo * 0.9, domoX, domoY - hDomo).stroke({ width: 1, color: 0xb9c6f0, alpha: 0.14 });
+  }
+  // Rendija abierta, con el telescopio asomando
+  domo.poly([domoX - 3, domoY - 1, domoX + 3, domoY - 1, domoX + 2, domoY - hDomo + 1, domoX - 2, domoY - hDomo + 1]).fill(0x05070f);
+  domo.poly([domoX - 1, domoY - hDomo * 0.35, domoX + 5, domoY - hDomo * 1.05, domoX + 7, domoY - hDomo * 0.95, domoX + 1.6, domoY - hDomo * 0.25]).fill(0x3a4470);
+  domo.circle(domoX + 6, domoY - hDomo, 1.6).fill(0xcfe0ff);
   medio.addChild(domo);
   const rendija = new Sprite(tex.brillo);
   rendija.anchor.set(0.5);
   rendija.tint = 0x8fb8e8;
   rendija.blendMode = "add";
-  rendija.position.set(domoX, domoY - altoEscena * 0.035);
-  rendija.width = 34;
-  rendija.height = 46;
+  rendija.position.set(domoX + 6, domoY - hDomo);
+  rendija.width = 16;
+  rendija.height = 16;
   medio.addChild(rendija);
 
   // ── Bruma baja y luciérnagas ─────────────────────────────────────────────────────────
@@ -398,7 +416,7 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
   const borde = ancha ? 84 : 52;
   const escalaPieza = ancha ? 2 : 1.65;
   const guardianes = [
-    ...[-W + borde, escalera0 - borde * 0.7].map((gx, i) => crearGuardian("altar", gx, arribaPlataforma + 2, escalaPieza, i, tex)),
+    ...[-W + borde, -W * 0.24].map((gx, i) => crearGuardian("altar", gx, arribaPlataforma + 2, escalaPieza, i, tex)),
     ...[W + borde, 2 * W - borde].map((gx, i) => crearGuardian("boveda", gx, arribaSuelo + 2, escalaPieza, i, tex)),
   ];
   for (const g of guardianes) suelo.addChild(g.vista);
@@ -409,11 +427,6 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     suelo.addChild(b.vista);
     return b;
   });
-
-  // ── Columna del templo, en primer plano: tapa la escalera desde el Altar y se aparta al deslizar ──
-  const fColumna = 1.5;
-  const columna = capa(fColumna);
-  dibujarColumna(columna, W * 0.93 - W * fColumna, Math.max(42, W * 0.1));
 
   let camara = 0;
   return {
@@ -442,7 +455,7 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
         r.s.rotation = r.angulo + Math.sin(t * 0.15 + r.fase) * 0.04;
         r.s.alpha = r.base * (0.6 + 0.4 * Math.sin(t * 0.4 + r.fase));
       }
-      rendija.alpha = 0.6 + 0.3 * Math.sin(t * 1.3);
+      rendija.alpha = 0.35 + 0.25 * Math.sin(t * 1.3);
       brumaAlta(t);
       brumaBaja(t);
       for (const l of luciernagas) {
@@ -485,15 +498,27 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     for (let lx = Math.floor(x0 / 58) * 58; lx < escalera0; lx += 58) g.rect(lx, arribaPlataforma, 1.5, H - arribaPlataforma).fill({ color: 0x000000, alpha: 0.45 });
     for (let ly = arribaPlataforma + 14; ly < H; ly += 16) g.rect(x0, ly, escalera0 - x0, 1).fill({ color: 0x000000, alpha: 0.35 });
     g.rect(x0, arribaPlataforma, escalera0 - x0, 1.5).fill({ color: 0xb9a6f0, alpha: 0.28 });
-    // Escalera: tres peldaños que bajan hacia el Santuario
+    // Escalera: tres peldaños que bajan hacia el Santuario, con huella clara y tabica en sombra
     const paso = (escalera1 - escalera0) / 3;
+    const azarE = semilla(91);
     for (let i = 0; i < 3; i++) {
       const ex = escalera0 + paso * i;
       const ey = arribaPlataforma + escalon * (i + 1);
-      g.rect(ex, ey, escalera1 - ex + paso * 0.4, H - ey).fill(i % 2 ? 0x17182e : 0x1a1b33);
-      g.rect(ex, ey, escalera1 - ex + paso * 0.4, 1.2).fill({ color: 0xb9a6f0, alpha: 0.22 });
-      g.rect(ex, ey - escalon, 1.5, escalon).fill({ color: 0x000000, alpha: 0.5 });
+      const w = escalera1 - ex + paso * 0.4;
+      g.rect(ex, ey, w, H - ey).fill(i % 2 ? 0x1f1f3a : 0x252541);
+      g.rect(ex, ey, w, Math.max(2, escalon * 0.25)).fill({ color: 0x2c2b4a, alpha: 0.9 });
+      g.rect(ex, ey, w, 1.4).fill({ color: 0xe0cfff, alpha: 0.4 });
+      g.rect(ex - 0.5, ey - escalon, 2, escalon).fill({ color: 0x000000, alpha: 0.55 });
+      // juntas entre bloques y desconchones
+      for (let jx = ex + 26 + azarE() * 20; jx < ex + w; jx += 34 + azarE() * 24) g.rect(jx, ey + escalon * 0.3, 1, escalon * 0.7).fill({ color: 0x000000, alpha: 0.4 });
+      g.poly([ex + w * 0.3, ey, ex + w * 0.3 + 6, ey, ex + w * 0.3 + 3, ey + 2.5]).fill({ color: 0x0b0b18, alpha: 0.8 });
+      g.ellipse(ex + 4, ey + 1, 6, 1.6).fill({ color: 0x3f7a5e, alpha: 0.55 });
     }
+    // Pretil de piedra a un lado de la escalera
+    g.poly([escalera0, arribaPlataforma - escalon * 1.6, escalera0 + paso * 0.5, arribaPlataforma - escalon * 1.6, escalera1, arribaSuelo - escalon * 1.2, escalera1, arribaSuelo + 2, escalera0, arribaPlataforma]).fill({ color: 0x0f1022, alpha: 0.85 });
+    g.moveTo(escalera0, arribaPlataforma - escalon * 1.6).lineTo(escalera0 + paso * 0.5, arribaPlataforma - escalon * 1.6).lineTo(escalera1, arribaSuelo - escalon * 1.2).stroke({ width: 1.2, color: 0xc9b0ff, alpha: 0.25 });
+    g.rect(escalera1 - 4, arribaSuelo - escalon * 2.2, 8, escalon * 2.2 + 2).fill(0x1d1c36);
+    g.rect(escalera1 - 5, arribaSuelo - escalon * 2.4, 10, 3).fill(0x2c2b4a);
     c.addChild(g);
 
     // Césped: tierra oscura con el borde de hierba irregular, teñido según la región
@@ -605,6 +630,8 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
       g.rect(x - R1 * 1.35, piso - escalon, R1 * 2.7, escalon).fill(sombra);
       g.rect(x - R1 * 1.15, piso - escalon * 2, R1 * 2.3, 1.2).fill({ color: filo, alpha: 0.3 });
       g.rect(x - R1 * 1.35, piso - escalon, R1 * 2.7, 1.2).fill({ color: filo, alpha: 0.2 });
+      // Canto iluminado del pedestal y una placa de bronce con runa
+      g.moveTo(x - w0, arriba).lineTo(x - w1, piso - escalon * 2).stroke({ width: 1, color: filo, alpha: 0.25 });
       // Hilada de bloques en el pedestal
       for (let k = 1; k < 4; k++) {
         const yy = arriba + ((piso - escalon * 2 - arriba) * k) / 4;
@@ -629,6 +656,23 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
       // Luz desde arriba a la izquierda (la luna y el Portal)
       const luz = Math.max(0, Math.cos((a0 + a1) / 2 + Math.PI * 0.75));
       g.poly(pts).fill(mezcla(sombra, 0x34314f, 0.35 + 0.65 * luz));
+      // Bisel interior claro y runa tallada en cada dovela
+      const am = (a0 + a1) / 2;
+      const rb = R0 + (R1 - R0) * 0.18;
+      g.moveTo(x + Math.cos(a0) * rb, y + Math.sin(a0) * rb).arc(x, y, rb, a0, a1).stroke({ width: 1, color: 0xd9c6ff, alpha: 0.08 + 0.22 * luz });
+      g.moveTo(x + Math.cos(a0) * (R1 - 1), y + Math.sin(a0) * (R1 - 1)).arc(x, y, R1 - 1, a0, a1).stroke({ width: 1.2, color: 0x000000, alpha: 0.35 });
+      const rx = x + Math.cos(am) * (R0 + R1) / 2;
+      const ry = y + Math.sin(am) * (R0 + R1) / 2;
+      const tam = (R1 - R0) * 0.22;
+      g.moveTo(rx - Math.sin(am) * tam, ry + Math.cos(am) * tam).lineTo(rx + Math.sin(am) * tam, ry - Math.cos(am) * tam).stroke({ width: 1, color: 0xb27fe8, alpha: 0.35 });
+      g.circle(rx + Math.cos(am) * tam * 0.6, ry + Math.sin(am) * tam * 0.6, 0.9).fill({ color: 0xb27fe8, alpha: 0.4 });
+    }
+    // Aro de bronce con remaches entre la piedra y el Portal
+    g.circle(x, y, R0 + 1.5).stroke({ width: 2.4, color: 0x6e4b22 });
+    g.moveTo(x + Math.cos(Math.PI * 1.05) * (R0 + 1.5), y + Math.sin(Math.PI * 1.05) * (R0 + 1.5)).arc(x, y, R0 + 1.5, Math.PI * 1.05, Math.PI * 1.6).stroke({ width: 1, color: 0xc89a58, alpha: 0.8 });
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      g.circle(x + Math.cos(a) * (R0 + 1.5), y + Math.sin(a) * (R0 + 1.5), 1.3).fill(0xc89a58);
     }
     g.circle(x, y, R1).stroke({ width: 1.4, color: filo, alpha: 0.3 });
     g.circle(x, y, R0).stroke({ width: 1.2, color: 0x000000, alpha: 0.6 });
@@ -644,33 +688,6 @@ function construirMundo(W: number, H: number, tex: Texturas): Mundo {
     halo.position.set(x, y);
     halo.width = halo.height = R1 * 2.6;
     c.addChild(halo);
-  }
-
-  /** Columna estriada del templo, de arriba abajo, apoyada en la plataforma. */
-  function dibujarColumna(c: Container, x: number, ancho: number) {
-    const g = new Graphics();
-    const piso = arribaPlataforma;
-    const fuste = ancho * 0.78;
-    const capitel = H * 0.12;
-    // Fuste con estrías: franjas de luz a sombra
-    const franjas = 7;
-    for (let k = 0; k < franjas; k++) {
-      const u = k / (franjas - 1);
-      const luz = 0.25 + 0.75 * Math.sin(Math.PI * (0.15 + u * 0.7)) * (1 - u * 0.6);
-      g.rect(x - fuste / 2 + (fuste * k) / franjas, capitel, fuste / franjas + 0.5, piso - capitel - ancho * 0.3).fill(mezcla(0x0b0b18, 0x2c2a48, luz));
-    }
-    for (let k = 1; k < franjas; k++) g.rect(x - fuste / 2 + (fuste * k) / franjas, capitel, 1, piso - capitel - ancho * 0.3).fill({ color: 0x000000, alpha: 0.35 });
-    // Capitel (sale por arriba de la pantalla) y basa
-    g.rect(x - ancho / 2, -10, ancho, capitel * 0.55 + 10).fill(0x1d1c33);
-    g.rect(x - ancho * 0.45, capitel * 0.55, ancho * 0.9, capitel * 0.45).fill(0x24223e);
-    g.rect(x - ancho / 2, capitel * 0.55, ancho, 1.5).fill({ color: 0xc9b0ff, alpha: 0.3 });
-    g.rect(x - ancho * 0.56, piso - ancho * 0.3, ancho * 1.12, ancho * 0.18).fill(0x24223e);
-    g.rect(x - ancho * 0.62, piso - ancho * 0.12, ancho * 1.24, ancho * 0.12).fill(0x1a1930);
-    g.rect(x - ancho * 0.56, piso - ancho * 0.3, ancho * 1.12, 1.2).fill({ color: 0xc9b0ff, alpha: 0.25 });
-    // Grieta y musgo
-    g.moveTo(x - fuste * 0.1, H * 0.35).lineTo(x + fuste * 0.05, H * 0.42).lineTo(x - fuste * 0.05, H * 0.5).stroke({ width: 1, color: 0x000000, alpha: 0.6 });
-    g.ellipse(x - fuste * 0.3, piso - ancho * 0.32, fuste * 0.25, 3).fill({ color: 0x2f5c4a, alpha: 0.6 });
-    c.addChild(g);
   }
 
   /** Bancos de bruma que se desplazan despacio, del color de cada región. */
@@ -707,14 +724,46 @@ function crearGuardian(tipo: "altar" | "boveda", x: number, base: number, escala
   const altar = tipo === "altar";
   const luz = altar ? 0xb27fe8 : 0x8fb8e8;
   const g = new Graphics();
+  const piedra = 0x1a1b33;
+  const claro = 0x2e2c4c;
+  const oscuro = 0x07080f;
+  const bronce = 0x6e4b22;
+  const brilloBronce = 0xc89a58;
+  // Zócalo de dos escalones, común a los dos (con el mismo bronce que los braseros)
+  g.poly([7, 68, 27, 68, 26, 64, 8, 64]).fill(0x0e1122);
+  g.poly([17, 68, 27, 68, 26, 64, 17, 64]).fill({ color: oscuro, alpha: 0.6 });
+  g.poly([9, 64, 25, 64, 24, 61, 10, 61]).fill(piedra);
+  g.moveTo(9, 64).lineTo(25, 64).stroke({ width: 0.5, color: luz, alpha: 0.35 });
+  g.roundRect(10, 60, 14, 1.6, 0.5).fill(bronce);
+  g.rect(10.5, 60.2, 4, 0.6).fill({ color: brilloBronce, alpha: 0.8 });
   if (altar) {
-    g.poly([11, 68, 23, 68, 21, 62, 13, 62]).fill(0x05070f);
-    g.poly([13, 62, 15, 30, 17, 26, 19, 30, 21, 62]).fill(0x0d1024).stroke({ width: 0.8, color: luz, alpha: 0.45 });
-    g.poly([16, 40, 17, 37, 18, 40, 17, 46]).fill({ color: luz, alpha: 0.7 });
+    // Obelisco: cara iluminada a la izquierda y en sombra a la derecha, con punta piramidal
+    g.poly([11.5, 60, 15.2, 30, 17, 30, 17, 60]).fill(claro);
+    g.poly([17, 60, 17, 30, 18.8, 30, 22.5, 60]).fill(piedra);
+    g.poly([18.5, 60, 18.8, 30, 22.5, 60]).fill({ color: oscuro, alpha: 0.5 });
+    g.moveTo(11.5, 60).lineTo(15.2, 30).stroke({ width: 0.5, color: 0xd9c6ff, alpha: 0.35 });
+    g.poly([15.2, 30, 17, 25.5, 17, 30]).fill(0x3a3760);
+    g.poly([17, 25.5, 18.8, 30, 17, 30]).fill(piedra);
+    for (const y of [38, 50]) g.rect(13, y, 8.5, 0.5).fill({ color: oscuro, alpha: 0.6 });
+    // Runa grabada que brilla
+    g.poly([16.3, 46, 17, 41.5, 17.7, 46, 17, 44.6]).fill({ color: luz, alpha: 0.85 });
+    g.rect(16.8, 41.5, 0.4, 7).fill({ color: luz, alpha: 0.6 });
+    g.circle(17, 34, 0.9).fill({ color: luz, alpha: 0.7 });
   } else {
-    g.poly([9, 68, 25, 68, 23, 62, 11, 62]).fill(0x05070f);
-    g.poly([12, 62, 13, 42, 21, 42, 22, 62]).fill(0x0d1024).stroke({ width: 0.8, color: luz, alpha: 0.4 });
-    g.poly([10, 42, 24, 42, 22, 38, 12, 38]).fill(0x181d38).stroke({ width: 0.8, color: luz, alpha: 0.3 });
+    // Pedestal: columna estriada con anillo de bronce y un capitel
+    g.rect(12, 42, 10, 18).fill(piedra);
+    g.rect(12.6, 42, 2.6, 18).fill(claro);
+    g.rect(19.5, 42, 2.5, 18).fill({ color: oscuro, alpha: 0.65 });
+    for (const xx of [15.4, 17.2, 19]) g.rect(xx, 43, 0.4, 16).fill({ color: oscuro, alpha: 0.5 });
+    g.roundRect(11.5, 50, 11, 1.6, 0.5).fill(bronce);
+    g.rect(12, 50.2, 3.5, 0.6).fill({ color: brilloBronce, alpha: 0.8 });
+    g.poly([9.5, 42, 24.5, 42, 23, 38.5, 11, 38.5]).fill(claro);
+    g.poly([17, 42, 24.5, 42, 23, 38.5, 17, 38.5]).fill({ color: oscuro, alpha: 0.45 });
+    g.moveTo(11, 38.5).lineTo(23, 38.5).stroke({ width: 0.5, color: luz, alpha: 0.45 });
+    // Esfera armilar: dos aros de bronce alrededor de la estrella
+    g.ellipse(17, 26, 9, 3).stroke({ width: 0.7, color: brilloBronce, alpha: 0.55 });
+    g.ellipse(17, 26, 3, 9).stroke({ width: 0.7, color: bronce, alpha: 0.8 });
+    g.moveTo(17, 35).lineTo(17, 38.5).stroke({ width: 0.9, color: bronce });
   }
   const halo = new Sprite(tex.brillo);
   halo.anchor.set(0.5);
