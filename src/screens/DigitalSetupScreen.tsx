@@ -101,9 +101,11 @@ export function DigitalSetupScreen() {
             <div className="mt-3">
               <InterruptorHabilidades activo={conHabilidades} onCambiar={setConHabilidades} />
             </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-[color:var(--color-muted)]">Quién empieza se elige al azar.</p>
           </div>
 
-          <div className="grid w-full grid-cols-2 gap-3">
+          {/* Las cuatro razas, con el botón para empezar en el centro (a la vista al llegar). */}
+          <div className="relative grid w-full grid-cols-2 gap-3">
             {ORDEN_RAZAS.map((r, i) => {
               const a = asientos[r];
               const color = COLOR_TABLERO[r].base;
@@ -123,7 +125,7 @@ export function DigitalSetupScreen() {
                   animate={{ opacity: a === "nadie" ? 0.45 : 1, y: 0 }}
                   transition={{ delay: i * 0.08 }}
                 >
-                  <InterruptorBot raza={r} activo={a === "ia"} onCambiar={(bot) => ponerBot(r, bot)} />
+                  <InterruptorBot raza={r} activo={a === "ia"} onCambiar={(bot) => ponerBot(r, bot)} izquierda={i % 2 === 0} />
                   <button type="button" onClick={() => cambiar(r)} className="flex w-full flex-col items-center gap-2">
                   <img src={RAZAS[r].logo} alt="" className="h-14 w-14 object-contain" />
                   <span className="font-display text-sm tracking-wide" style={{ color }}>
@@ -153,23 +155,21 @@ export function DigitalSetupScreen() {
                 </motion.div>
               );
             })}
-          </div>
-
-          <p className="max-w-sm text-center text-[11px] leading-relaxed text-[color:var(--color-muted)]">
-            Quién empieza se elige al azar.
-          </p>
-
-          <div className="flex w-full max-w-xs flex-col gap-3">
             <motion.button
               onClick={comenzar}
               disabled={!valido}
-              className="rounded-sm border px-6 py-3 font-display text-sm tracking-wide disabled:opacity-40"
+              className="absolute left-1/2 top-1/2 z-20 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 px-2 text-center font-display text-[13px] leading-tight tracking-wide disabled:opacity-50 sm:h-28 sm:w-28 sm:text-sm"
               style={{
-                borderColor: "color-mix(in srgb, var(--color-eclipse-gold) 70%, transparent)",
+                borderColor: "color-mix(in srgb, var(--color-eclipse-gold) 80%, transparent)",
                 color: "var(--color-eclipse-gold)",
-                background: "linear-gradient(180deg, rgba(232,196,104,0.12) 0%, rgba(232,196,104,0.03) 100%)",
+                background: "radial-gradient(circle at 50% 45%, #2a1f45 0%, #120d22 62%, #08060f 100%)",
+                boxShadow: "0 0 0 4px rgba(8,6,15,0.9), 0 0 22px rgba(232,196,104,0.35), inset 0 0 18px rgba(232,196,104,0.18)",
               }}
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
+              transition={{ type: "spring", stiffness: 320, damping: 20, delay: 0.3 }}
             >
               Abrir el Portal
             </motion.button>

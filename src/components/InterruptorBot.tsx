@@ -57,8 +57,19 @@ export function Interruptor({
   );
 }
 
-/** Interruptor de la esquina superior derecha de una raza: pone o quita un bot en ese asiento. */
-export function InterruptorBot({ raza, activo, onCambiar }: { raza: RazaId; activo: boolean; onCambiar: (bot: boolean) => void }) {
+/** Interruptor de la esquina superior de una raza (derecha por defecto): pone o quita un bot en ese asiento. */
+export function InterruptorBot({
+  raza,
+  activo,
+  onCambiar,
+  izquierda = false,
+}: {
+  raza: RazaId;
+  activo: boolean;
+  onCambiar: (bot: boolean) => void;
+  /** En la esquina superior izquierda (las tarjetas de la columna izquierda, para dejar libre el centro). */
+  izquierda?: boolean;
+}) {
   const color = COLOR_TABLERO[raza];
   return (
     <Interruptor
@@ -69,7 +80,7 @@ export function InterruptorBot({ raza, activo, onCambiar }: { raza: RazaId; acti
       claro={color.claro}
       base={color.base}
       icono={<IconoBot />}
-      className="absolute right-2 top-2 z-10"
+      className={`absolute top-2 z-10 ${izquierda ? "left-2" : "right-2"}`}
     />
   );
 }
