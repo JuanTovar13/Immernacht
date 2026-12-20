@@ -61,6 +61,8 @@ export interface EstiloDado {
   punto: string;
   borde?: string;
   brillo?: boolean;
+  /** Vetas y grietas finas sobre la cara (hueso). */
+  vetas?: boolean;
 }
 
 /** Aspecto del tablero: el color del marco y una imagen de fondo bajo las casillas. */
@@ -179,9 +181,9 @@ export const OBJETOS: Objeto[] = [
   emote("emote-dados", "¡A darle!", "raro"),
 
   // Dados (épicos)
-  dado("dado-hueso", "Dados de Hueso", "epico", { cara: "#efe6d2", punto: "#3a2e22", borde: "#a8946a" }),
-  dado("dado-cristal", "Cristal Celeste", "epico", { cara: "#cfe6fb", punto: "#1d3d66", borde: "#8fc4f0", brillo: true }),
-  dado("dado-jade", "Jade del Bosque", "epico", { cara: "#bfe8d2", punto: "#14503a", borde: "#3fb48b", brillo: true }),
+  dado("dado-hueso", "Dados de Hueso", "epico", { cara: "#c9b07c", punto: "#3b2412", borde: "#5e4527", vetas: true }),
+  dado("dado-cristal", "Cristal Celeste", "epico", { cara: "#86c3f5", punto: "#061840", borde: "#1c5fb8", brillo: true }),
+  dado("dado-jade", "Jade del Bosque", "epico", { cara: "#bfe8d2", punto: "#7a4520", borde: "#3fb48b", brillo: true }),
   dado("dado-obsidiana", "Obsidiana Rúnica", "epico", { cara: "#1b1426", punto: "#c9a0ff", borde: "#b27fe8", brillo: true }),
   dado("dado-sangre", "Sangre de Luna", "epico", { cara: "#5a0d1a", punto: "#ffc2c2", borde: "#ff6b6b", brillo: true }),
   dado("dado-oro", "Oro del Eclipse", "epico", { cara: "#f2d27a", punto: "#1a1208", borde: "#fff0b8", brillo: true }),

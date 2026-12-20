@@ -77,6 +77,21 @@ function texturaCara(valor: number, color: { base: string; oscuro: string }, est
   grad.addColorStop(1, estilo ? "rgba(0,0,0,0.22)" : "rgba(120,100,70,0.22)");
   g.fillStyle = grad;
   g.fillRect(0, 0, t, t);
+  if (estilo?.vetas) {
+    // Vetas del hueso y alguna grieta fina, distintas en cada cara.
+    g.strokeStyle = estilo.borde ?? estilo.punto;
+    g.lineCap = "round";
+    g.globalAlpha = 0.7;
+    const azar = (k: number) => ((Math.sin(valor * 91.7 + k * 37.3) + 1) / 2) * t;
+    for (let k = 0; k < 3; k++) {
+      g.lineWidth = t * (0.016 + k * 0.006);
+      g.beginPath();
+      g.moveTo(azar(k), azar(k + 5));
+      g.quadraticCurveTo(azar(k + 9), azar(k + 13), azar(k + 17), azar(k + 21));
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
   g.strokeStyle = estilo?.borde ?? color.base;
   g.lineWidth = t * 0.07;
   g.strokeRect(t * 0.05, t * 0.05, t * 0.9, t * 0.9);
@@ -348,7 +363,7 @@ export default function Dados3D({
     const { renderer, escena, camara, dados, caras, materiales } = e;
 
     const est = tirada.estilo ?? null;
-    const clave = `${tirada.color.base}|${tirada.color.oscuro}|${est ? `${est.cara}|${est.punto}|${est.borde ?? ""}|${est.brillo ? 1 : 0}` : ""}`;
+    const clave = `${tirada.color.base}|${tirada.color.oscuro}|${est ? `${est.cara}|${est.punto}|${est.borde ?? ""}|${est.brillo ? 1 : 0}|${est.vetas ? 1 : 0}` : ""}`;
     let mats = materiales.get(clave);
     if (!mats) {
       // Los que brillan (cristal, jade, obsidiana…) son más pulidos y reflejan más la luz.

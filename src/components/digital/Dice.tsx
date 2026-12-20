@@ -54,6 +54,13 @@ export function Dado({
         style={estilo?.brillo ? { filter: `drop-shadow(0 0 5px ${borde})` } : undefined}
       >
         <rect x={5} y={5} width={90} height={90} rx={18} fill={estilo?.cara ?? "#f1ead8"} stroke={borde} strokeWidth={6} />
+        {estilo?.vetas && (
+          <g fill="none" stroke={borde} strokeLinecap="round" opacity={0.7}>
+            <path d="M14 30 Q30 24 40 33 T62 30" strokeWidth={1.6} />
+            <path d="M70 62 L78 70 L76 82" strokeWidth={1.8} />
+            <path d="M18 72 Q28 78 36 74" strokeWidth={1.3} />
+          </g>
+        )}
         {valor !== null ? (
           PIPS[valor].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={8.5} fill={punto} />)
         ) : (
