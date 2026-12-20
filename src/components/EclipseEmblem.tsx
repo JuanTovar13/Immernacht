@@ -216,14 +216,6 @@ export function EclipseEmblem({ className = "h-44 w-44 sm:h-56 sm:w-56" }: { cla
 
       </svg>
 
-      {/* Anillo exterior grabado */}
-      <motion.div
-        className="absolute inset-[4%] rounded-full"
-        style={{ border: "1px solid rgba(232,196,104,0.32)" }}
-        initial={{ scale: 0.8, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: dur(1.5), delay: t(1.6) }}
-      />
     </div>
   );
 }
