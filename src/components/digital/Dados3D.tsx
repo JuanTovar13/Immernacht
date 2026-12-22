@@ -52,7 +52,7 @@ const MAX_PASOS = 150;
 const ASENTAR = 14;
 const LADO = 1;
 /** Medio ancho visible del suelo (en lados de dado) en la dimensión más corta del tablero. */
-const MEDIO_VISIBLE = 4.6;
+const MEDIO_VISIBLE = 6.6;
 /** Tras parar, los dados dibujados esperan este rato antes de mostrar el resultado. */
 const ESPERA_FINAL = 250;
 const DESVANECER = 260;
@@ -148,7 +148,7 @@ function simular(medioX: number, medioZ: number, rapida: boolean) {
     });
     b.position.set(lado * al(0.6, 1.6) + (i ? 0.75 : -0.75), al(2.2, 3.2), medioZ - 0.9);
     b.quaternion.setFromEuler(al(0, 6.3), al(0, 6.3), al(0, 6.3));
-    const fuerza = rapida ? al(13, 16) : al(11, 14);
+    const fuerza = rapida ? al(17, 21) : al(15, 19);
     b.velocity.set(-lado * al(1, 3.5), al(-1, 2), -fuerza);
     b.angularVelocity.set(al(-22, 22), al(-22, 22), al(-22, 22));
     mundo.addBody(b);
@@ -297,8 +297,8 @@ export default function Dados3D({
     luz.castShadow = true;
     luz.shadow.mapSize.set(1024, 1024);
     const sc = luz.shadow.camera;
-    sc.left = sc.bottom = -8;
-    sc.right = sc.top = 8;
+    sc.left = sc.bottom = -11;
+    sc.right = sc.top = 11;
     sc.near = 1;
     sc.far = 30;
     luz.shadow.radius = 4;
